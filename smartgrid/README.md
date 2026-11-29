@@ -1,0 +1,36 @@
+# smartgrid — 스마트그리드 데이터 수집 스택 (Flask · MongoDB · MQTT)
+
+수업에서 만든 스마트그리드 인프라의 소스. **깃에 올린 적이 없고 Docker Hub 이미지 안에만 남아 있던 것**을 꺼내서 정리했다.
+
+## 출처
+- 이미지: `siuj/smartgrid-flask:v1` (Docker Hub, 2025-11-09)
+- 다이제스트: `sha256:99130a94b1e8e3721a8269f49eaacad7764fc897bf070bf53e7cbc261cdb9ae0`
+- 꺼낸 방법: 컨테이너를 만들기만 하고(실행하지 않음) `/app` 의 파일을 복사. 가상환경(`.venv`)은 소스가 아니라서 뺐다.
+- `app.py` · `Dockerfile` · `requirements.txt` 는 이미지 안의 원본 그대로다 (수정하지 않음).
+- `docker-compose.yml` · `mosquitto.conf` 는 **내가 재구성한 것**이다. 원본 compose 는 찾지 못했다 (이미지에 없음).
+  `app.py` 가 쓰는 호스트 이름(`mongo` · `mqtt`)에 맞췄다.
+
+## 하는 일
+| 경로 | 동작 |
+|---|---|
+| `POST /publish` | 받은 JSON 에 시각을 붙여 MongoDB(`smartgrid.logs`)에 저장하고, MQTT 토픽 `grid/data` 로 보낸다. MQTT 가 실패해도 저장은 유지하고 응답에 `mqtt: failed` 로 알린다. |
+| `GET /logs` | 최근 50건을 시각 역순으로 돌려준다. |
+
+## 실행 (재구성한 compose)
+```
+cd smartgrid
+docker compose up -d
+curl -X POST -H "Content-Type: application/json" -d '{"meter":"m1","kw":12.3}' http://127.0.0.1:5000/publish
+curl http://127.0.0.1:5000/logs
+docker compose down -v
+```
+2026-11-29 에 위 순서로 확인했다: 저장 `saved_to_mongo: true` · `mqtt: ok` · `/logs` 로 읽힘.
+(`mqtt: ok` 는 발행 호출이 오류 없이 끝났다는 뜻이다. 구독자가 메시지를 실제로 받는지는 따로 확인하지 않았다.)
+포트는 `127.0.0.1` 에만 연다 — 아래처럼 인증이 없는 서비스라서 망에 열지 않는다.
+
+## 보안 관점에서 보이는 점 (코드를 읽고 적은 것 · 아직 공격으로 확인하지는 않음)
+- **인증 없음:** `/publish` 와 `/logs` 모두 누구나 호출할 수 있다. 계량값을 위조해서 넣거나(FDI) 저장된 값을 읽을 수 있다.
+- **입력 검증 없음:** 받은 JSON 을 키와 값 구분 없이 그대로 저장하고 다시 MQTT 로 내보낸다. 형식 · 범위 · 크기 제한이 없다.
+- **MongoDB · MQTT 인증 없음:** 이 compose 는 원본처럼 인증 없이 띄운다 (`allow_anonymous true`).
+- **오류 응답이 항상 200:** 실패해도 `status: error` 를 200 으로 돌려줘서 상태 코드로는 실패를 알 수 없다. 오류 문자열(`str(e)`)이 그대로 응답에 나간다.
+- 이 약점들은 `reservoir-rtu-lab` 의 서버가 이미 다룬 것(서명 · 일련번호 · 사이트별 권한 · 허용 목록)과 대비해서 설명할 수 있다.

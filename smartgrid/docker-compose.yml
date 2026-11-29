@@ -1,0 +1,14 @@
+# 스마트그리드 스택 재구성 (시연 · 보안 실습용). app.py 의 호스트 이름(mongo · mqtt)에 맞춰 만들었다.
+# 원본 compose 파일은 찾지 못했다 — 이미지(siuj/smartgrid-flask:v1)에는 app.py · Dockerfile · requirements.txt 만 들어 있었다.
+# 인증 없는 서비스를 망에 열지 않도록 모든 포트는 127.0.0.1 에만 바인딩한다.
+services:
+  flask:
+    image: siuj/smartgrid-flask:v1          # build: . 로 바꾸면 이 폴더의 Dockerfile 로 다시 만든다
+    depends_on: [mongo, mqtt]
+    ports: ["127.0.0.1:5000:5000"]
+  mongo:
+    image: siuj/mongo:v1                    # 인증 없음 (원본과 같음) — 호스트에는 열지 않는다
+  mqtt:
+    image: siuj/eclipse-mosquitto:v1
+    volumes: ["./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"]
+    ports: ["127.0.0.1:1883:1883"]
