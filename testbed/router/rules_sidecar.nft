@@ -1,0 +1,31 @@
+# 라우터 규칙 - 사이드카 구성(docker-compose.sidecar.yml). rules.nft 와 달라지는 점:
+#   SCADA 는 RTU(192.168.10.10:502)로 직접 가지 못하고, RTU 앞의 사이드카(192.168.10.11:5021)로만 간다.
+#   사이드카 지표(9102)는 SCADA 화면이 읽는다. 사이드카 -> 관제 서버(8000)는 사건 보고용.
+#   exposed        = 방화벽 오설정 시연: 그 출발지에게 **사이드카**를 열어 준다 (사이드카 정책이 막는지 본다)
+#   exposed_direct = 방화벽 오설정 시연: 그 출발지에게 **RTU 502 를 직접** 열어 준다 (사이드카를 우회 - 알려진 한계 시연)
+flush ruleset
+
+table inet fw {
+  set blocked { type ipv4_addr; }
+  set exposed { type ipv4_addr; }
+  set exposed_direct { type ipv4_addr; }
+
+  chain forward {
+    type filter hook forward priority 0; policy drop;
+    ip saddr @blocked counter drop
+    ct state established,related accept
+    ip saddr 192.168.20.20 ip daddr 192.168.10.11 tcp dport 5021 accept     # SCADA -> 사이드카 (정상 감시 · 제어)
+    ip saddr 192.168.20.20 ip daddr 192.168.10.11 tcp dport 9102 accept     # SCADA 화면 -> 사이드카 지표
+    ip saddr { 192.168.10.10, 192.168.10.11 } ip daddr 192.168.20.10 tcp dport 8000 accept   # RTU · 사이드카 -> 관제 서버
+    ip saddr @exposed ip daddr 192.168.10.11 tcp dport 5021 accept          # [시연] 사이드카가 열린 경로
+    ip saddr @exposed_direct ip daddr 192.168.10.10 tcp dport 502 accept    # [시연] RTU 직접 개방 (사이드카 우회)
+    log prefix "fw-drop " counter drop
+  }
+}
+
+table ip nat {
+  chain postrouting {
+    type nat hook postrouting priority 100;
+    ip saddr 192.168.10.0/24 ip daddr 192.168.20.10 masquerade
+  }
+}

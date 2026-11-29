@@ -1,0 +1,25 @@
+# 사이드카 구성 - 기본 compose 위에 얹는 덮어쓰기. RTU 앞에 보안 사이드카를 두고 SCADA 가 그리로만 가게 한다.
+#   docker compose -f testbed/docker-compose.yml -f testbed/docker-compose.sidecar.yml up -d --build
+#   python testbed/scenarios/run_sidecar.py            (시나리오 6개 자동 실행 -> docs/data/testbed_sidecar.json)
+#   SCADA 화면: http://127.0.0.1:8095  ('보안 사이드카' 카드가 나온다)
+services:
+  router:
+    command: sh -c "ip route del default; nft -f /repo/testbed/router/rules_sidecar.nft && (python /repo/testbed/router/fw.py sync &) && exec python /repo/testbed/router/ids.py"
+
+  sidecar:                              # RTU 앞의 프록시 (같은 OT 망, RTU 는 수정하지 않는다)
+    build: .
+    image: otlab-node
+    volumes: ["..:/repo:ro"]
+    cap_add: [NET_ADMIN]
+    environment:
+      SITE_ID: "site-t"
+      DEVICE_TOKEN: tok-rtu
+      DEVICE_SECRET: sec-rtu
+    command: sh -c "ip route del default; ip route add 192.168.20.0/24 via 192.168.10.254 && ip route add 192.168.30.0/24 via 192.168.10.254 && exec python /repo/modbus/sidecar_proxy.py --upstream 192.168.10.10:502 --listen 0.0.0.0:5021 --policy /repo/testbed/sidecar_policy.json --metrics-port 9102 --metrics-host 0.0.0.0 --server http://192.168.20.10:8000"
+    depends_on: [router, rtu]
+    networks:
+      ot: {ipv4_address: 192.168.10.11}
+
+  hmi:                                  # SCADA 화면도 사이드카를 거쳐 읽고, 사이드카 지표를 카드로 보여 준다
+    command: sh -c "ip route del default; ip route add 192.168.10.0/24 via 192.168.20.254 && exec python /repo/modbus/scada_hmi.py --server http://192.168.20.10:8000 --site site-t --modbus-host 192.168.10.11 --modbus-port 5021 --map rtu --sidecar-metrics http://192.168.10.11:9102/metrics --bind 0.0.0.0 --port 8095"
+    depends_on: [router, server, sidecar]
