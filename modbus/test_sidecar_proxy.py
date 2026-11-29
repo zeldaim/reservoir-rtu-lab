@@ -164,23 +164,27 @@ def _pki(tmp: Path):
         sh("openssl", "x509", "-req", "-in", f"{name}.csr", "-CA", "ca.crt", "-CAkey", "ca.key", "-CAcreateserial", "-out", f"{name}.crt", "-days", "2")
 
 
-@pytest.mark.xfail(reason="프록시 mTLS 종단 시험이 아직 통과하지 않는다: 핸드셰이크 후 요청이 프록시에 도달하지 않음(원인 미확인, MBAP 프레이머로 바꿔도 동일). "
-                          "신원 판정 자체는 sidecar.py 단위 시험과 게이트웨이 mTLS 시험(test_sidecar.py)에서 확인했다.", strict=False)
+def _raw_write_coil(port, ctx, addr, on):
+    """원시 TLS 소켓으로 FC05 한 건을 보내고 응답의 함수 코드를 돌려준다 (0x05 = 정상, 0x85 = 예외). pymodbus 의 동기 TLS 클라이언트는 이 시험에서 요청을 보내지 못해서(원인 미확인) 쓰지 않는다."""
+    sock = ctx.wrap_socket(socket.create_connection(("127.0.0.1", port), timeout=3), server_hostname="localhost")
+    try:
+        sock.sendall(struct.pack(">HHHBBHH", 1, 0, 6, 1, 5, addr, 0xFF00 if on else 0))
+        return sock.recv(64)[7]
+    finally:
+        sock.close()
+
+
 def test_mtls_identity_on_the_proxy(tmp_path):
+    """같은 IP(127.0.0.1)에서 접속해도 인증서 CN 이 scada-hmi 면 쓰기가 RTU 까지 가고, rogue-pc 면 프록시가 거부해서 RTU 에는 도달하지 않는다."""
     _pki(tmp_path)
     cfg = {"envelope": CFG["envelope"], "roles": {"scada": {"match": ["cn:scada-hmi"], "fc": [1, 2, 3, 4, 5], "write_addr": [0, 1], "writes_per_min": 6},
                                                  "monitor": {"match": ["*"], "fc": [1, 2, 3, 4]}}}
     server_ctx = make_ssl_context(str(tmp_path / "server.crt"), str(tmp_path / "server.key"), str(tmp_path / "ca.crt"))
-    from pymodbus.client import ModbusTlsClient
-    from pymodbus.framer import FramerType                  # 표준 Modbus/TCP Security 는 TLS 안에서도 MBAP 헤더를 그대로 쓴다 (pymodbus 의 기본 TLS 프레이머는 MBAP 가 없다)
-    for who, want_error in (("scada", False), ("rogue", True)):
+    for who, expect_fc, want_reach in (("scada", 0x05, True), ("rogue", 0x85, False)):
         rtu, proxy, port, ev = start(SidecarPolicy(cfg), sslctx=server_ctx)
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         ctx.check_hostname = False                             # 시험용: 서버 인증서는 CA 로 검증, 호스트 이름 비교만 끔
         ctx.load_verify_locations(str(tmp_path / "ca.crt"))
         ctx.load_cert_chain(str(tmp_path / f"{who}.crt"), str(tmp_path / f"{who}.key"))
-        c = ModbusTlsClient("127.0.0.1", port=port, sslctx=ctx, framer=FramerType.SOCKET)
-        assert c.connect()
-        assert c.write_coil(0, True, slave=1).isError() is want_error      # 같은 IP 인데 인증서 CN 이 결과를 정한다
-        assert (rtu.writes == []) is want_error
-        c.close()
+        assert _raw_write_coil(port, ctx, 0, True) == expect_fc
+        assert (rtu.writes == [(5, 0)]) is want_reach          # 같은 IP 인데 인증서 CN 이 결과를 정한다

@@ -121,17 +121,20 @@ def _serve(policy, sslctx=None, client_ctx=None):
     port = free_port()
     loop = asyncio.new_event_loop()
     threading.Thread(target=lambda: loop.run_until_complete(g.serve("127.0.0.1", port, sslctx)), daemon=True).start()
-    for _ in range(60):
-        try:
-            socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
-            break
-        except OSError:
-            time.sleep(0.1)
+    if sslctx is None:                                      # 평문: 포트가 열릴 때까지 기다린다 (TLS 서버에 평문 연결을 맺었다 끊으면 서버가 불안정해져서 TLS 는 아래처럼 클라이언트로 직접 확인)
+        for _ in range(60):
+            try:
+                socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
+                break
+            except OSError:
+                time.sleep(0.1)
     if client_ctx is not None:
         from pymodbus.client import ModbusTlsClient
         c = ModbusTlsClient("127.0.0.1", port=port, sslctx=client_ctx)
     else:
         c = ModbusTcpClient("127.0.0.1", port=port)
+    if sslctx is not None:
+        time.sleep(0.8)                                     # TLS 서버가 뜰 때까지 (평문 접속 확인은 TLS 서버를 불안정하게 해서 못 쓰고, 고정 대기로 대신한다)
     assert c.connect()
     try:
         yield g, c, seen
