@@ -1,0 +1,9 @@
+{
+  "_comment": "역할은 위에서부터 먼저 맞는 것이 적용된다. match 는 출발지 IP 또는 mTLS 인증서 CN(cn:이름). '*' 는 마지막 역할에만 쓴다. 쓰기 함수는 5(코일 1개)와 15(코일 여러 개).",
+  "envelope": { "LL": 20, "LOW": 50, "HIGH": 170, "HH": 190 },
+  "roles": {
+    "scada": { "match": ["cn:scada-hmi", "192.168.20.20"], "fc": [1, 2, 3, 4, 5], "write_addr": [0, 1], "writes_per_min": 6 },
+    "engineer": { "match": ["cn:engineer-ws"], "fc": [1, 2, 3, 4, 5, 6, 15, 16], "writes_per_min": 12 },
+    "monitor": { "match": ["*"], "fc": [1, 2, 3, 4] }
+  }
+}

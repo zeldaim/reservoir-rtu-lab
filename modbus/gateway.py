@@ -49,11 +49,12 @@ import urllib.request
 from pathlib import Path
 
 from pymodbus.datastore import ModbusSequentialDataBlock, ModbusServerContext, ModbusSlaveContext
-from pymodbus.server import ModbusTcpServer
+from pymodbus.server import ModbusTcpServer, ModbusTlsServer
 from pymodbus.pdu import ModbusExceptions
 from pymodbus.server.async_io import ModbusServerRequestHandler
 
 from honeypot import Honeypot
+from sidecar import Metrics, SidecarPolicy, ident_keys, peer_cn
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "server"))
@@ -107,7 +108,8 @@ class _Handler(ModbusServerRequestHandler):
     def execute(self, request, *addr):
         peer = self.transport.get_extra_info("peername") if getattr(self, "transport", None) else None
         gate = getattr(self.server, "gate", None)
-        if gate and gate(request, peer):                           # 차단 · 안전 모드: 데이터 저장소를 건드리지 않고 거부
+        cn = peer_cn(getattr(self, "transport", None))             # mTLS 신원 (TLS 가 아니면 None)
+        if gate and gate(request, peer, cn):                           # 차단 · 안전 모드: 데이터 저장소를 건드리지 않고 거부
             response = request.doException(ModbusExceptions.IllegalFunction)
             response.transaction_id = request.transaction_id
             response.slave_id = request.slave_id
@@ -121,6 +123,41 @@ class _Handler(ModbusServerRequestHandler):
 class _Server(ModbusTcpServer):
     def callback_new_connection(self):
         return _Handler(self)
+
+
+class _TlsServer(ModbusTlsServer):
+    """mTLS 서버 (Modbus/TCP Security 방식). 클라이언트 인증서가 필수이고, 인증서의 CN 이 신원이 된다 (sidecar.peer_cn)."""
+
+    def callback_new_connection(self):
+        return _Handler(self)
+
+
+def make_ssl_context(cert: str, key: str, ca: str):
+    import ssl
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    ctx.load_cert_chain(cert, key)
+    ctx.load_verify_locations(ca)
+    ctx.verify_mode = ssl.CERT_REQUIRED               # 인증서 없는 클라이언트는 핸드셰이크에서 끊긴다
+    return ctx
+
+
+def serve_metrics(gw, host: str, port: int) -> None:
+    """/metrics (Prometheus 텍스트). 별도 스레드, 읽기 전용, 기본은 127.0.0.1 에만 연다."""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = gw.metrics.render().encode() if self.path == "/metrics" else b""
+            self.send_response(200 if body else 404)
+            self.send_header("Content-Type", "text/plain; version=0.0.4")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+    threading.Thread(target=ThreadingHTTPServer((host, port), H).serve_forever, daemon=True).start()
 
 
 def env_writers() -> set[str]:
@@ -143,7 +180,7 @@ def describe_request(request, peer, etype: str = "MB_WRITE", denied: bool = Fals
 
 
 class Gateway:
-    def __init__(self, on_event=None, writers: set[str] | None = None, open_writes: bool | None = None):
+    def __init__(self, on_event=None, writers: set[str] | None = None, open_writes: bool | None = None, policy: SidecarPolicy | None = None):
         self.on_event = on_event or (lambda ev: None)           # 읽기 밖 요청 보고 (서버로 보내는 함수)
         self.writers = env_writers() if writers is None else set(writers)   # 쓰기 허용 출발지 (기본 비어 있음 = 전부 거부)
         self.open_writes = (os.environ.get("LAB_MODBUS_OPEN") == "1") if open_writes is None else bool(open_writes)  # 시연 · 평가용 취약 모드
@@ -158,25 +195,43 @@ class Gateway:
         self.requests = collections.deque(maxlen=100000)   # 요청 기록 (읽기 포함, 최근 10만 건)
         self._last_report: dict[tuple[str, str], float] = {}
         self.suppressed = 0                  # 묶어서 보고하지 않은 거부 건수 (요청 기록에는 모두 남는다)
+        self.policy = policy                 # 사이드카 정책(역할 · 신원 · 공정 안전 범위). 없으면 예전 동작(허용 IP 목록)
+        self.metrics = Metrics()             # /metrics 지표 (Prometheus 텍스트)
+        self.level: float | None = None      # 마지막으로 읽은 수위 - 공정 안전 범위 검사에 쓴다
 
     def update_policy(self, blocked: set[str], safe_mode: bool) -> None:
         self.blocked, self.safe_mode = set(blocked), bool(safe_mode)
+        self.metrics.safe_mode, self.metrics.blocked = int(self.safe_mode), len(self.blocked)
 
-    def gate(self, request, peer) -> bool:
-        """True 면 이 요청을 거부한다. 읽기는 거부하지 않는다.
-        거부 이유 둘: (1) 서버가 내린 차단 · 안전 모드 -> MB_BLOCK 보고, (2) 허용 목록에 없는 출발지(기본 거부) -> MB_WRITE(denied) 보고.
-        (2) 는 서버가 MODBUS_UNAUTH_WRITE 로 탐지하고 차단 · 안전 모드로 대응하게 하는 입력이기도 하다 - 거부와 탐지는 같이 간다."""
-        if int(request.function_code) in READ_FCS:
-            return False
+    def gate(self, request, peer, cn: str | None = None) -> bool:
+        """True 면 이 요청을 거부한다. 읽기는 거부하지 않는다 (감시만).
+        거부 이유: (1) 서버가 내린 차단 · 안전 모드 -> MB_BLOCK 보고, (2) 사이드카 정책이 있으면 신원(cn:이름 또는 IP)의 역할 · 허용 함수 · 쓰기 주소 · 분당 쓰기 ·
+        공정 안전 범위 위반, 없으면 허용 IP 목록(기본 거부) -> 허용 목록 밖은 MB_WRITE(denied) 로 보고해 서버가 MODBUS_UNAUTH_WRITE 로 탐지 · 대응하게 한다.
+        정책 위반 중 신원이 맞는 쪽(rate · unsafe)은 MB_BLOCK + 'policy:이유' 로 보고한다 - 허용된 운영 콘솔이 자동 차단되는 것은 원하지 않아서다."""
+        fc = int(request.function_code)
         ip = peer[0] if isinstance(peer, (tuple, list)) and peer else "unknown"
+        self.metrics.requests[fc] += 1
+        if fc in READ_FCS:
+            return False
+        detail = None
         if self.safe_mode or ip in self.blocked:
-            etype, deny = "MB_BLOCK", True
+            etype, deny, reason = "MB_BLOCK", True, "blocked" if ip in self.blocked else "safe_mode"
+        elif self.policy is not None:
+            ok, why, _role = self.policy.check(fc, self._targets(request), ident_keys(ip, cn), time.monotonic(), self.level)
+            if ok:
+                return False
+            etype, deny, reason = ("MB_WRITE" if why in ("no_role", "fc", "addr") else "MB_BLOCK"), True, why
+            if etype == "MB_BLOCK":
+                detail = f"policy {why} {('cn:' + cn) if cn else ip}"
         elif not self.open_writes and ip not in self.writers:
-            etype, deny = "MB_WRITE", True
+            etype, deny, reason = "MB_WRITE", True, "not_allowed"
         else:
             return False
+        self.metrics.denied[reason] += 1
         self.record(request, peer)                                  # 거부한 요청도 요청 기록에 남긴다 (실행은 안 했어도 도착은 했다)
         ev = describe_request(request, peer, etype, denied=(etype == "MB_WRITE"))   # MB_BLOCK 은 예전 형식 그대로
+        if ev and detail:
+            ev["detail"] = detail[:DETAIL_MAX]
         if ev:
             now, key = time.monotonic(), (etype, ip)
             if now - self._last_report.get(key, -1e9) >= REPORT_MIN_S:        # 같은 출발지의 같은 종류는 2초에 한 번만 보고한다
@@ -185,6 +240,17 @@ class Gateway:
             else:
                 self.suppressed += 1
         return deny
+
+    @staticmethod
+    def _targets(request) -> list[tuple[int, bool | None]]:
+        """쓰기 요청이 건드리는 (코일 주소, 쓰려는 값) 목록. 코일이 아닌 쓰기(레지스터)는 값을 None 으로 둔다."""
+        fc, addr = int(request.function_code), int(getattr(request, "address", 0))
+        if fc == 5:
+            return [(addr, bool(getattr(request, "value", None)))]
+        if fc == 15:
+            return [(addr + i, bool(v)) for i, v in enumerate(getattr(request, "values", []))]
+        n = len(getattr(request, "values", [None])) if fc == 16 else 1
+        return [(addr + i, None) for i in range(n)]
 
     def record(self, request, peer) -> None:
         """모든 요청(읽기 포함)을 요청 기록에 남긴다 - 트래픽 이상 탐지 ML 의 입력 (ml/traffic). 서버로는 보내지 않는다.
@@ -201,6 +267,8 @@ class Gateway:
     def publish(self, st: dict) -> None:
         """서버에서 읽은 상태를 레지스터에 반영 (SCADA 가 읽는 값)."""
         slave = self.context[0]
+        self.level = float(st["level"])
+        self.metrics.level = self.level
         slave.setValues(4, 0, [int(st["level"]), int(round(st["gen"] * 10)), int(round(st["pump_kw"] * 10))])
         slave.setValues(1, 0, [int(st["valve"]), int(st["pump"])])
 
@@ -210,8 +278,11 @@ class Gateway:
         if ev:
             self.on_event(ev)
 
-    async def serve(self, host: str, port: int) -> None:
-        self.server = _Server(self.context, address=(host, port), request_tracer=self.trace)
+    async def serve(self, host: str, port: int, sslctx=None) -> None:
+        if sslctx is not None:
+            self.server = _TlsServer(self.context, address=(host, port), sslctx=sslctx, request_tracer=self.trace)
+        else:
+            self.server = _Server(self.context, address=(host, port), request_tracer=self.trace)
         self.server.gate = self.gate
         await self.server.serve_forever()
 
@@ -269,11 +340,19 @@ async def main() -> None:
                     help="시연 · 평가용: 무인증 쓰기를 통과시킨다 (예전 동작, 취약). 환경변수 LAB_MODBUS_OPEN=1 과 같다")
     ap.add_argument("--honeypot-ports", default=os.environ.get("HONEYPOT_PORTS", "2323,2404,44818"),
                      help="쉼표 구분 포트 목록 (honeypot.py). 빈 문자열이면 허니팟을 띄우지 않는다")
+    ap.add_argument("--policy", default=None, help="사이드카 정책 JSON (modbus/sidecar_policy.example.json). 없으면 허용 IP 목록(--writers)만 쓴다")
+    ap.add_argument("--metrics-port", type=int, default=0, help="0 이 아니면 127.0.0.1:<포트>/metrics 로 Prometheus 지표를 낸다")
+    ap.add_argument("--tls-cert", default=None, help="mTLS: 서버 인증서. --tls-key · --tls-ca 와 같이 준다 (클라이언트 인증서 필수, CN 이 신원)")
+    ap.add_argument("--tls-key", default=None)
+    ap.add_argument("--tls-ca", default=None, help="클라이언트 인증서를 검증할 CA")
     a = ap.parse_args()
     secrets, token = read_secrets(), os.environ.get("OPERATOR_TOKEN", "")
     outq: queue.SimpleQueue = queue.SimpleQueue()
     gw = Gateway(on_event=outq.put, writers=None if a.writers is None else {x.strip() for x in a.writers.split(",") if x.strip()},
-                 open_writes=True if a.lab_open_writes else None)
+                 open_writes=True if a.lab_open_writes else None, policy=SidecarPolicy.load(a.policy) if a.policy else None)
+    sslctx = make_ssl_context(a.tls_cert, a.tls_key, a.tls_ca) if a.tls_cert else None
+    if a.metrics_port:
+        serve_metrics(gw, "127.0.0.1", a.metrics_port)
     hp_ports = [int(p) for p in a.honeypot_ports.split(",") if p.strip()]
     hp = Honeypot(on_event=outq.put) if hp_ports else None
 
@@ -301,9 +380,10 @@ async def main() -> None:
             await asyncio.sleep(a.poll)
 
     print(f"Modbus TCP 게이트웨이 {a.host}:{a.port} · 서버 {a.server} · 쓰기 "
-          + ("열림(LAB - 무인증 쓰기 통과)" if gw.open_writes else f"기본 거부(허용 {sorted(gw.writers) or '없음'})")
+          + ("사이드카 정책(" + a.policy + ")" if gw.policy else "열림(LAB - 무인증 쓰기 통과)" if gw.open_writes else f"기본 거부(허용 {sorted(gw.writers) or '없음'})")
+          + (" · mTLS" if sslctx else "") + (f" · 지표 :{a.metrics_port}" if a.metrics_port else "")
           + (f" · 허니팟 {a.host}:{hp_ports}" if hp else " · 허니팟 꺼짐"), flush=True)
-    tasks = [gw.serve(a.host, a.port), poller()]
+    tasks = [gw.serve(a.host, a.port, sslctx), poller()]
     if hp:
         tasks.append(hp.serve(a.host, hp_ports))
     await asyncio.gather(*tasks)
