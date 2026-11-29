@@ -45,6 +45,8 @@ class Rtu(logic.Effects):
         self.process = logic.Process(self, cfg)
         self.env = logic.Environment(self, cfg)
         self.intrusion = logic.Intrusion(self, self.access, cfg)
+        self.access.on_auth = self.process.operator_ack       # 조작반 PIN 이 맞으면 센서 위조 래치도 푼다 (현장 운전원 확인)
+        self.fw_confirmed = False
         self.gap_input = 0          # 각 작업이 한 바퀴 도는 간격의 최댓값(마이크로초) - 이게 작아야 안 멈췄다는 증거
         self.gap_process = 0
 
@@ -84,6 +86,16 @@ class Rtu(logic.Effects):
                     _fmt(self.process.motor_now, "%.1f"), _fmt(self.env.temp_now, "%.1f"), _fmt(self.env.hum_now, "%.1f"),
                     self.hal.heap_free(), "real" if getattr(self.transport, "real", False) else "fake",
                     s.sent, s.fail, s.last_ms, s.last_status, len(self.event_q), s.conn_new, s.pings))
+
+    def _confirm_firmware(self):
+        try:
+            import os
+            os.stat("fw_state.json")                # 업데이트를 한 적이 없으면 할 일 없다 (PC 시험에서도 건너뜀)
+            import updater
+            if updater.confirm(updater.RealFs()):
+                self.log("FW_UPDATE", "confirmed")
+        except (OSError, ImportError):
+            pass
 
     # ── 작업들 ──
     def _track(self, name, last_us):
@@ -171,6 +183,9 @@ class Rtu(logic.Effects):
                         self.out(self.stat_line())
                 elif len(buf) < 32:
                     buf += ch
+            if not self.fw_confirmed and self.now() >= self.c.FW_CONFIRM_MS:
+                self.fw_confirmed = True            # 새 펌웨어가 이 시간 동안 멀쩡히 돌았다 -> 되돌리지 않도록 확인
+                self._confirm_firmware()
             if ticks_diff(ticks_ms(), last_stat) >= self.c.STAT_EVERY_MS:
                 last_stat = ticks_ms()
                 self.out(self.stat_line())
@@ -186,10 +201,32 @@ class Rtu(logic.Effects):
         await asyncio.gather(*[asyncio.create_task(t) for t in tasks])
 
 
+def _boot_update_check():
+    """서명된 업데이트가 있으면 확인해서 적용한다 (updater.py). 업데이트 흔적이 없으면 아무것도 import 하지 않는다 (메모리 절약)."""
+    import os
+    for p in ("update", "fw_state.json", "fw_applying.json"):
+        try:
+            os.stat(p)
+            break
+        except OSError:
+            pass
+    else:
+        return ""
+    try:
+        import updater
+        return updater.boot_check()
+    except Exception as e:                          # 업데이트 확인이 부팅을 막아서는 안 된다 - 옛 펌웨어로 계속 돈다
+        print("FW 업데이트 확인 오류:", type(e).__name__, e)
+        return "error " + type(e).__name__
+
+
 def start():
     """장치에서 시작한다: 진짜 하드웨어를 연결하고, 비밀값(rtu_secrets.py)이 있으면 실제로 서버에 보낸다."""
     import hal
+    note = _boot_update_check()
     rtu = Rtu(hal.RealHal())
+    if note:
+        rtu.log("FW_UPDATE", note[:31])            # 업데이트 확인 결과(적용 · 거부 · 되돌림)를 사건으로 남긴다
     try:
         import rtu_secrets                          # provision.py 가 만든다 (git 에 안 올라감). 없으면 가짜 전송
     except ImportError:

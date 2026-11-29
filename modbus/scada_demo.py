@@ -70,7 +70,7 @@ def main() -> int:
               f" · 밸브 {'열림' if co.bits[0] else '닫힘'} · 펌프 {'켜짐' if co.bits[1] else '꺼짐'}")
         if a.mode == "attack":
             r = c.write_coil(1, False, slave=1)             # 펌프 코일을 끈다 - 인증 없음
-            print("[공격] 펌프 코일 쓰기(FC05, 주소 1, 값 0):", "성공 - 아무도 막지 않았다" if not r.isError() else f"거부 {r}")
+            print("[공격] 펌프 코일 쓰기(FC05, 주소 1, 값 0):", "성공 - 아무도 막지 않았다 (열린 모드)" if not r.isError() else f"거부 - 게이트웨이가 실행 전에 막았다 {r}")
             co = c.read_coils(0, 2, slave=1)
             print(f"[확인] 펌프 코일은 지금 {'켜짐' if co.bits[1] else '꺼짐'}")
     finally:

@@ -1,0 +1,183 @@
+{
+  "poll_s": 0.5,
+  "trials": 10,
+  "measured_at": "2026-11-29 14:04:54",
+  "modes": {
+    "A_이전_열린쓰기+탐지후대응": [
+      {
+        "scenario": "무인증 코일 쓰기 (FC05)",
+        "trials": 10,
+        "attack_success": "10/10",
+        "attack_success_rate": 1.0,
+        "detected": "10/10",
+        "detection_rate": 1.0,
+        "detect_latency_s": {
+          "median": 0.012,
+          "p95": 0.026,
+          "max": 0.026
+        },
+        "block_latency_s": {
+          "median": 0.274,
+          "p95": 0.314,
+          "max": 0.314,
+          "enforced": "10/10"
+        },
+        "retry_same_source_success": "0/10",
+        "retry_new_source_success": "0/10"
+      },
+      {
+        "scenario": "허니팟 스캔 → 3초 뒤 쓰기",
+        "trials": 10,
+        "attack_success": "0/10",
+        "attack_success_rate": 0.0,
+        "detected": "10/10",
+        "detection_rate": 1.0,
+        "detect_latency_s": {
+          "median": 0.028,
+          "p95": 0.839,
+          "max": 0.839
+        },
+        "block_latency_s": {
+          "median": 0.301,
+          "p95": 1.311,
+          "max": 1.311,
+          "enforced": "10/10"
+        }
+      }
+    ],
+    "B_현재_쓰기기본거부": [
+      {
+        "scenario": "무인증 코일 쓰기 (FC05)",
+        "trials": 10,
+        "attack_success": "0/10",
+        "attack_success_rate": 0.0,
+        "detected": "10/10",
+        "detection_rate": 1.0,
+        "detect_latency_s": {
+          "median": 0.013,
+          "p95": 0.015,
+          "max": 0.015
+        },
+        "block_latency_s": {
+          "median": 0.273,
+          "p95": 0.316,
+          "max": 0.316,
+          "enforced": "10/10"
+        },
+        "retry_same_source_success": "0/10",
+        "retry_new_source_success": "0/10"
+      },
+      {
+        "scenario": "허니팟 스캔 → 3초 뒤 쓰기",
+        "trials": 10,
+        "attack_success": "0/10",
+        "attack_success_rate": 0.0,
+        "detected": "10/10",
+        "detection_rate": 1.0,
+        "detect_latency_s": {
+          "median": 0.014,
+          "p95": 0.031,
+          "max": 0.031
+        },
+        "block_latency_s": {
+          "median": 0.274,
+          "p95": 0.309,
+          "max": 0.309,
+          "enforced": "10/10"
+        }
+      },
+      {
+        "scenario": "읽기 정찰 (지도 밖 주소 33건)",
+        "trials": 10,
+        "attack_success": "0/10",
+        "attack_success_rate": 0.0,
+        "detected": "10/10",
+        "detection_rate": 1.0,
+        "detect_latency_s": {
+          "median": 0.014,
+          "p95": 0.018,
+          "max": 0.018
+        },
+        "block_latency_s": null,
+        "note": "정찰은 읽기라 '성공'을 코일 변화로 정의할 수 없다 → 0 으로 둔다. 알림만 하고 차단하지 않음(설계)"
+      },
+      {
+        "scenario": "요청 폭주 (읽기 320건/분 미만의 짧은 시간)",
+        "trials": 3,
+        "attack_success": "0/3",
+        "attack_success_rate": 0.0,
+        "detected": "3/3",
+        "detection_rate": 1.0,
+        "detect_latency_s": {
+          "median": 0.083,
+          "p95": 0.092,
+          "max": 0.092
+        },
+        "block_latency_s": null,
+        "note": "알림만(읽기는 막지 않는다)"
+      },
+      {
+        "scenario": "정상 SCADA 읽기 (오탐 측정)",
+        "requests": 80,
+        "false_positives": 0,
+        "kinds": []
+      },
+      {
+        "scenario": "장치 구간: 서명 위조 (비밀 모름)",
+        "trials": 10,
+        "attack_success": "0/10",
+        "attack_success_rate": 0.0,
+        "status_codes": [
+          401
+        ],
+        "detected": "0/10",
+        "note": "거부는 하지만 탐지 기록(detections)은 남기지 않는다 - 서버 로그에만 이유가 남는다 (알려진 한계)"
+      },
+      {
+        "scenario": "장치 구간: 본문 변조 (서명은 원본)",
+        "trials": 10,
+        "attack_success": "0/10",
+        "attack_success_rate": 0.0,
+        "status_codes": [
+          401
+        ],
+        "detected": "0/10",
+        "note": "거부는 하지만 탐지 기록(detections)은 남기지 않는다 - 서버 로그에만 이유가 남는다 (알려진 한계)"
+      },
+      {
+        "scenario": "장치 구간: 오래된 시각 재사용",
+        "trials": 10,
+        "attack_success": "0/10",
+        "attack_success_rate": 0.0,
+        "status_codes": [
+          401
+        ],
+        "detected": "0/10",
+        "note": "거부는 하지만 탐지 기록(detections)은 남기지 않는다 - 서버 로그에만 이유가 남는다 (알려진 한계)"
+      },
+      {
+        "scenario": "장치 구간: 알 수 없는 토큰",
+        "trials": 10,
+        "attack_success": "0/10",
+        "attack_success_rate": 0.0,
+        "status_codes": [
+          429
+        ],
+        "detected": "0/10",
+        "note": "거부는 하지만 탐지 기록(detections)은 남기지 않는다 - 서버 로그에만 이유가 남는다 (알려진 한계)"
+      },
+      {
+        "scenario": "장치 구간: 같은 요청 재전송",
+        "trials": 10,
+        "attack_success": "0/10",
+        "attack_success_rate": 0.0,
+        "detected": "0/10",
+        "note": "두 번째가 409 로 거부됨 (일련번호). 탐지 기록은 안 남음"
+      }
+    ]
+  },
+  "report_send_failures": {
+    "A_이전_열린쓰기+탐지후대응": [],
+    "B_현재_쓰기기본거부": []
+  }
+}

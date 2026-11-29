@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "firmware" / "rtu_py"
 OUT = ROOT / "dist" / "wokwi_rtu_py"
 FILES = ["main.py", "config.py", "compat.py", "logic.py", "sign.py", "netclient.py", "transport.py",
-         "hal.py", "lcd1602.py", "ca_roots.py", "diagram.json"]
+         "hal.py", "lcd1602.py", "ca_roots.py", "updater.py", "ecdsa_p256.py", "fw_pubkey.py", "diagram.json"]
 
 
 def main():

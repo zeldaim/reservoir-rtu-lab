@@ -115,7 +115,7 @@ def replay(host, port, src_ip, schedule, k=K):
 
 
 def start_gateway():
-    gw = Gateway()
+    gw = Gateway(open_writes=True)          # 평가용: 쓰기를 통과시켜야 공격 트래픽이 "성공한 쓰기"까지 재현된다 (3.21 의 기본 거부와 별개)
     gw.requests = collections.deque()          # 이 시험은 기록이 많아서 상한을 없앤다 (기본은 10만 건)
     with socket.socket() as t:
         t.bind(("127.0.0.1", 0))

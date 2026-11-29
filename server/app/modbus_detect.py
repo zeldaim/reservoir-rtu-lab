@@ -5,6 +5,7 @@ Modbus 는 인증도 암호화도 없다. 네트워크에서 502 포트에 닿�
 
 게이트웨이(modbus/gateway.py)는 읽기 함수(1~4) 밖의 요청을 MB_WRITE 사건으로 서버에 보낸다.
   detail 형식 (최대 64자):  "fc5 a1 v0 ip=127.0.0.1"   = function code 5 · 주소 1 · 값 0 · 출발지
+                            뒤에 " denied" 가 붙으면 게이트웨이가 허용 목록 밖 출발지라서 실행 전에 거부한 쓰기 (기본 거부)
 서버는 이 출발지가 쓰기 허용 목록(MODBUS_WRITERS 환경변수, 쉼표 구분 IP)에 있는지 본다.
 기본값은 비어 있다 = 이 시설은 SCADA 가 읽기만 하므로 쓰기는 전부 의심.
 
@@ -21,7 +22,7 @@ from .detect import event_time
 
 LOOKBACK_S = 600
 DEDUPE_S = 600
-MB_RE = re.compile(r"fc(\d+) a(\d+) v(\S*) ip=(\S+)")
+MB_RE = re.compile(r"fc(\d+) a(\d+) v(\S*) ip=(\S+)( denied)?")
 READ_RE = re.compile(r"(?:oob|rate) n=(\d+) ip=(\S+)")
 HP_RE = re.compile(r"port=(\d+) ip=(\S+)")
 
@@ -41,13 +42,15 @@ def unauthorized_writes(events: list[dict], now: float, allowed: set[str] | None
         m = MB_RE.search(str(e.get("detail", "")))
         if not m:
             continue                                       # 형식이 틀린 사건은 무시
-        fc, addr, val, ip = m.groups()
+        fc, addr, val, ip, denied = m.groups()
         if ip in allowed:
             continue
         count[ip] = count.get(ip, 0) + 1
-        latest[ip] = {"fc": int(fc), "addr": int(addr), "val": val}
+        latest[ip] = {"fc": int(fc), "addr": int(addr), "val": val, "denied": bool(denied) and latest.get(ip, {}).get("denied", True)}
+    # denied = 보고된 쓰기가 전부 게이트웨이에서 실행 전에 거부됨 (기본 거부, 3.21). 하나라도 통과했으면 False.
     return [{"kind": "MODBUS_UNAUTH_WRITE", "window": f"ip {ip}", "src_ip": ip, "count": count[ip], **w,
-             "detail": f"비인가 Modbus 쓰기 {count[ip]}건: {ip} → fc{w['fc']} 주소 {w['addr']} 값 {w['val']} (읽기 전용 구간)"}
+             "detail": f"비인가 Modbus 쓰기 {count[ip]}건: {ip} → fc{w['fc']} 주소 {w['addr']} 값 {w['val']} "
+                       + ("(게이트웨이가 실행 전 거부 - 값 변경 없음)" if w["denied"] else "(읽기 전용 구간 - 통과함)")}
             for ip, w in latest.items()]
 
 

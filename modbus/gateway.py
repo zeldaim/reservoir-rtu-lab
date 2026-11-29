@@ -14,10 +14,14 @@
   코일          FC01 (읽기)   0 밸브 열림 · 1 펌프 켜짐
   코일 쓰기     FC05/FC15    프로토콜상 가능하다 — Modbus 에는 인증이 없기 때문. 이 구간의 핵심 취약점.
 
-처음에는 쓰기가 그냥 통과한다 (Modbus 에 인증이 없으므로 — 시연의 요점). 값은 바뀌지만 실제 장치(RTU)로 전달되지는 않는다 —
+쓰기는 **기본 거부**다 (3.21): 쓰기 허용 목록(MODBUS_WRITERS, 쉼표 구분 IP · 기본 비어 있음)에 없는 출발지의 쓰기는 **첫 번째 요청부터**
+실행 전에 거부하고(Modbus 예외 응답) 서버에는 MB_WRITE(denied)로 보고한다. 예전에는 "탐지 후에야 차단"이라 첫 쓰기가 통과했다.
+Modbus 자체에는 인증이 없으므로 이 거부는 프로토콜이 아니라 게이트웨이 정책이다 (출발지 IP 기준 - 위조에 약함, 3.19).
+무인증 쓰기가 통과하던 예전 동작(시연 · 평가용)은 --lab-open-writes (환경변수 LAB_MODBUS_OPEN=1) 로만 켠다. 열린 모드에서는 값이 바뀌지만 실제 장치(RTU)로 전달되지는 않는다 —
 RTU 는 서버와 HTTPS 로만 연결돼 있고 서버는 장치에 명령을 보내는 경로가 없다.
 쓰기를 서버에 보고하면 서버가 허용 목록(modbus_detect.py)과 비교해 탐지하고, 7단계 자동 대응(respond.py)이
 그 출발지를 차단하고 현장을 안전 모드로 바꾼다. 게이트웨이는 서버의 차단 목록(GET …/blocklist)을 주기적으로 받아서
+  - 허용 목록 밖 출발지의 쓰기 → 거부 (기본 거부) · MB_WRITE(denied) 로 보고 → 서버가 MODBUS_UNAUTH_WRITE 로 탐지 · 대응
   - 차단된 출발지의 쓰기 → 거부 (Modbus 예외 응답 ILLEGAL_FUNCTION) · MB_BLOCK 으로 보고
   - 안전 모드 → 출발지와 상관없이 모든 쓰기 거부
 읽기는 어느 경우에도 막지 않는다. 차단은 15분 뒤 저절로 풀리고, 운전원이 바로 풀 수도 있다.
@@ -62,6 +66,8 @@ RATE_MAX = 300                   # 60초에 이 건수를 넘으면 과속 (ml �
 RATE_WINDOW_S = 60
 REG_SIZE = 8                     # 레지스터 · 코일 블록 크기 (주소 0..7 만 존재)
 DETAIL_MAX = 64                 # 서버가 저장하는 detail 최대 길이 (store.MAX_DETAIL)
+REPORT_MIN_S = 2.0               # 같은 (사건 종류, 출발지) 의 거부 보고 최소 간격 - 서버 레이트 리밋(출발지별 10초 30건)에 게이트웨이 자신이 걸려 탐지 보고를 잃지 않게 (3.25 에서 발견)
+SEND_TRIES = 4                   # 보고 전송 재시도 (429 · 5xx · 연결 실패일 때만)
 
 
 derive_state = grid.current_state          # 상태 계산은 서버 grid.py 와 같은 코드를 쓴다 (스마트그리드 브리지도 같은 함수)
@@ -117,7 +123,12 @@ class _Server(ModbusTcpServer):
         return _Handler(self)
 
 
-def describe_request(request, peer, etype: str = "MB_WRITE") -> dict | None:
+def env_writers() -> set[str]:
+    """쓰기 허용 출발지 (MODBUS_WRITERS - 서버 modbus_detect.allowed_writers 와 같은 환경변수 · 같은 뜻)."""
+    return {ip.strip() for ip in os.environ.get("MODBUS_WRITERS", "").split(",") if ip.strip()}
+
+
+def describe_request(request, peer, etype: str = "MB_WRITE", denied: bool = False) -> dict | None:
     """읽기 밖 요청이면 서버에 보낼 사건을 만든다. 읽기(1~4)는 None. peer = (IP, 포트) 또는 None."""
     fc = int(request.function_code)
     if fc in READ_FCS:
@@ -126,13 +137,16 @@ def describe_request(request, peer, etype: str = "MB_WRITE") -> dict | None:
     value = getattr(request, "value", None)
     if value is None:
         value = ",".join(str(v) for v in getattr(request, "values", [])[:4])
-    detail = f"fc{fc} a{getattr(request, 'address', 0)} v{int(value) if isinstance(value, (bool, int)) else value} ip={ip}"
-    return {"type": etype, "detail": detail[:DETAIL_MAX]}
+    head = f"fc{fc} a{getattr(request, 'address', 0)} v{int(value) if isinstance(value, (bool, int)) else value} ip={ip}"
+    tail = " denied" if denied else ""                                  # 꼬리표는 잘리지 않게 앞부분을 먼저 줄인다
+    return {"type": etype, "detail": head[:DETAIL_MAX - len(tail)] + tail}
 
 
 class Gateway:
-    def __init__(self, on_event=None):
+    def __init__(self, on_event=None, writers: set[str] | None = None, open_writes: bool | None = None):
         self.on_event = on_event or (lambda ev: None)           # 읽기 밖 요청 보고 (서버로 보내는 함수)
+        self.writers = env_writers() if writers is None else set(writers)   # 쓰기 허용 출발지 (기본 비어 있음 = 전부 거부)
+        self.open_writes = (os.environ.get("LAB_MODBUS_OPEN") == "1") if open_writes is None else bool(open_writes)  # 시연 · 평가용 취약 모드
         store = ModbusSlaveContext(co=ModbusSequentialDataBlock(0, [0] * 8), ir=ModbusSequentialDataBlock(0, [0] * 8),
                                    di=ModbusSequentialDataBlock(0, [0] * 8), hr=ModbusSequentialDataBlock(0, [0] * 8),
                                    zero_mode=True)
@@ -142,21 +156,35 @@ class Gateway:
         self.safe_mode = False               # 안전 모드: 출발지와 상관없이 쓰기 전부 거부
         self.watch = ReadWatch()
         self.requests = collections.deque(maxlen=100000)   # 요청 기록 (읽기 포함, 최근 10만 건)
+        self._last_report: dict[tuple[str, str], float] = {}
+        self.suppressed = 0                  # 묶어서 보고하지 않은 거부 건수 (요청 기록에는 모두 남는다)
 
     def update_policy(self, blocked: set[str], safe_mode: bool) -> None:
         self.blocked, self.safe_mode = set(blocked), bool(safe_mode)
 
     def gate(self, request, peer) -> bool:
-        """True 면 이 요청을 거부한다. 읽기는 거부하지 않는다. 거부하면 MB_BLOCK 으로 서버에 보고."""
+        """True 면 이 요청을 거부한다. 읽기는 거부하지 않는다.
+        거부 이유 둘: (1) 서버가 내린 차단 · 안전 모드 -> MB_BLOCK 보고, (2) 허용 목록에 없는 출발지(기본 거부) -> MB_WRITE(denied) 보고.
+        (2) 는 서버가 MODBUS_UNAUTH_WRITE 로 탐지하고 차단 · 안전 모드로 대응하게 하는 입력이기도 하다 - 거부와 탐지는 같이 간다."""
         if int(request.function_code) in READ_FCS:
             return False
         ip = peer[0] if isinstance(peer, (tuple, list)) and peer else "unknown"
-        if not (self.safe_mode or ip in self.blocked):
+        if self.safe_mode or ip in self.blocked:
+            etype, deny = "MB_BLOCK", True
+        elif not self.open_writes and ip not in self.writers:
+            etype, deny = "MB_WRITE", True
+        else:
             return False
-        ev = describe_request(request, peer, "MB_BLOCK")
+        self.record(request, peer)                                  # 거부한 요청도 요청 기록에 남긴다 (실행은 안 했어도 도착은 했다)
+        ev = describe_request(request, peer, etype, denied=(etype == "MB_WRITE"))   # MB_BLOCK 은 예전 형식 그대로
         if ev:
-            self.on_event(ev)
-        return True
+            now, key = time.monotonic(), (etype, ip)
+            if now - self._last_report.get(key, -1e9) >= REPORT_MIN_S:        # 같은 출발지의 같은 종류는 2초에 한 번만 보고한다
+                self._last_report[key] = now                                   # (탐지에는 첫 한 건이면 충분하고, 폭주는 요청 기록 · MB_RATE 가 본다)
+                self.on_event(ev)
+            else:
+                self.suppressed += 1
+        return deny
 
     def record(self, request, peer) -> None:
         """모든 요청(읽기 포함)을 요청 기록에 남긴다 - 트래픽 이상 탐지 ML 의 입력 (ml/traffic). 서버로는 보내지 않는다.
@@ -203,6 +231,22 @@ def post_event(server: str, secrets: dict, ev: dict) -> None:
     urllib.request.urlopen(req, timeout=10).read()
 
 
+def post_with_retry(post, ev: dict, tries: int = SEND_TRIES, delay: float = 0.5, sleep=time.sleep) -> bool:
+    """보고 한 건을 보낸다. 429(서버 레이트 리밋) · 5xx · 연결 실패는 점점 늦게 다시, 그 밖의 거절(400 · 401 · 403 · 409)은 다시 보내도 소용없으므로 포기.
+    예전에는 한 번 실패하면 보고가 그냥 사라졌다 - 공격자가 요청을 쏟아 서버 한도를 채우면 탐지 보고가 유실될 수 있었다."""
+    for i in range(tries):
+        try:
+            post(ev)
+            return True
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 500, 502, 503, 504):
+                return False
+        except (urllib.error.URLError, OSError):
+            pass
+        sleep(delay * (2 ** i))
+    return False
+
+
 def fetch_events(server: str, site: str, token: str) -> list[dict]:
     req = urllib.request.Request(f"{server}/api/v1/sites/{site}/events?minutes=60", headers={"Authorization": f"Bearer {token}"})
     return json.loads(urllib.request.urlopen(req, timeout=10).read())["events"]
@@ -220,23 +264,26 @@ async def main() -> None:
     ap.add_argument("--host", default="127.0.0.1", help="기본은 이 PC 에서만 접속 가능 (시연용 취약 서비스를 망에 열지 않는다)")
     ap.add_argument("--port", type=int, default=5020)
     ap.add_argument("--poll", type=float, default=1.0)
+    ap.add_argument("--writers", default=None, help="쓰기 허용 출발지 IP (쉼표 구분). 기본은 환경변수 MODBUS_WRITERS, 없으면 비어 있음 = 쓰기 전부 거부")
+    ap.add_argument("--lab-open-writes", action="store_true",
+                    help="시연 · 평가용: 무인증 쓰기를 통과시킨다 (예전 동작, 취약). 환경변수 LAB_MODBUS_OPEN=1 과 같다")
     ap.add_argument("--honeypot-ports", default=os.environ.get("HONEYPOT_PORTS", "2323,2404,44818"),
                      help="쉼표 구분 포트 목록 (honeypot.py). 빈 문자열이면 허니팟을 띄우지 않는다")
     a = ap.parse_args()
     secrets, token = read_secrets(), os.environ.get("OPERATOR_TOKEN", "")
     outq: queue.SimpleQueue = queue.SimpleQueue()
-    gw = Gateway(on_event=outq.put)
+    gw = Gateway(on_event=outq.put, writers=None if a.writers is None else {x.strip() for x in a.writers.split(",") if x.strip()},
+                 open_writes=True if a.lab_open_writes else None)
     hp_ports = [int(p) for p in a.honeypot_ports.split(",") if p.strip()]
     hp = Honeypot(on_event=outq.put) if hp_ports else None
 
     def sender():                                               # 보고는 별도 스레드 — 요청 처리를 막지 않는다
         while True:
             ev = outq.get()
-            try:
-                post_event(a.server, secrets, ev)
+            if post_with_retry(lambda e: post_event(a.server, secrets, e), ev):
                 print("보고:", ev["detail"], flush=True)
-            except (urllib.error.URLError, OSError) as e:
-                print("보고 실패:", e, flush=True)
+            else:
+                print("보고 실패 (재시도 후 포기):", ev["detail"], flush=True)
     threading.Thread(target=sender, daemon=True).start()
 
     async def poller():
@@ -253,7 +300,8 @@ async def main() -> None:
                 print("서버 조회 실패:", e, flush=True)
             await asyncio.sleep(a.poll)
 
-    print(f"Modbus TCP 게이트웨이 {a.host}:{a.port} · 서버 {a.server}"
+    print(f"Modbus TCP 게이트웨이 {a.host}:{a.port} · 서버 {a.server} · 쓰기 "
+          + ("열림(LAB - 무인증 쓰기 통과)" if gw.open_writes else f"기본 거부(허용 {sorted(gw.writers) or '없음'})")
           + (f" · 허니팟 {a.host}:{hp_ports}" if hp else " · 허니팟 꺼짐"), flush=True)
     tasks = [gw.serve(a.host, a.port), poller()]
     if hp:

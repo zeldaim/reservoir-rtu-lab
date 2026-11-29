@@ -88,6 +88,7 @@ class AccessControl:
         self.lockout_count = 0           # 지금까지 잠긴 횟수 (잠금 시간을 늘리는 데 쓴다)
         self.last_auth_at = None         # 마지막으로 PIN 이 맞은 시각 (침입 감지가 읽는다)
         self.door_open = False
+        self.on_auth = None              # PIN 이 맞았을 때 부를 함수(now) - 센서 위조 래치 해제에 쓴다 (main.py 가 연결)
         self._last_draw = 0
 
     def start(self):
@@ -158,6 +159,8 @@ class AccessControl:
             self.last_auth_at = now
             self.door_open = True
             self.fx.log("OPEN", "pin ok")
+            if self.on_auth is not None:
+                self.on_auth(now)
             self.fx.door(True)
             self.fx.led_ok(True)
             self.fx.sound(2000, 100, 1)
@@ -211,6 +214,28 @@ class Process:
         self.last_line = ""              # LCD 2줄 - 바뀔 때만 다시 쓴다
         self.level_now = -1
         self.motor_now = None
+        self.suspect = None              # 센서 위조 · 고장 의심 이유 (없으면 None). 있으면 펌프를 끈 채 래치 - operator_ack 로만 풀린다
+        self.motor_last = None           # 직전 모터 온도 (급냉 판정용)
+        self.freeze_ref = None           # 수위 고정 판정: 기준 수위와 그 값이 시작된 시각
+        self.freeze_since = 0
+
+    def _set_suspect(self, why, detail, now):
+        """위조 · 고장 의심을 래치한다. 이 상태에서 펌프는 꺼진다 (수위를 믿을 수 없을 때 안전한 쪽 = 유입을 멈춘다)."""
+        if self.suspect is None:
+            self.suspect = why
+            self.fx.log("SENSOR_SUSPECT", detail)
+            self.fx.sound(2200, 250, 4)
+            self.last_line = ""                              # LCD 2줄을 다시 쓰게
+
+    def operator_ack(self, now):
+        """현장 운전원이 조작반 PIN 으로 확인했다 - 래치를 푼다. 값이 계속 위조라면 다시 걸린다 (한 번의 확인이 영구 허용은 아니다)."""
+        if self.suspect is not None:
+            self.fx.log("SUSPECT_CLR", "operator pin ack")
+            self.suspect = None
+            self.last_level = -1                             # 다음 읽기를 새 기준으로 (같은 급변이 곧바로 다시 걸리지 않게)
+            self.freeze_ref = None
+            self.motor_last = None
+            self.last_line = ""
 
     def step(self, dist_cm, motor_c, now):
         """dist_cm: 초음파 거리(echo 없음이면 음수), motor_c: 모터 온도."""
@@ -234,6 +259,8 @@ class Process:
         if self.last_level >= 0 and now > self.last_level_at:
             rate = abs(level - self.last_level) * 1000 // (now - self.last_level_at)
             if rate > c.JUMP_CM_PER_S:
+                if c.SENSOR_LATCH and abs(level - self.last_level) >= c.JUMP_LATCH_CM:
+                    self._set_suspect("level", "level %d->%dcm impossible" % (self.last_level, level), now)
                 if self.jump_start is None:
                     fx.log("LEVEL_JUMP", "%d->%dcm %dcm/s" % (self.last_level, level, rate))
                     self.jump_start, self.jump_count, self.jump_max = now, 0, 0
@@ -246,6 +273,15 @@ class Process:
             self.jump_start = None
         self.last_level, self.last_level_at = level, now
 
+        # 수위 고정(재생 공격 · 센서 고착): 펌프만 켜져 물이 들어오는데 수위가 안 오르면 의심
+        if c.LEVEL_FREEZE_MS and self.pump_on and not self.valve_open and not self.interlock:
+            if self.freeze_ref is None or level > self.freeze_ref:
+                self.freeze_ref, self.freeze_since = level, now
+            elif now - self.freeze_since >= c.LEVEL_FREEZE_MS:
+                self._set_suspect("freeze", "level frozen %dcm while pumping" % level, now)
+        else:
+            self.freeze_ref = None
+
         # 자동 제어 (히스테리시스: HIGH 와 LOW 사이에서는 지금 상태를 유지한다)
         if level >= c.LEVEL_HIGH and (not self.valve_open or self.pump_on):
             self.valve_open, self.pump_on = True, False
@@ -253,6 +289,14 @@ class Process:
         elif level <= c.LEVEL_LOW and (self.valve_open or not self.pump_on):
             self.valve_open, self.pump_on = False, True
             fx.log("CONTROL", "L%d valve shut pump on" % level)
+
+        # 모터 온도 센서 위조 · 고장: 범위 밖이거나, 인터록 중에 물리적으로 불가능하게 빨리 식었다 -> 인터록을 풀어 주지 않는다
+        if c.SENSOR_LATCH:
+            if motor_c < c.MOTOR_MIN_C or motor_c > c.MOTOR_MAX_C:
+                self._set_suspect("motor", "motor %.0fC out of range" % motor_c, now)
+            elif self.interlock and self.motor_last is not None and self.motor_last - motor_c >= c.MOTOR_DROP_C:
+                self._set_suspect("motor", "motor %.0f->%.0fC impossible" % (self.motor_last, motor_c), now)
+        self.motor_last = motor_c
 
         # 인터록: 모터가 뜨거우면 제어 판단과 상관없이 펌프를 끈다 (식을 때까지)
         self.motor_now = motor_c
@@ -265,7 +309,7 @@ class Process:
             fx.log("INTERLOCK", "motor %.0fC pump allowed" % motor_c)
 
         fx.valve(self.valve_open)
-        fx.pump(self.pump_on and not self.interlock)
+        fx.pump(self.pump_on and not self.interlock and self.suspect is None)
 
         # 공정 경보 - 들어갈 때 한 번, ALARM_DEADBAND 만큼 되돌아와야 해제 (경계에서 같은 경보가 거듭 울리는 것을 막는다)
         if level >= c.LEVEL_HH and not self.hh_active:
@@ -282,7 +326,7 @@ class Process:
             self.ll_active = False
 
         # LCD 는 I2C 라 느리다 - 매번 다시 쓰지 않고 내용이 바뀔 때만 쓴다 (공정 주기가 늘어나지 않게)
-        pump_txt = "IL" if self.interlock else ("ON" if self.pump_on else "OF")     # IL = 인터록으로 정지
+        pump_txt = "SU" if self.suspect else ("IL" if self.interlock else ("ON" if self.pump_on else "OF"))   # SU = 센서 위조 의심, IL = 인터록으로 정지
         line2 = "L%3d V%s P%s" % (level, "OPN" if self.valve_open else "SHT", pump_txt)
         if line2 != self.last_line:
             fx.line(1, line2)

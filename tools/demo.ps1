@@ -103,13 +103,13 @@ try {
     Note '1) 정상 SCADA: 읽기만 한다'
     & python modbus\scada_demo.py read
     Hold $Pause
-    Note '2) 공격자: 로그인 없이 펌프 코일을 쓴다 (FC05) - 처음 한 번은 통과한다'
+    Note '2) 공격자: 로그인 없이 펌프 코일을 쓴다 (FC05) - 쓰기는 기본 거부라 첫 시도부터 거부된다 (3.21). 서버는 시도를 탐지해 차단 · 안전 모드까지 건다'
     & python modbus\scada_demo.py attack
     Start-Sleep -Seconds 2
     Show-NewDetections
     Show-NewResponses
     Hold $Pause
-    Note '3) 게이트웨이가 차단 목록을 받은 뒤 같은 공격을 다시 한다 - 거부된다'
+    Note '3) 게이트웨이가 차단 목록을 받은 뒤 같은 공격을 다시 한다 - 이번엔 차단 · 안전 모드로도 거부된다 (이중 방어)'
     Start-Sleep -Seconds 2
     & python modbus\scada_demo.py attack
     Hold $Pause
@@ -147,7 +147,7 @@ try {
     Hold $Pause
 
     Say '끝'
-    Write-Host '  한계: 처음 한 번의 쓰기는 못 막고, 탐지만 규칙 기반이며, 장치는 HTTPS 이고 Modbus 는 서버와 SCADA 사이에서만 쓴다.'
+    Write-Host '  한계: 출발지 IP 기준 거부라 같은 망의 IP 위조에는 약하고, 탐지는 규칙 기반이며, 장치는 HTTPS 이고 Modbus 는 서버와 SCADA 사이에서만 쓴다.'
 }
 finally {
     foreach ($p in $gw, $srv) { if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } }

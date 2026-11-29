@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 import time
 from pathlib import Path
 
@@ -42,8 +43,20 @@ MAX_TYPE, MAX_DETAIL = 16, 64        # 장치 펌웨어의 Event 구조와 같�
 
 class Store:
     def __init__(self, path: str | Path):
-        self.db = sqlite3.connect(str(path), check_same_thread=False)
+        # 스레드마다 자기 연결을 쓴다. 예전에는 연결 하나를 이벤트 루프(async 수신)와 스레드풀(sync 조회)이 같이 써서
+        # 동시에 오면 "cannot commit - no transaction is active" · "error return without exception set" 이 났다 (3.25 측정 중 발견).
+        self.path = str(path)
+        self._tl = threading.local()
         self.db.executescript(SCHEMA)
+
+    @property
+    def db(self) -> sqlite3.Connection:
+        c = getattr(self._tl, "c", None)
+        if c is None:
+            c = sqlite3.connect(self.path, timeout=15)
+            c.execute("PRAGMA journal_mode=WAL")            # 읽기와 쓰기가 서로 막지 않게
+            self._tl.c = c
+        return c
 
     def last_seq(self) -> dict[str, int]:
         return dict(self.db.execute("SELECT device_id, last_seq FROM device_seq"))
