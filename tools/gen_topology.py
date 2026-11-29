@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""인프라 토폴로지 그림 생성 — docs/img/topology.svg (그림 원본). PNG 는 Edge 로 변환한다 (tools/make_topology_png.sh).
+
+그림에 넣는 기준: 이 저장소에서 **실제로 만들고 실행해 본 것만** 그린다. 만들었지만 연결하지 못한 것은 회색 점선으로 표시한다.
+색 = 신뢰 수준:  초록 실선 = 인증 · 서명이 있는 구간 / 빨강 점선 = 인증이 없는 구간 / 회색 점선 = 만들지 않았거나 연결하지 않음.
+"""
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+OUT = Path(__file__).resolve().parents[1] / "docs" / "img" / "topology.svg"
+W, H = 1500, 960
+C = {"ok": "#1a7f37", "bad": "#cf222e", "off": "#8c959f", "ink": "#1f2328", "zone": "#f6f8fa", "zoneb": "#d0d7de"}
+
+parts: list[str] = []
+
+
+def zone(x, y, w, h, title, right=False):
+    parts.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="14" fill="{C["zone"]}" stroke="{C["zoneb"]}" stroke-width="1.5"/>')
+    tx, anchor = (x + w - 16, "end") if right else (x + 16, "start")      # right=True: 제목을 오른쪽 끝에 (왼쪽을 지나는 화살표와 안 겹치게)
+    parts.append(f'<text x="{tx}" y="{y + 26}" font-size="16" font-weight="700" text-anchor="{anchor}" fill="#57606a">{escape(title)}</text>')
+
+
+def box(x, y, w, h, title, lines=(), kind="ok"):
+    col = C[kind]
+    dash = ' stroke-dasharray="7 5"' if kind != "ok" else ""
+    parts.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="10" fill="#fff" stroke="{col}" stroke-width="2.2"{dash}/>')
+    parts.append(f'<text x="{x + w / 2}" y="{y + 25}" font-size="15" font-weight="700" text-anchor="middle" fill="{C["ink"]}">{escape(title)}</text>')
+    for i, ln in enumerate(lines):
+        parts.append(f'<text x="{x + w / 2}" y="{y + 47 + i * 18}" font-size="12.5" text-anchor="middle" fill="#57606a">{escape(ln)}</text>')
+
+
+def arrow(pts, label="", kind="ok", lx=None, ly=None, both=False, anchor="middle"):
+    col = C[kind]
+    dash = ' stroke-dasharray="8 6"' if kind != "ok" else ""
+    d = "M " + " L ".join(f"{x},{y}" for x, y in pts)
+    parts.append(f'<path d="{d}" fill="none" stroke="{col}" stroke-width="2.2"{dash} marker-end="url(#a-{kind})"'
+                 + (f' marker-start="url(#s-{kind})"' if both else "") + "/>")
+    if label:
+        mx = lx if lx is not None else (pts[0][0] + pts[-1][0]) / 2
+        my = ly if ly is not None else (pts[0][1] + pts[-1][1]) / 2 - 8
+        for j, t in enumerate(label.split("|")):          # 줄바꿈은 | 로 쓴다
+            parts.append(f'<text x="{mx}" y="{my + j * 15}" font-size="12" font-weight="600" text-anchor="{anchor}" fill="{col}" '
+                         f'stroke="#fff" stroke-width="4" paint-order="stroke">{escape(t)}</text>')
+
+
+# ── 구역 ──
+zone(20, 70, 330, 640, "① 현장 (Wokwi 시뮬레이터 — 실물 아님)")
+zone(390, 70, 160, 640, "② 인터넷")
+zone(590, 70, 440, 640, "③ RTU 관제 서버 (이 PC)")
+zone(1070, 70, 410, 360, "④ SCADA 구간 (이 PC 127.0.0.1)")
+zone(590, 730, 890, 190, "⑤ 스마트그리드 스택 (Docker Hub: siuj/smartgrid-flask 등 — 인증 없음)", right=True)
+
+# ① ESP32
+box(45, 110, 280, 130, "ESP32 RTU", ["FreeRTOS 작업 6개 (우선순위로 분리)", "process 4 · input 3 · sound 3", "sensor 2 · env 1(코어0) · net 1 · console 1", "사건 기록 · HMAC 서명 · TLS 전송"])
+box(45, 270, 280, 100, "입력 (센서)", ["초음파=수위 · PIR=침입", "DHT22=설비실 온습도", "LM35(가변저항)=모터 온도 · 버튼 4개"])
+box(45, 400, 280, 100, "출력 (장치)", ["서보 2개=출입문 · 유출 밸브", "LED=유입 펌프 · 부저", "LCD 2줄 · 모터 과열 인터록"])
+box(45, 530, 280, 150, "현장 방어 (장치 안)", ["PIN 레이트 리밋 (60초 5회 → 30초 잠금,", "반복 시 2배, 최대 16배)", "수위 급변 · 넘침 · 고갈 경보", "인증 없는 움직임 = INTRUSION", "서명된 업데이트 적용은 미구현"])
+arrow([(185, 240), (185, 270)])
+arrow([(185, 370), (185, 400)])
+
+# ② 터널
+box(405, 250, 130, 120, "Cloudflare 터널", ["HTTP(S)만 통과", "Wokwi Wi-Fi 는", "인터넷으로만 나감"])
+
+# ③ 서버
+box(615, 110, 390, 110, "RTU 관제 서버 (FastAPI :8090)", ["토큰 + HMAC 서명 + 시각 + 일련번호 검증", "사이트별 권한 (남의 사이트 403) · 숨은 API 호출 기록", "SQLite 저장: 사건 · 탐지 · 차단 · 안전 모드 · 대응 · 보고서"])
+box(615, 250, 390, 100, "탐지 (규칙 기반 — ML 아님)", ["느린 PIN 무차별 대입 (30분 10회) · 숨은 API", "발전 계량 불일치 (수위·밸브 ↔ 계량 kW)", "비인가 Modbus 쓰기 (허용 목록 밖 출발지)"])
+box(615, 380, 390, 100, "자동 대응 (7단계 — Modbus 구간만 집행)", ["출발지 차단 + 안전 모드, 15분 TTL", "운전원이 즉시 해제 · 차단 제외 목록", "첫 쓰기는 못 막음 (탐지 뒤 집행)"])
+box(615, 510, 390, 100, "AI 사고 보고서 (API 키는 서버에만)", ["로컬 LLM(Ollama Qwen2.5 7B)으로 확인함", "Claude API 는 키가 없어 미확인", "규칙 기반으로 대체 · risk_floor 로 위험도 하한 강제"])
+box(615, 635, 390, 60, "조회 API (운전원 토큰 — 자기 사이트만)", ["운전원 · 브리지 · 게이트웨이가 사용"])
+arrow([(810, 220), (810, 250)])
+arrow([(810, 350), (810, 380)])
+arrow([(810, 480), (810, 510)])
+
+# ④ SCADA
+box(1120, 110, 340, 140, "Modbus TCP 게이트웨이 (:5020)", ["pymodbus 3.7.4 · 127.0.0.1 에만 열림", "입력 레지스터: 수위 · 발전 kW · 양수 kW", "코일: 밸브 · 펌프", "읽기 밖 요청은 서버에 서명 보고", "차단 · 안전 모드면 쓰기 거부 (읽기 허용)"])
+box(1120, 320, 340, 90, "SCADA · 공격 도구 (scada_demo.py)", ["read = 정상 읽기 / attack = 인증 없는 FC05 쓰기", "Modbus 에는 로그인이 없다"], "bad")
+
+# ⑤ 스마트그리드
+box(615, 775, 200, 90, "브리지 (bridge.py)", ["서버 상태를 읽어", "Flask 로 전달 (읽기 전용)"])
+box(870, 775, 180, 90, "Flask :5000", ["POST /publish · GET /logs", "인증 · 입력 검증 없음"], "bad")
+box(1100, 765, 170, 55, "MongoDB", ["smartgrid.logs"], "bad")
+box(1100, 835, 170, 60, "MQTT 브로커", ["mosquitto :1883 · grid/data"], "bad")
+box(1300, 765, 160, 130, "Grafana", ["이미지만 있고", "연결하지 않음"], "off")
+
+# ── 연결 ──
+arrow([(325, 145), (365, 145), (365, 280), (405, 280)])                                      # ESP32 → 터널
+arrow([(535, 300), (575, 300), (575, 165), (615, 165)], "HTTPS (TLS 인증서 확인)|토큰 · HMAC 서명 ·|시각 · 일련번호", "ok", lx=470, ly=200)
+# 게이트웨이 ↔ 서버
+arrow([(1120, 150), (1005, 150)], "조회·폴링", "ok", lx=1062, ly=142)
+arrow([(1120, 200), (1005, 200)], "서명 보고", "ok", lx=1062, ly=192)
+# SCADA ↔ 게이트웨이
+arrow([(1290, 320), (1290, 250)], "", "bad", both=True)
+parts.append(f'<text x="1302" y="283" font-size="12" font-weight="600" fill="{C["bad"]}" stroke="#fff" stroke-width="4" paint-order="stroke">Modbus TCP · 인증 없음</text>')
+parts.append(f'<text x="1302" y="299" font-size="12" font-weight="600" fill="{C["bad"]}" stroke="#fff" stroke-width="4" paint-order="stroke">(FC01~04 읽기 / FC05 쓰기)</text>')
+# 브리지 / 스택
+arrow([(715, 695), (715, 775)], "서버 상태 조회", "ok", lx=724, ly=723, anchor="start")
+arrow([(815, 820), (870, 820)], "HTTP", "bad", lx=842, ly=812)
+arrow([(1050, 792), (1100, 792)], "저장", "bad", lx=1075, ly=784)
+arrow([(1050, 850), (1100, 862)], "발행", "bad", lx=1075, ly=840)
+
+# 제목 · 범례 · 정직한 표시
+header = (f'<text x="20" y="34" font-size="22" font-weight="800" fill="{C["ink"]}">무인 배수지 RTU 보안 관제 — 인프라 토폴로지</text>'
+          f'<text x="20" y="56" font-size="13" fill="#57606a">실제로 만들고 실행해 본 구성만 그림. 모든 구간이 이 PC 안(127.0.0.1)이거나 Wokwi 시뮬레이터 — 실제 시설 아님. 2026-11-29</text>')
+legend = (f'<g transform="translate(20,{H - 14})"><line x1="0" y1="-4" x2="40" y2="-4" stroke="{C["ok"]}" stroke-width="2.2"/><text x="48" y="0" font-size="12" fill="#57606a">인증 · 서명 있음</text>'
+          f'<line x1="170" y1="-4" x2="210" y2="-4" stroke="{C["bad"]}" stroke-width="2.2" stroke-dasharray="8 6"/><text x="218" y="0" font-size="12" fill="#57606a">인증 없음 (공격 표면)</text>'
+          f'<line x1="370" y1="-4" x2="410" y2="-4" stroke="{C["off"]}" stroke-width="2.2" stroke-dasharray="8 6"/><text x="418" y="0" font-size="12" fill="#57606a">미연결 · 미구현</text></g>')
+defs = "".join(f'<marker id="a-{k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="{C[k]}"/></marker>'
+               f'<marker id="s-{k}" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="{C[k]}"/></marker>'
+               for k in ("ok", "bad", "off"))
+svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" font-family="\'Malgun Gothic\',\'Apple SD Gothic Neo\',\'Noto Sans KR\',sans-serif">'
+       f'<defs>{defs}</defs><rect width="{W}" height="{H}" fill="#ffffff"/>{header}{"".join(parts)}{legend}</svg>')
+OUT.parent.mkdir(parents=True, exist_ok=True)
+with open(OUT, "w", encoding="utf-8") as f:
+    f.write(svg)
+print("wrote", OUT, len(svg), "bytes")

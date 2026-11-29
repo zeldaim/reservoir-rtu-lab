@@ -57,23 +57,7 @@ SECRETS_H = ROOT / "firmware" / "rtu" / "secrets.h"
 DETAIL_MAX = 64                  # 서버가 저장하는 detail 최대 길이 (store.MAX_DETAIL)
 
 
-def derive_state(events: list[dict]) -> dict:
-    """서버 사건 목록 → SCADA 에 보여 줄 값. 수위 · 밸브 · 펌프는 마지막 CONTROL, 전력은 마지막 METER(없으면 계산값)."""
-    level = valve = pump = None
-    interlock = False
-    meter = None
-    for e in sorted(events, key=lambda x: float(x.get("device_t") or x.get("received_at") or 0)):
-        d = str(e.get("detail", ""))
-        if e.get("type") == "CONTROL" and (m := grid.CONTROL_RE.search(d)):
-            level, valve, pump = int(m.group(1)), m.group(2) == "open", m.group(3) == "on"
-        elif e.get("type") == "INTERLOCK" and (m := grid.INTERLOCK_RE.search(d)):
-            interlock = m.group(1) == "forced off"
-        elif e.get("type") == "METER" and (m := grid.METER_RE.search(d)):
-            meter = (float(m.group(1)), float(m.group(2)))
-    if level is None:
-        return {"known": False, "level": 0, "valve": False, "pump": False, "gen": 0.0, "pump_kw": 0.0}
-    gen, pkw = meter if meter else (grid.hydro_kw(level, valve), grid.pump_kw(pump, interlock))
-    return {"known": True, "level": level, "valve": valve, "pump": pump, "gen": gen, "pump_kw": pkw}
+derive_state = grid.current_state          # 상태 계산은 서버 grid.py 와 같은 코드를 쓴다 (스마트그리드 브리지도 같은 함수)
 
 
 class _Handler(ModbusServerRequestHandler):

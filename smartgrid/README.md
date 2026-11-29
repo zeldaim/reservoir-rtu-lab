@@ -34,3 +34,14 @@ docker compose down -v
 - **MongoDB · MQTT 인증 없음:** 이 compose 는 원본처럼 인증 없이 띄운다 (`allow_anonymous true`).
 - **오류 응답이 항상 200:** 실패해도 `status: error` 를 200 으로 돌려줘서 상태 코드로는 실패를 알 수 없다. 오류 문자열(`str(e)`)이 그대로 응답에 나간다.
 - 이 약점들은 `reservoir-rtu-lab` 의 서버가 이미 다룬 것(서명 · 일련번호 · 사이트별 권한 · 허용 목록)과 대비해서 설명할 수 있다.
+
+## RTU 브리지 (`bridge.py`)
+RTU 관제 서버의 수위 · 밸브 · 발전 · 양수 상태를 이 스택으로 보낸다. 서버 쪽 설명은 `docs/개발문서_초안.md` 3.14.
+```
+OPERATOR_TOKEN=<RTU 서버 운전원 토큰> python smartgrid/bridge.py --once          # 한 번 보내고 끝
+OPERATOR_TOKEN=<...> python smartgrid/bridge.py --interval 5                      # 5초마다
+```
+- 읽기만 한다 (RTU 서버로 되돌려 쓰지 않음). 상태를 모르면 보내지 않는다.
+- 2026-11-29 확인: 브리지 → Flask → MongoDB 저장, **MQTT 구독자(`mosquitto_sub -t grid/data`)가 같은 내용을 수신**.
+- 같은 주소에 `source: rtu-bridge` 를 사칭해서 직접 POST 하면 그대로 저장된다 (이 PC 의 127.0.0.1 에서만 시험).
+- 시험: `cd smartgrid && python -m pytest test_bridge.py`
