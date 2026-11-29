@@ -23,7 +23,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import detect, grid
+from . import detect, grid, modbus_detect
 from . import report as reportmod
 from .security import AuthError, Device, verify
 from .store import Store
@@ -109,6 +109,9 @@ def create_app(store: Store | None = None, devices: dict | None = None, operator
         for det in grid.power_mismatch(recent, now):     # 발전 · 양수 연결: 수위 · 밸브로 계산한 전력 ↔ 계량 보고값
             if app.state.store.add_detection(site_id, det, grid.DEDUPE_S):
                 log.warning("detection site=%s %s", site_id, det["detail"])
+        for det in modbus_detect.unauthorized_writes(recent, now):   # Modbus: 읽기 전용 구간의 비인가 쓰기
+            if app.state.store.add_detection(site_id, det, modbus_detect.DEDUPE_S):
+                log.warning("detection site=%s %s", site_id, det["detail"])
         return {"stored": n, "seq": seq}
 
     @app.get("/api/v1/sites/{site_id}/summary")
@@ -149,8 +152,8 @@ def create_app(store: Store | None = None, devices: dict | None = None, operator
         since = time.time() - max(1, min(minutes, 1440)) * 60
         events = app.state.store.events(site_id, since)
         # 서버 탐지도 사건처럼 넘긴다 — 규칙 · AI 보고서가 함께 판단 (장치 사건과 구분되게 SRV_ 접두어)
-        events += [{"device_t": int(d["created_at"]), "detail": d["detail"],
-                    "type": "SRV_POWER" if d["kind"] == "POWER_MISMATCH" else "SRV_BRUTE"}
+        srv_type = {"POWER_MISMATCH": "SRV_POWER", "MODBUS_UNAUTH_WRITE": "SRV_MODBUS"}   # 그 밖의 서버 탐지는 SRV_BRUTE
+        events += [{"device_t": int(d["created_at"]), "detail": d["detail"], "type": srv_type.get(d["kind"], "SRV_BRUTE")}
                    for d in app.state.store.detections(site_id, since)]
         engine, rep = reportmod.make_report(events, client=app.state.ai_client)
         app.state.store.save_report(site_id, engine, rep)

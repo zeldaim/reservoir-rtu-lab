@@ -1,0 +1,83 @@
+"""게이트웨이 시험 — 실제 TCP 소켓으로 Modbus 클라이언트가 읽고 쓴다 (127.0.0.1, 빈 포트)."""
+import asyncio
+import socket
+import sys
+import threading
+import time
+from pathlib import Path
+
+import pytest
+from pymodbus.client import ModbusTcpClient
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from gateway import Gateway, derive_state  # noqa: E402
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+@pytest.fixture
+def gw():
+    seen = []
+    g = Gateway(on_event=seen.append)
+    port = free_port()
+    loop = asyncio.new_event_loop()
+    t = threading.Thread(target=lambda: loop.run_until_complete(g.serve("127.0.0.1", port)), daemon=True)
+    t.start()
+    for _ in range(50):                                   # 서버가 뜰 때까지
+        try:
+            socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
+            break
+        except OSError:
+            time.sleep(0.1)
+    c = ModbusTcpClient("127.0.0.1", port=port)
+    assert c.connect()
+    yield g, c, seen
+    c.close()
+    loop.call_soon_threadsafe(lambda: asyncio.ensure_future(g.server.shutdown()))
+
+
+EV = [{"device_t": 1, "type": "CONTROL", "detail": "L172 valve open pump off"},
+      {"device_t": 2, "type": "METER", "detail": "gen=13.4kW pump=0.0kW"}]
+
+
+def test_derive_state_from_events():
+    st = derive_state(EV)
+    assert st == {"known": True, "level": 172, "valve": True, "pump": False, "gen": 13.4, "pump_kw": 0.0}
+    calc = derive_state(EV[:1])                                      # 계량이 없으면 계산값
+    assert 13.3 < calc["gen"] < 13.5 and calc["pump_kw"] == 0.0
+    assert derive_state([])["known"] is False
+
+
+def test_scada_reads_published_state_and_reads_are_not_reported(gw):
+    g, c, seen = gw
+    g.publish(derive_state(EV))
+    ir = c.read_input_registers(0, 3, slave=1)
+    assert list(ir.registers) == [172, 134, 0]                       # 수위 172cm · 발전 13.4kW×10 · 양수 0
+    co = c.read_coils(0, 2, slave=1)
+    assert list(co.bits[:2]) == [True, False]                        # 밸브 열림 · 펌프 꺼짐
+    time.sleep(0.2)
+    assert seen == []                                                # 읽기는 보고하지 않는다
+
+
+def test_unauthenticated_write_succeeds_and_is_reported(gw):
+    g, c, seen = gw
+    g.publish(derive_state(EV))
+    r = c.write_coil(1, True, slave=1)                               # 인증 없이 펌프 켜기 — Modbus 라서 그냥 된다
+    assert not r.isError()
+    assert list(c.read_coils(0, 2, slave=1).bits[:2]) == [True, True]
+    time.sleep(0.2)
+    assert len(seen) == 1 and seen[0]["type"] == "MB_WRITE"
+    assert seen[0]["detail"] == "fc5 a1 v1 ip=127.0.0.1" and len(seen[0]["detail"]) <= 64
+
+
+def test_multiple_write_function_codes_reported(gw):
+    g, c, seen = gw
+    c.write_register(0, 7, slave=1)                                  # FC06
+    c.write_coils(0, [False, False], slave=1)                        # FC15
+    time.sleep(0.3)
+    fcs = sorted(e["detail"].split()[0] for e in seen)
+    assert fcs == ["fc15", "fc6"]

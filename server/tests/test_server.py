@@ -396,3 +396,49 @@ def test_power_mismatch_endpoint_report_and_lcd(client):
     assert post(client, DEV_A, "site-a", ok, seq=2).status_code == 200
     dets = client.get("/api/v1/sites/site-a/detections", headers={"Authorization": "Bearer op-a"}).json()["detections"]
     assert len(dets) == 1
+
+
+# ── Modbus: 읽기 전용 구간의 비인가 쓰기 (modbus_detect.py) ──
+def _mb(detail, t=None):
+    return {"device_t": int(time.time()) - 5 if t is None else t, "type": "MB_WRITE", "detail": detail}
+
+
+def test_modbus_unauth_write_flagged_per_source():
+    from app.modbus_detect import unauthorized_writes
+    ev = [_mb("fc5 a1 v0 ip=10.0.0.9"), _mb("fc5 a0 v1 ip=10.0.0.9"), _mb("fc6 a2 v7 ip=10.0.0.5")]
+    det = unauthorized_writes(ev, time.time(), allowed=set())
+    assert {d["src_ip"]: d["count"] for d in det} == {"10.0.0.9": 2, "10.0.0.5": 1}
+    assert all(d["kind"] == "MODBUS_UNAUTH_WRITE" for d in det)
+
+
+def test_modbus_allowed_writer_old_and_malformed_ignored():
+    from app.modbus_detect import unauthorized_writes
+    now = time.time()
+    assert unauthorized_writes([_mb("fc5 a1 v0 ip=10.0.0.9")], now, allowed={"10.0.0.9"}) == []     # 허용된 출발지
+    assert unauthorized_writes([_mb("fc5 a1 v0 ip=10.0.0.9", t=int(now) - 3600)], now, allowed=set()) == []   # 10분 밖
+    assert unauthorized_writes([_mb("garbage")], now, allowed=set()) == []                          # 형식 오류
+
+
+def test_modbus_allowlist_from_env(monkeypatch):
+    from app.modbus_detect import unauthorized_writes
+    monkeypatch.setenv("MODBUS_WRITERS", "10.0.0.9, 10.0.0.7")
+    assert unauthorized_writes([_mb("fc5 a1 v0 ip=10.0.0.7")], time.time()) == []
+    assert len(unauthorized_writes([_mb("fc5 a1 v0 ip=10.0.0.1")], time.time())) == 1
+
+
+def test_modbus_write_endpoint_report_and_lcd(client):
+    assert post(client, DEV_A, "site-a", [{"t": 1, "type": "MB_WRITE", "detail": "fc5 a1 v0 ip=10.0.0.9"}], seq=1).status_code == 200
+    dets = client.get("/api/v1/sites/site-a/detections", headers={"Authorization": "Bearer op-a"}).json()["detections"]
+    assert [d["kind"] for d in dets] == ["MODBUS_UNAUTH_WRITE"]
+    rep = client.post("/api/v1/sites/site-a/report", headers={"Authorization": "Bearer op-a"}).json()["report"]
+    assert rep["risk_level"] == "high" and rep["lcd_line"] == "MODBUS WRITE?" and len(rep["lcd_line"]) <= 16
+
+
+def test_modbus_write_then_meter_mismatch_both_detected(client):
+    """공격 연쇄: 인증 없는 쓰기(펌프 끄기) → 계량이 어긋남. 두 탐지가 따로 남는다."""
+    evs = [{"t": 1, "type": "CONTROL", "detail": "L40 valve shut pump on"},
+           {"t": 2, "type": "MB_WRITE", "detail": "fc5 a1 v0 ip=10.0.0.9"},
+           {"t": 3, "type": "METER", "detail": "gen=0.0kW pump=0.0kW"}]
+    assert post(client, DEV_A, "site-a", evs, seq=1).status_code == 200
+    dets = client.get("/api/v1/sites/site-a/detections", headers={"Authorization": "Bearer op-a"}).json()["detections"]
+    assert sorted(d["kind"] for d in dets) == ["MODBUS_UNAUTH_WRITE", "POWER_MISMATCH"]

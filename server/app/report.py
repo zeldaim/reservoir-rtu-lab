@@ -59,6 +59,8 @@ SYSTEM_PROMPT = """너는 상수도 시설(무인 배수지) 보안 관제 분�
 - ENV_HOT / ENV_HUMID: 설비실 과열 · 결로/침수 의심
 - SENSOR_ERR / SENSOR_OK: 센서 고장 · 회복
 - METER: 발전 · 양수 계량 보고 (정상 값은 위험이 아니다)
+- MB_WRITE: Modbus 게이트웨이가 본 읽기 밖 요청 (쓰기 등)
+- SRV_MODBUS: 서버가 허용 목록 밖 출발지의 Modbus 쓰기를 탐지 (인증 없는 지령 변조 시도 의심)
 - SRV_POWER: 서버가 수위 · 밸브로 계산한 전력과 계량 보고가 어긋남을 탐지 (계량 위조 · 제어 변조 · 설비 고장 의심)
 
 판단 원칙: 여러 사건을 시간 순서로 엮어 하나의 이야기로 본다 (예: PIN 실패 여러 번 → 잠금 → 인증 없는 움직임이면
@@ -98,7 +100,7 @@ def risk_floor(events: list[dict]) -> str:
     c = Counter(e["type"] for e in events)
     if c["INTRUSION"]:
         return "critical"
-    if c["SRV_BRUTE"] or c["SRV_POWER"] or c["LOCKOUT"]:
+    if c["SRV_BRUTE"] or c["SRV_POWER"] or c["SRV_MODBUS"] or c["LOCKOUT"]:
         return "high"
     if c["LEVEL_JUMP"] or c["ALARM"]:
         return "high"
@@ -120,6 +122,11 @@ def rules_report(events: list[dict]) -> dict:
         last = [e["detail"] for e in events if e["type"] == "SRV_BRUTE"][-1]
         cause = f"{last} — 장치 잠금 기준(60초 5회) 아래로 오래 시도하는 PIN 추측 가능성"
         actions = ["PIN 변경", "현장 출입 기록 · CCTV 확인", "조작반 원격 잠금 검토"]
+    elif c["SRV_MODBUS"]:
+        level, title, lcd = "high", "비인가 Modbus 쓰기 (서버 탐지)", "MODBUS WRITE?"
+        last = [e["detail"] for e in events if e["type"] == "SRV_MODBUS"][-1]
+        cause = f"{last} — 인증 없는 산업 프로토콜로 펌프 · 밸브 지령을 바꾸려는 시도 가능성"
+        actions = ["출발지 IP 확인 · 차단", "502 포트 접근 허용 목록 점검", "펌프 · 밸브 실제 상태를 현장에서 확인"]
     elif c["SRV_POWER"]:
         level, title, lcd = "high", "발전·양수 계량 불일치 (서버 탐지)", "METER MISMATCH"
         last = [e["detail"] for e in events if e["type"] == "SRV_POWER"][-1]
