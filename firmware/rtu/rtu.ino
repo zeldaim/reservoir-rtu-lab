@@ -174,6 +174,8 @@ void logEvent(const char* type, const char* detail) {
 #endif
 }
 
+// 사고 기록(링 버퍼)을 시리얼에 출력 — 콘솔 명령 `log`. 가장 오래된 것부터 T+분:초 순서로.
+// 기록은 다른 작업도 쓰므로 뮤텍스(logMutex)를 잡고 읽는다.
 void printLog() {
   xSemaphoreTake(logMutex, portMAX_DELAY);
   Serial.printf("=== 사고 기록 %d건 ===\n", logCount);
@@ -186,6 +188,8 @@ void printLog() {
   xSemaphoreGive(logMutex);
 }
 
+// 작업별 측정값을 한 줄(STAT)로 출력 — 10초마다 · 콘솔 명령 `stat`. gap = 작업이 한 바퀴 도는 간격의 최댓값(읽고 0 으로 되돌림).
+// 이 값이 작아야 통신 중에도 제어 · 입력이 멈추지 않았다는 증거다 (FreeRTOS 분리 전 · 후 비교에 쓴 값).
 void printStat() {
   uint32_t gi = gapInputUs, gp = gapProcessUs;
   gapInputUs = 0; gapProcessUs = 0;
@@ -214,11 +218,13 @@ void showLine(int row, const char* text) {
   xSemaphoreGive(lcdMutex);
 }
 
+// 부저 요청을 큐에 넣고 바로 돌아온다 — 호출한 작업이 소리가 끝나길 기다리지 않게 (실제 소리는 soundTask 가 낸다).
 void sound(uint16_t freq, uint16_t ms, uint8_t count) {
   Sound s = {freq, ms, count};
   xQueueSend(soundQ, &s, 0);
 }
 
+// sound 작업: 큐에서 요청을 하나씩 꺼내 freq Hz 를 ms 동안 count 번 울린다. 요청이 없으면 잠들어 CPU 를 쓰지 않는다.
 void soundTask(void*) {
   Sound s;
   for (;;) {
@@ -231,6 +237,7 @@ void soundTask(void*) {
   }
 }
 
+// 이번 바퀴와 지난 바퀴 사이 시간(µs)을 재서 최댓값을 갱신 — 작업 간격 측정용.
 void trackGap(volatile uint32_t& maxGap, int64_t& last) {
   int64_t t = esp_timer_get_time();
   uint32_t gap = (uint32_t)(t - last);
@@ -252,6 +259,8 @@ float readMotorTempC() {
   return analogReadMilliVolts(PIN_LM35) / 10.0;
 }
 
+// process 작업 (우선순위 4, 가장 중요): 수위 측정 → 밸브 · 펌프 자동 제어 → 경보 · 급변 감지 → 모터 과열 인터록 → LCD 2줄.
+// 통신이 느려도 이 작업은 멈추지 않는다 (vTaskDelayUntil 로 일정한 주기를 지킴).
 void processTask(void*) {
   bool valveOpen = false, pumpOn = false;
   bool interlock = false;                  // 모터 과열로 펌프 강제 정지 중
@@ -378,6 +387,7 @@ int inputLen = 0;
 uint32_t failTimes[FAIL_LIMIT];
 int failIdx = 0, failCount = 0, lockoutCount = 0;
 
+// LCD 1줄에 입력한 PIN 자릿수만큼 * 를 보여 준다 (PIN 값 자체는 화면에 안 보임).
 void showInput() {
   char stars[PW_LEN + 1];
   for (int i = 0; i < PW_LEN; i++) stars[i] = (i < inputLen) ? '*' : '_';   // PIN 은 화면에 안 보이게
@@ -393,6 +403,7 @@ bool checkPassword() {                     // 끝까지 비교 (응답 시간으
   return diff == 0;
 }
 
+// 최근 FAIL_WINDOW(60초) 안의 PIN 실패 횟수 — 오래된 실패는 세지 않는다.
 int recentFailures(uint32_t now) {
   int n = 0;
   for (int i = 0; i < failCount; i++)
@@ -400,6 +411,8 @@ int recentFailures(uint32_t now) {
   return n;
 }
 
+// PIN 이 틀렸을 때: 실패 시각을 원형 버퍼(FAIL_LIMIT 칸)에 적고 FAIL 사건을 기록한다.
+// 60초 안에 FAIL_LIMIT(5)번이면 LOCKOUT 으로 전환 — 잠금 시간은 LOCKOUT_BASE 에서 시작해 반복할 때마다 2배(최대 16배).
 void onWrongPassword(uint32_t now) {
   failTimes[failIdx] = now;
   failIdx = (failIdx + 1) % FAIL_LIMIT;
@@ -428,6 +441,8 @@ void onWrongPassword(uint32_t now) {
   }
 }
 
+// 버튼 하나가 눌렸을 때: 잠금 중이면 무시하고 KEY_LOCKED 로 기록, 열림 중이면 무시.
+// 아니면 숫자를 PIN 버퍼에 쌓고, PW_LEN 자리가 차면 checkPassword 로 판정한다 (맞으면 문 열림, 틀리면 onWrongPassword).
 void onKey(int key, uint32_t now) {
   if (state == LOCKOUT) { logEvent("KEY_LOCKED", "input during lockout"); sound(200, 80, 1); return; }
   if (state == OPEN) return;
@@ -456,6 +471,8 @@ void onKey(int key, uint32_t now) {
   inputLen = 0; input[0] = '\0';
 }
 
+// input 작업 (우선순위 3): 버튼 4개를 읽어 디바운스(DEBOUNCE_MS 안의 떨림은 무시)한 뒤 onKey 로 넘긴다.
+// 출입 상태와 LCD 1줄도 이 작업이 맡는다.
 void inputTask(void*) {
   bool btnLast[4] = {HIGH, HIGH, HIGH, HIGH};
   uint32_t btnChanged[4] = {0, 0, 0, 0};
@@ -538,6 +555,8 @@ void checkEnvironment() {
   hotActive = hot; humidActive = humid;
 }
 
+// env 작업 (코어 0): ENV_READ_MS 마다 설비실 온습도(DHT)를 읽어 과열 · 결로를 판정한다 (checkEnvironment).
+// DHT 는 읽는 동안 인터럽트를 막으므로, 제어 작업이 멈추지 않게 다른 코어에 둔다.
 void envTask(void*) {
   for (;;) {
     checkEnvironment();
@@ -587,6 +606,8 @@ void netLog(const char* msg) {
 bool netWifiStarted = false;
 int  netWifiFails    = 0;
 
+// Wi-Fi 연결을 보장한다 — 연결 시작은 처음 한 번만 하고 최대 20초 기다린다. 못 붙으면 false 를 돌려주고,
+// 호출한 netTask 가 잠시 쉬었다 다시 시도한다.
 bool netEnsure() {
   if (WiFi.status() != WL_CONNECTED) {
     if (!netWifiStarted) {                 // begin 은 한 번만 — 다시 부르면 진행 중이던 연결이 처음부터 다시 시작됨
@@ -646,6 +667,8 @@ size_t netBuildBody() {
   return pos;
 }
 
+// HMAC-SHA256(DEVICE_SECRET, prefix + body) 를 16진 문자열 64자로 만든다. 서버가 본문 · 시각 · 일련번호가
+// 중간에 안 바뀌었는지 확인하는 서명이다 (prefix 는 '시각, 줄바꿈, 일련번호, 줄바꿈' 순서의 문자열 - 서버 security.py 와 같은 규칙).
 void hmacHex(const char* prefix, const char* body, size_t bodyLen, char* outHex) {
   uint8_t mac[32];
   mbedtls_md_context_t ctx;
@@ -692,10 +715,12 @@ void netSetupClient() {
   netClientReady = true;
 }
 
+// 서버와의 연결(TLS 또는 평문)이 지금 열려 있는가.
 bool netConnected() {
   return netTls ? netSec.connected() : netPlain.connected();
 }
 
+// 연결을 닫는다 — 오류 뒤에 반쯤 깨진 연결을 다시 쓰지 않게.
 void netDropConnection() {
   netHttp.end();
   if (netTls) netSec.stop(); else netPlain.stop();
@@ -764,6 +789,8 @@ void netKeepAlive() {
   if (st == 200) netPings = netPings + 1;
 }
 
+// net 작업 (실제 전송): 사건을 큐에서 모아(최대 NET_BATCH_MAX 건, 0.3초 안) 서명해서 서버로 보낸다.
+// 사건이 없으면 NET_KEEPALIVE_MS 마다 연결 유지 요청을 보내고, 실패하면 대기 시간(backoff)을 늘려 다시 시도한다.
 void netTask(void*) {
   uint32_t backoff = 1000;
   char m[128];
@@ -812,6 +839,7 @@ void netTask(void*) {
   }
 }
 #else
+// 서버 설정(secrets.h)이 없을 때의 가짜 전송: 2초 걸리는 전송을 흉내 내서, 통신이 느릴 때도 제어가 멈추지 않는지 시험한다.
 void netTask(void*) {
   Event e;
   for (;;) {
