@@ -42,18 +42,32 @@ def read_scada(client: ModbusTcpClient) -> dict:
             "valve": bool(co.bits[0]), "pump": bool(co.bits[1])}
 
 
+def read_scada_rtu(client: ModbusTcpClient) -> dict:
+    """RTU 에뮬레이터(testbed/rtu_emulator)의 레지스터 지도로 읽는다: 입력 0 수위 · 1 모터 온도×10 · 2 상태 비트, 코일 0 밸브 · 1 펌프 · 2 수동 모드."""
+    ir = client.read_input_registers(0, 3, slave=1)
+    co = client.read_coils(0, 3, slave=1)
+    if ir.isError() or co.isError():
+        raise OSError("Modbus 읽기 실패")
+    bits = ir.registers[2]
+    return {"level": ir.registers[0], "motor": ir.registers[1] / 10, "valve": bool(co.bits[0]), "pump": bool(co.bits[1]),
+            "manual": bool(co.bits[2]), "interlock": bool(bits & 2), "suspect": bool(bits & 4), "rtu_safe": bool(bits & 8),
+            "gen": None, "pump_kw": None}
+
+
 def compare(scada: dict, rtu: dict) -> list[str]:
     """SCADA 가 읽은 값 ↔ 서버가 RTU 사건에서 계산한 값. 다른 항목의 설명 목록 (비었으면 일치)."""
     if not rtu.get("known"):
         return []                                           # 서버가 아직 RTU 상태를 모르면 비교하지 않는다 (불일치가 아니라 '모름')
     diffs = []
-    if abs(scada["level"] - rtu["level"]) > TOL_LEVEL_CM:
+    if scada.get("gen") is not None and abs(scada["level"] - rtu["level"]) > TOL_LEVEL_CM:      # RTU 지도에서는 서버의 수위가 '마지막 제어 시점' 값이라 비교하지 않는다
         diffs.append(f"수위: SCADA {scada['level']}cm ≠ RTU {rtu['level']}cm")
+    if scada.get("manual"):
+        diffs.append("수동 모드: RTU 가 자동 제어가 아니라 외부 명령으로 움직이고 있다 (제어 명령 무결성)")
     if scada["valve"] != rtu["valve"]:
         diffs.append(f"밸브: SCADA {'열림' if scada['valve'] else '닫힘'} ≠ RTU {'열림' if rtu['valve'] else '닫힘'}")
     if scada["pump"] != rtu["pump"]:
         diffs.append(f"펌프: SCADA {'켜짐' if scada['pump'] else '꺼짐'} ≠ RTU {'켜짐' if rtu['pump'] else '꺼짐'}")
-    if abs(scada["gen"] - rtu["gen"]) > TOL_KW:
+    if scada.get("gen") is not None and abs(scada["gen"] - rtu["gen"]) > TOL_KW:
         diffs.append(f"발전: SCADA {scada['gen']}kW ≠ RTU {rtu['gen']}kW")
     return diffs
 
@@ -116,7 +130,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;p
 <main>
 <div class="card"><h2>수위 (SCADA 가 읽은 값)</h2><div class="row"><div class="tank"><i id="fill" style="height:0"></i></div><div><div class="big" id="level">-</div><div class="sub">탱크 200cm</div></div></div></div>
 <div class="card"><h2>밸브 · 펌프</h2><p>밸브 <span class="pill" id="valve">-</span></p><p>펌프 <span class="pill" id="pump">-</span></p></div>
-<div class="card"><h2>전력</h2><p>발전 <b id="gen">-</b> kW</p><p>양수 <b id="pk">-</b> kW</p></div>
+<div class="card"><h2 id="h2x">전력</h2><p id="l1">발전 <b id="gen">-</b> kW</p><p id="l2">양수 <b id="pk">-</b> kW</p></div>
 <div class="card"><h2>방어 상태</h2><p>안전 모드 <span class="pill" id="safe">-</span></p><p>차단된 출발지: <span id="blocked">-</span></p></div>
 <div class="card wide cmp"><h2>SCADA 값 ↔ RTU 상태 (서버가 사건으로 계산)</h2><table><tr><th>항목</th><th>SCADA(Modbus)</th><th>RTU(서버)</th></tr><tbody id="cmp"></tbody></table><div id="diffs"></div></div>
 <div class="card wide"><h2>최근 탐지</h2><ul id="dets"><li class="sub">-</li></ul></div>
@@ -128,10 +142,12 @@ const B={ok:'정상 - SCADA 값과 RTU 상태가 일치',mismatch:'⚠ 데이터
 async function tick(){try{const s=await (await fetch('/state')).json();
 $('clock').textContent=s.time;$('banner').className=s.status;$('banner').textContent=B[s.status];
 if(s.scada){const c=s.scada;$('level').textContent=c.level+' cm';$('fill').style.height=Math.max(0,Math.min(100,c.level/2))+'%';
-onoff($('valve'),c.valve,'열림','닫힘');onoff($('pump'),c.pump,'켜짐','꺼짐');$('gen').textContent=c.gen.toFixed(1);$('pk').textContent=c.pump_kw.toFixed(1)}
+onoff($('valve'),c.valve,'열림','닫힘');onoff($('pump'),c.pump,'켜짐','꺼짐');
+if(c.gen===null){$('h2x').textContent='모터 · 모드';$('l1').innerHTML='모터 온도 <b>'+c.motor.toFixed(1)+'</b> °C '+(c.interlock?'<span class="pill">인터록</span>':'');$('l2').innerHTML='제어 모드 <b>'+(c.manual?'⚠ 수동(외부 명령)':'자동')+'</b>'+(c.suspect?' <span class="pill">센서 의심</span>':'')}
+else{$('gen').textContent=c.gen.toFixed(1);$('pk').textContent=c.pump_kw.toFixed(1)}}
 onoff($('safe'),s.safe_mode,'켜짐 (쓰기 전부 거부)','꺼짐');$('blocked').textContent=s.blocked.length?s.blocked.join(', '):'없음';
 const r=s.rtu,c=s.scada,rows=[];if(c&&r&&r.known){const d=(a,b)=>String(a)!==String(b)?' class="diff"':'';
-rows.push(['수위(cm)',c.level,r.level],['밸브',c.valve?'열림':'닫힘',r.valve?'열림':'닫힘'],['펌프',c.pump?'켜짐':'꺼짐',r.pump?'켜짐':'꺼짐'],['발전(kW)',c.gen,r.gen]);
+rows.push(['밸브',c.valve?'열림':'닫힘',r.valve?'열림':'닫힘'],['펌프',c.pump?'켜짐':'꺼짐',r.pump?'켜짐':'꺼짐']);if(c.gen!==null)rows.unshift(['수위(cm)',c.level,r.level]),rows.push(['발전(kW)',c.gen,r.gen]);
 $('cmp').innerHTML=rows.map(x=>`<tr><td>${x[0]}</td><td${s.mismatch.length&&d(x[1],x[2])?' class="diff"':''}>${x[1]}</td><td>${x[2]}</td></tr>`).join('')}
 else $('cmp').innerHTML='<tr><td colspan="3" class="sub">서버가 아직 RTU 상태를 모른다 (사건 없음)</td></tr>';
 $('diffs').innerHTML=s.mismatch.map(m=>'<div class="err">'+m+'</div>').join('');
@@ -168,7 +184,9 @@ def main() -> None:
     ap.add_argument("--server", default="http://127.0.0.1:8090")
     ap.add_argument("--modbus-host", default="127.0.0.1")
     ap.add_argument("--modbus-port", type=int, default=5020)
+    ap.add_argument("--map", choices=["gateway", "rtu"], default="gateway", help="레지스터 지도: gateway(modbus/gateway.py) 또는 rtu(testbed/rtu_emulator)")
     ap.add_argument("--port", type=int, default=8095)
+    ap.add_argument("--bind", default="127.0.0.1", help="화면을 여는 주소 (컨테이너 안에서는 0.0.0.0 - 게시 포트는 호스트의 127.0.0.1 에만 연다)")
     ap.add_argument("--site", default=None, help="사이트 ID (기본: firmware/rtu/secrets.h 의 SITE_ID)")
     a = ap.parse_args()
     site = a.site or gw_mod.read_secrets()["SITE_ID"]
@@ -179,7 +197,7 @@ def main() -> None:
     def read():
         if not client.connected and not client.connect():
             raise OSError(f"게이트웨이 {a.modbus_host}:{a.modbus_port} 에 접속 못 함")
-        return read_scada(client)
+        return read_scada_rtu(client) if a.map == "rtu" else read_scada(client)
 
     def det():
         req = urllib.request.Request(f"{a.server}/api/v1/sites/{site}/detections?minutes=60", headers={"Authorization": f"Bearer {token}"})
@@ -191,7 +209,7 @@ def main() -> None:
             return build_state(read, lambda: gw_mod.derive_state(gw_mod.fetch_events(a.server, site, token)),
                                lambda: gw_mod.fetch_policy(a.server, site, token), det)
     print(f"SCADA 화면: http://127.0.0.1:{a.port}  (게이트웨이 {a.modbus_host}:{a.modbus_port} · 서버 {a.server} · 읽기 전용)", flush=True)
-    ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(get_state)).serve_forever()
+    ThreadingHTTPServer((a.bind, a.port), make_handler(get_state)).serve_forever()
 
 
 if __name__ == "__main__":

@@ -1,0 +1,100 @@
+# Virtual OT 테스트베드 (3.26) - 도커 망 3개 + 방화벽 라우터. 공격망에서 OT 로의 직접 접근은 기본 차단.
+#
+#   docker compose -f testbed/docker-compose.yml up -d --build
+#   python testbed/scenarios/run_scenarios.py          8단계 시나리오 자동 실행 (결과 docs/data/testbed_scenarios.json)
+#   브라우저: http://127.0.0.1:8095                     SCADA 화면
+#   docker compose -f testbed/docker-compose.yml down -v
+#
+#   OT   192.168.10.0/24   rtu(.10)                       RTU 에뮬레이터 (Modbus 502)
+#   IT   192.168.20.0/24   server(.10) hmi(.20) pivot(.66)  관제 서버 · SCADA 화면 · 침해된 IT PC(시연)
+#   ATK  192.168.30.0/24   attacker(.10)                  공격자 (nmap · pymodbus)
+#   router: 세 망 모두 .254. nftables 기본 거부 + 네트워크 센서(IDS) + 서버 차단 목록 동기화
+# 라우터 · RTU · SCADA · 공격자 · 침해된 PC 는 기본 경로(default route)를 지워서 인터넷으로 나가는 길이 없다. 서버는 기존 이미지에 ip 명령이 없어 지우지 못했다(알려진 한계).
+# 비밀값은 이 시험망 안에서만 쓰는 고정 실습값이다 (세 망 모두 마스커레이드 꺼짐 - 인터넷으로 나가지 못한다).
+name: otlab
+
+x-lab: &lab
+  build: .
+  image: otlab-node
+  volumes: ["..:/repo:ro"]           # compose 파일이 testbed/ 에 있어서 레포 루트는 ..
+
+x-creds: &creds
+  SERVER_URL: "http://192.168.20.10:8000"
+  SITE_ID: "site-t"
+
+services:
+  server:
+    image: rtu-api:latest            # 기존 서버 이미지 (docker compose -f server/docker-compose.yml build 로 만든 것)
+    environment:
+      DB_PATH: /data/rtu.db
+      DEVICES: '[{"device_id":"rtu-ot","site_id":"site-t","token":"tok-rtu","secret":"sec-rtu"},{"device_id":"ids-router","site_id":"site-t","token":"tok-ids","secret":"sec-ids"}]'
+      OPERATORS: '[{"name":"op","token":"op-lab","sites":["site-t"]}]'
+      MODBUS_WRITERS: "192.168.20.20"        # 쓰기를 해도 되는 출발지 = SCADA(운전 콘솔) 하나
+      MODBUS_NEVER_BLOCK: "192.168.20.20"    # 운전 콘솔은 자동 차단하지 않는다
+      OP_HOURS: "${OP_HOURS:-6-22}"          # 정상 운전 시간 (시나리오 실행기가 '지금'이 시간 밖이 되게 바꿔 준다)
+      OP_TZ_H: "9"
+    volumes: ["../server/app:/srv/app:ro", "server-data:/data"]   # 최신 서버 코드를 이미지 안 코드 대신 사용
+    ports: ["127.0.0.1:8001:8000"]      # 시나리오 실행기(호스트)가 운전원 API 로 결과를 읽는다 - 루프백에만 연다
+    networks: {it: {ipv4_address: 192.168.20.10}}
+
+  rtu:
+    <<: *lab
+    volumes: ["..:/repo:ro"]
+    cap_add: [NET_ADMIN]
+    environment: {<<: *creds, DEVICE_TOKEN: tok-rtu, DEVICE_SECRET: sec-rtu, RTU_PORT: "502", TIME_SCALE: "${TIME_SCALE:-3}"}
+    command: sh -c "ip route del default; ip route add 192.168.20.0/24 via 192.168.10.254 && ip route add 192.168.30.0/24 via 192.168.10.254 && exec python /repo/testbed/rtu_emulator/rtu_emulator.py"
+    depends_on: [router]
+    networks: {ot: {ipv4_address: 192.168.10.10}}
+
+  router:
+    <<: *lab
+    volumes: ["..:/repo:ro", "ids-log:/var/log/ot-ids"]
+    cap_add: [NET_ADMIN, NET_RAW]
+    sysctls: {net.ipv4.ip_forward: "1"}
+    environment: {<<: *creds, DEVICE_TOKEN: tok-ids, DEVICE_SECRET: sec-ids, OPERATOR_TOKEN: op-lab, ALLOWED_TO_OT: "192.168.20.20"}
+    command: sh -c "ip route del default; nft -f /repo/testbed/router/rules.nft && (python /repo/testbed/router/fw.py sync &) && exec python /repo/testbed/router/ids.py"
+    depends_on: [server]
+    networks:
+      ot: {ipv4_address: 192.168.10.254}
+      it: {ipv4_address: 192.168.20.254}
+      atk: {ipv4_address: 192.168.30.254}
+
+  hmi:
+    <<: *lab
+    volumes: ["..:/repo:ro"]
+    cap_add: [NET_ADMIN]
+    environment: {OPERATOR_TOKEN: op-lab}
+    command: sh -c "ip route del default; ip route add 192.168.10.0/24 via 192.168.20.254 && exec python /repo/modbus/scada_hmi.py --server http://192.168.20.10:8000 --site site-t --modbus-host 192.168.10.10 --modbus-port 502 --map rtu --bind 0.0.0.0 --port 8095"
+    ports: ["127.0.0.1:8095:8095"]
+    depends_on: [router, server]
+    networks:
+      it: {ipv4_address: 192.168.20.20}
+      mgmt: {}                       # 화면을 브라우저로 보려고만 붙인 관리망 (게시된 포트는 127.0.0.1 에만 열린다)
+
+  attacker:
+    <<: *lab
+    volumes: ["..:/repo:ro"]
+    cap_add: [NET_ADMIN]
+    command: sh -c "ip route del default; ip route add 192.168.10.0/24 via 192.168.30.254 && ip route add 192.168.20.0/24 via 192.168.30.254 && exec sleep infinity"
+    depends_on: [router]
+    networks: {atk: {ipv4_address: 192.168.30.10}}
+
+  pivot:                              # 침해됐다고 가정하는 IT 망의 PC (IT -> OT 이동 시나리오)
+    <<: *lab
+    volumes: ["..:/repo:ro"]
+    cap_add: [NET_ADMIN]
+    command: sh -c "ip route del default; ip route add 192.168.10.0/24 via 192.168.20.254 && exec sleep infinity"
+    depends_on: [router]
+    networks: {it: {ipv4_address: 192.168.20.66}}
+
+networks:
+  # internal: true 는 쓰지 않는다 - 도커가 "서브넷 밖으로 나가는 브리지 트래픽"을 호스트 iptables 에서 버려서 라우터 컨테이너를 거치는 통신까지 막는다.
+  # 대신 마스커레이드를 꺼서 인터넷으로 나가는 길을 없앤다 (응답이 돌아올 수 없다). 망 사이 통신은 라우터의 nftables 가 전부 결정한다.
+  ot:  {ipam: {config: [{subnet: 192.168.10.0/24}]}, driver_opts: {com.docker.network.bridge.enable_ip_masquerade: "false"}}
+  it:  {ipam: {config: [{subnet: 192.168.20.0/24}]}, driver_opts: {com.docker.network.bridge.enable_ip_masquerade: "false"}}
+  atk: {ipam: {config: [{subnet: 192.168.30.0/24}]}, driver_opts: {com.docker.network.bridge.enable_ip_masquerade: "false"}}
+  mgmt: {}
+
+volumes:
+  server-data:
+  ids-log:

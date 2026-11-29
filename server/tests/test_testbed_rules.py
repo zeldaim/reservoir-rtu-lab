@@ -1,0 +1,70 @@
+"""Virtual OT 테스트베드용 서버 규칙 시험 (3.26): 포트 스캔 · 운전 시간 밖 제어 명령."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from app import modbus_detect, respond  # noqa: E402
+
+NOW = 1_800_000_000.0                          # 고정 시각 (UTC 15:00 = KST 00:00 이후... 아래 시각은 시험마다 계산)
+
+
+def ev(t, d, at):
+    return {"type": t, "detail": d, "device_t": 0, "received_at": at}
+
+
+def at_kst(hour):
+    """KST(UTC+9) 기준 hour 시 정각의 유닉스 초 (NOW 근처 날짜)."""
+    base = NOW - (NOW % 86400)                 # UTC 자정
+    return base + ((hour - 9) % 24) * 3600
+
+
+def test_port_scan_detected_per_source_with_max_port_count():
+    evs = [ev("NET_SCAN", "ports=12 ip=192.168.30.10", NOW - 5), ev("NET_SCAN", "ports=30 ip=192.168.30.10", NOW - 2),
+           ev("NET_SCAN", "ports=11 ip=192.168.30.77", NOW - 1), ev("NET_SCAN", "쓰레기", NOW)]
+    out = modbus_detect.port_scans(evs, NOW)
+    by = {d["src_ip"]: d for d in out}
+    assert by["192.168.30.10"]["count"] == 30 and by["192.168.30.77"]["count"] == 11 and len(out) == 2
+    assert modbus_detect.port_scans([ev("NET_SCAN", "ports=12 ip=1.1.1.1", NOW - 99999)], NOW) == []     # 오래된 건 무시
+
+
+def test_offhours_flags_allowed_source_writing_at_night_only():
+    allowed = {"192.168.20.10"}
+    night = at_kst(3)
+    day = at_kst(10)
+    evs = [ev("MB_WRITE", "fc5 a1 v1 ip=192.168.20.10", night), ev("MB_WRITE", "fc5 a1 v0 ip=192.168.20.10", day)]
+    out = modbus_detect.offhours_writes(evs, night + 5, allowed, (6, 22, 9))
+    assert len(out) == 1 and out[0]["hour"] == 3 and out[0]["kind"] == "MODBUS_OFFHOURS"
+    assert modbus_detect.offhours_writes(evs[1:], day + 5, allowed, (6, 22, 9)) == []                   # 낮 쓰기는 정상
+    assert modbus_detect.offhours_writes([ev("MB_WRITE", "fc5 a1 v1 ip=9.9.9.9", night)], night + 5, allowed, (6, 22, 9)) == []   # 허용 밖은 unauthorized_writes 몫
+
+
+def test_offhours_boundaries():
+    allowed = {"1.1.1.1"}
+    for h, flagged in ((5, True), (6, False), (21, False), (22, True), (0, True)):
+        evs = [ev("MB_WRITE", "fc6 a2 v9 ip=1.1.1.1", at_kst(h) + 60)]
+        assert bool(modbus_detect.offhours_writes(evs, at_kst(h) + 90, allowed, (6, 22, 9))) is flagged, h
+
+
+def test_responses_scan_blocks_without_safe_mode_and_offhours_only_notifies():
+    scan = respond.plan({"kind": "PORT_SCAN", "src_ip": "192.168.30.10", "count": 20})
+    assert [a["action"] for a in scan] == ["BLOCK_SOURCE"] and scan[0]["target"] == "192.168.30.10"
+    off = respond.plan({"kind": "MODBUS_OFFHOURS", "src_ip": "192.168.20.10", "detail": "야간"})
+    assert [a["action"] for a in off] == ["NOTIFY"]                     # 허용 출발지는 자동으로 막지 않는다
+
+
+def test_lateral_move_detected_and_response_blocks_and_notifies():
+    out = modbus_detect.lateral_moves([ev("NET_LATERAL", "ip=192.168.20.66 dst=192.168.10.10:502", NOW - 3)], NOW)
+    assert len(out) == 1 and out[0]["src_ip"] == "192.168.20.66" and out[0]["kind"] == "LATERAL_MOVE"
+    assert [a["action"] for a in respond.plan(out[0])] == ["BLOCK_SOURCE", "NOTIFY"]
+    assert modbus_detect.lateral_moves([ev("NET_LATERAL", "깨진 형식", NOW)], NOW) == []
+
+
+def test_report_names_new_detection_kinds_correctly_instead_of_brute_force():
+    """예전에는 모르는 탐지 종류가 전부 '느린 무차별 대입'으로 보고됐다 (3.26 에서 발견)."""
+    from app import report
+    for typ, title_part in (("SRV_NET", "네트워크 스캔"), ("SRV_OFFHOURS", "운전 시간 밖"), ("SRV_OTHER", "분류되지 않음")):
+        evs = [{"type": typ, "detail": "상세", "device_t": 1}]
+        r = report.rules_report(evs)
+        assert title_part in r["title"] and "무차별" not in r["title"] and r["risk_level"] == "high", typ
+        assert report.risk_floor(evs) == "high"                      # AI 가 낮춰 답해도 이 밑으로는 못 내려간다

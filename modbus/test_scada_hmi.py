@@ -74,3 +74,13 @@ def test_hmi_serves_page_and_state_over_http(gate):
             urllib.request.urlopen(f"http://127.0.0.1:{hp}/nope", timeout=5)
     finally:
         srv.shutdown()
+
+
+def test_rtu_map_manual_mode_is_flagged_as_command_integrity_problem():
+    from scada_hmi import compare
+    scada = {"level": 114, "valve": True, "pump": False, "motor": 30.0, "manual": True, "gen": None, "pump_kw": None}
+    rtu = {"known": True, "level": 170, "valve": False, "pump": False, "gen": 0.0, "pump_kw": 0.0}
+    d = compare(scada, rtu)
+    assert any("수동 모드" in m for m in d) and any("밸브" in m for m in d)          # 수동 + 로직 판단(닫힘) ≠ 실제(열림)
+    assert not any("수위" in m or "발전" in m for m in d)                          # RTU 지도에서는 수위 · 발전을 비교하지 않는다
+    assert compare({**scada, "manual": False, "valve": False}, rtu) == []

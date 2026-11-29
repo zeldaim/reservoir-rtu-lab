@@ -115,6 +115,9 @@ def create_app(store: Store | None = None, devices: dict | None = None, operator
         found += [(d, modbus_detect.DEDUPE_S) for d in modbus_detect.recon_reads(recent, now)]            # 읽기 정찰 (지도 밖 주소)
         found += [(d, modbus_detect.DEDUPE_S) for d in modbus_detect.flood(recent, now)]                  # 요청 폭주
         found += [(d, modbus_detect.DEDUPE_S) for d in modbus_detect.honeypot_hits(recent, now)]          # 허니팟 접속 (3.20)
+        found += [(d, modbus_detect.DEDUPE_S) for d in modbus_detect.port_scans(recent, now)]            # 네트워크 센서의 포트 스캔 (3.26)
+        found += [(d, modbus_detect.DEDUPE_S) for d in modbus_detect.offhours_writes(recent, now)]        # 운전 시간 밖 제어 명령 (3.26)
+        found += [(d, modbus_detect.DEDUPE_S) for d in modbus_detect.lateral_moves(recent, now)]          # IT -> OT 이동 시도 (3.26)
         for det, dedupe in found:
             if app.state.store.add_detection(site_id, det, dedupe):          # 새 탐지일 때만 기록 + 자동 대응 (7단계)
                 log.warning("detection site=%s %s", site_id, det["detail"])
@@ -188,8 +191,10 @@ def create_app(store: Store | None = None, devices: dict | None = None, operator
         events = app.state.store.events(site_id, since)
         # 서버 탐지도 사건처럼 넘긴다 — 규칙 · AI 보고서가 함께 판단 (장치 사건과 구분되게 SRV_ 접두어)
         srv_type = {"POWER_MISMATCH": "SRV_POWER", "MODBUS_UNAUTH_WRITE": "SRV_MODBUS", "MODBUS_RECON": "SRV_MODBUS",
-                    "MODBUS_FLOOD": "SRV_MODBUS", "HONEYPOT_HIT": "SRV_HONEY"}   # 그 밖의 서버 탐지는 SRV_BRUTE
-        events += [{"device_t": int(d["created_at"]), "detail": d["detail"], "type": srv_type.get(d["kind"], "SRV_BRUTE")}
+                    "MODBUS_FLOOD": "SRV_MODBUS", "HONEYPOT_HIT": "SRV_HONEY", "SLOW_BRUTEFORCE": "SRV_BRUTE",
+                    "PORT_SCAN": "SRV_NET", "LATERAL_MOVE": "SRV_NET", "MODBUS_OFFHOURS": "SRV_OFFHOURS"}
+        # 모르는 탐지 종류를 예전처럼 '느린 무차별 대입'으로 부르면 보고서가 틀린 말을 한다 (3.26 에서 발견) - 일반 서버 탐지(SRV_OTHER)로 둔다
+        events += [{"device_t": int(d["created_at"]), "detail": d["detail"], "type": srv_type.get(d["kind"], "SRV_OTHER")}
                    for d in app.state.store.detections(site_id, since)]
         events += [{"device_t": int(r["created_at"]), "type": "SRV_RESP", "detail": f"{r['action']} {r['detail']}"}
                    for r in app.state.store.responses(site_id, since)]

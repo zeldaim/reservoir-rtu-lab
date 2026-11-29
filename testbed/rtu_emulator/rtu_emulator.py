@@ -1,0 +1,255 @@
+#!/usr/bin/env python3
+"""RTU 에뮬레이터 (Virtual OT 모드) - 실제 네트워크에서 Modbus TCP 를 말하는 가상 현장 장치.
+
+  Simulation 모드  Wokwi 의 ESP32 펌웨어(firmware/rtu_py)  - 보존. 장치 로직과 하드웨어를 시험한다.
+  Virtual OT 모드  이 에뮬레이터                           - 같은 판단 로직(logic.py)을 PC 에서 돌리고, 실제 TCP 로 Modbus 를 서비스한다.
+
+  판단 로직은 펌웨어와 **같은 파일**(firmware/rtu_py/logic.py)이다. 여기서 새로 만든 것은 (1) 탱크 물리 모델,
+  (2) Modbus TCP 서버(레지스터 지도), (3) 서버 보고 · 안전 모드 수신뿐이다.
+
+레지스터 지도 (단위 번호 1, 주소 0부터):
+  입력 레지스터 FC04  0 수위 cm · 1 모터 온도 ×10 · 2 상태 비트(1=수동 · 2=인터록 · 4=센서 의심 · 8=안전 모드)
+  코일 FC01/05/15     0 밸브 · 1 펌프 · 2 수동 모드   (자동일 때는 실제 상태를 보여 주고, 수동 모드에서는 명령이다)
+  홀딩 레지스터 FC03/06/16  0 수위 상한(밸브 열고 펌프 끔) · 1 수위 하한(펌프 켬) - 설정값. 범위 밖 값은 거부하고 되돌린다
+의도적 취약점 (공격 시나리오용): Modbus 에는 인증이 없어서, 닿기만 하면 누구나 수동 모드 · 밸브 · 펌프 · 설정값을 바꿀 수 있다.
+  RTU 자신의 방어는 두 가지: ① 서버가 내린 안전 모드면 쓰기를 거부하고 자동 모드 · 기본 설정값으로 복귀 (3.11 한계를 장치 쪽에서 해결)
+                         ② **로컬 인터록은 Modbus 로 바꿀 수 없다** - 모터 과열 · 넘침(HH) · 센서 위조 래치는 수동 모드에서도 펌프를 끈다.
+통신 방어(방화벽 · 허용 목록)는 RTU 밖에 있다 - 이 에뮬레이터는 일부러 "방어 없는 현장 장치" 역할이다.
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import os
+import queue
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "firmware" / "rtu_py"))
+sys.path.insert(0, str(ROOT / "modbus"))
+
+import config as FWC  # noqa: E402  (펌웨어 설정 - 같은 값)
+import logic  # noqa: E402  (펌웨어 판단 로직 - 같은 파일)
+from pymodbus.datastore import ModbusSequentialDataBlock, ModbusServerContext, ModbusSlaveContext  # noqa: E402
+
+import gateway as gw_mod  # noqa: E402  (Modbus 서버 · 보고 전송 재사용)
+
+SP_MIN, SP_MAX = 20, 195                 # 설정값 허용 범위 (cm) - 밖이면 RTU 가 거부한다
+MB_RX_MIN_S = 2.0                        # 쓰기 수신 보고 간격 (출발지별)
+STATE_EVERY_MS = 30000                   # 판단 상태(CONTROL) 보고 주기 (시뮬레이션 시간). 서버가 RTU 상태를 알아야 SCADA 값과 비교할 수 있다
+DEFAULT_SP = (FWC.LEVEL_HIGH, FWC.LEVEL_LOW)
+
+
+class Cfg:
+    """펌웨어 설정의 복사본 - 설정값(홀딩 레지스터)이 바뀌면 이 객체가 바뀐다."""
+
+
+for _k in dir(FWC):
+    if _k.isupper():
+        setattr(Cfg, _k, getattr(FWC, _k))
+
+
+class RtuEmulator:
+    """물리 모델 + 판단 로직 + 레지스터 동기화. 시간은 tick() 에 넣어 주므로 시험에서 마음대로 돌릴 수 있다."""
+
+    def __init__(self, report=None, level0: float = 120.0, motor0: float = 30.0, cfg=Cfg):
+        self.cfg = cfg
+        self.report = report or (lambda etype, detail: None)     # 서버로 보낼 사건 (종류, 상세)
+        self.level, self.motor = float(level0), float(motor0)
+        self.valve = self.pump = False                            # 실제 액추에이터 상태
+        self.manual = False
+        self.safe_mode = False
+        self.last_writer = "?"
+        self.process = logic.Process(self, cfg)
+        self.now_ms = 0
+        store = ModbusSlaveContext(co=ModbusSequentialDataBlock(0, [0] * 8), ir=ModbusSequentialDataBlock(0, [0] * 8),
+                                   di=ModbusSequentialDataBlock(0, [0] * 8), hr=ModbusSequentialDataBlock(0, [0] * 8), zero_mode=True)
+        self.context = ModbusServerContext(slaves=store, single=True)
+        self.slave = self.context[0]
+        self.slave.setValues(3, 0, list(DEFAULT_SP))
+        self._last_rx: dict[tuple[str, bool], float] = {}
+        self._state_at: int | None = None
+
+    # ── 판단 로직 어댑터(_Fx)가 부르는 것들 ──
+    def log(self, etype, detail):
+        self.report(etype, detail)
+
+    def valve_cmd(self, want: bool) -> bool:
+        return bool(self.slave.getValues(1, 0, 1)[0]) if self.manual else want
+
+    def pump_cmd(self, want: bool) -> bool:
+        p = self.process
+        w = bool(self.slave.getValues(1, 1, 1)[0]) if self.manual else want
+        # 로컬 인터록 · 넘침 보호 · 센서 위조 래치는 수동 모드에서도 이긴다 - Modbus 로는 못 푼다
+        return w and not p.interlock and p.suspect is None and self.level < self.cfg.LEVEL_HH
+
+    # ── 레지스터 ↔ 설정 ──
+    def _sync_in(self):
+        """Modbus 로 들어온 쓰기를 반영한다 (수동 모드 · 설정값)."""
+        co = self.slave.getValues(1, 0, 3)
+        want_manual = bool(co[2])
+        if want_manual != self.manual:
+            self.manual = want_manual
+            self.report("MODE", f"{'manual' if want_manual else 'auto'} by {self.last_writer}"[:31])
+        hr = self.slave.getValues(3, 0, 2)
+        for i, (name, cur) in enumerate((("LEVEL_HIGH", self.cfg.LEVEL_HIGH), ("LEVEL_LOW", self.cfg.LEVEL_LOW))):
+            v = int(hr[i])
+            if v == cur:
+                continue
+            if SP_MIN <= v <= SP_MAX and (self.cfg.LEVEL_LOW < v if name == "LEVEL_HIGH" else v < self.cfg.LEVEL_HIGH):
+                setattr(self.cfg, name, v)
+                self.report("CFG_CHANGE", f"{name} {cur}->{v} by {self.last_writer}"[:31])
+            else:
+                self.slave.setValues(3, i, [cur])                # 범위 밖(또는 상한 ≤ 하한) 값은 거부하고 되돌린다
+                self.report("CFG_REJECT", f"{name} {v} by {self.last_writer}"[:31])
+
+    def _sync_out(self):
+        p = self.process
+        bits = (1 if self.manual else 0) | (2 if p.interlock else 0) | (4 if p.suspect else 0) | (8 if self.safe_mode else 0)
+        self.slave.setValues(4, 0, [int(round(self.level)), int(round(self.motor * 10)), bits])
+        if not self.manual:                                      # 자동일 때 코일은 실제 상태
+            self.slave.setValues(1, 0, [int(self.valve), int(self.pump)])
+        self.slave.setValues(1, 2, [int(self.manual)])
+
+    # ── 안전 모드 (서버가 내림) ──
+    def set_safe_mode(self, on: bool):
+        if on and not self.safe_mode:
+            self.manual = False                                  # 자동으로 복귀
+            self.slave.setValues(1, 2, [0])
+            for i, v in enumerate(DEFAULT_SP):                   # 설정값도 기본으로
+                setattr(self.cfg, ("LEVEL_HIGH", "LEVEL_LOW")[i], v)
+            self.slave.setValues(3, 0, list(DEFAULT_SP))
+            self.report("SAFE_MODE", "on: auto + default setpoints")
+        elif not on and self.safe_mode:
+            self.report("SAFE_MODE", "off")
+        self.safe_mode = on
+
+    # ── 한 걸음 ──
+    def tick(self, dt_s: float, now_ms: int):
+        """물리를 dt_s 만큼 진행하고 판단 로직을 한 번 돌린다."""
+        self.now_ms = now_ms
+        self._sync_in()
+        # 물리: 펌프 +2.0 cm/s · 밸브 -1.5 cm/s · 기본 소비 -0.2 cm/s. 모터는 펌프가 돌면 55도 쪽으로 데워지고 아니면 25도 쪽으로 식는다 (정상 운전에서는 인터록 70도에 안 닿는다)
+        d = (2.0 if self.pump else 0.0) - (1.5 if self.valve else 0.0) - 0.2
+        self.level = max(0.0, min(float(self.cfg.TANK_CM), self.level + d * dt_s))
+        self.motor += ((55.0 if self.pump else 25.0) - self.motor) * min(1.0, dt_s / 60.0)     # 1차 지연: 펌프가 돌면 55도 쪽으로, 멈추면 25도 쪽으로 (시정수 60초)
+        self.process.step(max(0, self.cfg.TANK_CM - int(self.level)), self.motor, now_ms)
+        if self._state_at is None or now_ms - self._state_at >= STATE_EVERY_MS:      # 부팅 직후 한 번 + 주기적으로: "로직이 판단한" 밸브 · 펌프 상태
+            self._state_at = now_ms                                                    # (수동 명령으로 실제 상태가 달라지면 이것과 어긋난다 = 불일치 탐지의 기준)
+            p = self.process
+            self.report("CONTROL", f"L{int(self.level)} valve {'open' if p.valve_open else 'shut'} pump {'on' if p.pump_on else 'off'}")
+        self._sync_out()
+
+    def rx(self, ip: str, text: str, ok: bool):
+        """Modbus 쓰기 수신 기록 (출발지별 2초에 한 건)."""
+        self.last_writer = ip
+        now, key = time.monotonic(), (ip, ok)                     # 허용과 거부는 따로 센다 (거부 기록이 허용 기록에 묻히지 않게)
+        if now - self._last_rx.get(key, -1e9) >= MB_RX_MIN_S:
+            self._last_rx[key] = now
+            self.report("MB_RX", f"{text} ip={ip} {'ok' if ok else 'rej'}"[:31])
+
+
+class _Fx(logic.Effects):
+    """Process 가 시키는 일을 RTU 의 실제 액추에이터 상태로 옮기는 어댑터 (수동 모드 · 인터록 보호 포함)."""
+
+    def __init__(self, rtu: RtuEmulator):
+        self.rtu = rtu
+
+    def log(self, etype, detail): self.rtu.log(etype, detail)
+    def valve(self, is_open): self.rtu.valve = self.rtu.valve_cmd(is_open)
+    def pump(self, on): self.rtu.pump = self.rtu.pump_cmd(on)
+
+
+def make_rtu(**kw) -> RtuEmulator:
+    rtu = RtuEmulator(**kw)
+    rtu.process = logic.Process(_Fx(rtu), rtu.cfg)               # 판단 로직을 어댑터에 연결
+    return rtu
+
+
+# ── 네트워크: Modbus 서버 · 서버 보고 · 안전 모드 수신 ──
+class Service:
+    def __init__(self, rtu: RtuEmulator, host: str, port: int, server_url: str | None, secrets: dict, time_scale: float = 1.0):
+        self.rtu, self.host, self.port, self.url, self.secrets, self.scale = rtu, host, port, server_url, secrets, time_scale
+        self.outq: queue.SimpleQueue = queue.SimpleQueue()
+        rtu.report = lambda t, d: self.outq.put({"type": t, "detail": d})
+        self.stop = threading.Event()
+
+    def _gate(self, request, peer) -> bool:
+        """안전 모드면 쓰기를 거부한다. 거부해도 시도는 기록한다."""
+        if int(request.function_code) in gw_mod.READ_FCS:
+            return False
+        ip = peer[0] if isinstance(peer, (tuple, list)) and peer else "unknown"
+        ev = gw_mod.describe_request(request, peer)
+        text = ev["detail"].split(" ip=")[0] if ev else "write"
+        if self.rtu.safe_mode:
+            self.rtu.rx(ip, text, ok=False)
+            return True
+        self.rtu.rx(ip, text, ok=True)
+        return False
+
+    async def _serve(self):
+        srv = gw_mod._Server(self.rtu.context, address=(self.host, self.port), request_tracer=lambda r, p: None)
+        srv.gate = self._gate
+        await srv.serve_forever()
+
+    def _loop(self):
+        last = time.monotonic()
+        t0 = last
+        while not self.stop.is_set():
+            time.sleep(0.2)
+            now = time.monotonic()
+            dt = (now - last) * self.scale
+            last = now
+            self.rtu.tick(dt, int((now - t0) * 1000 * self.scale))
+
+    def _sender(self):
+        while not self.stop.is_set():
+            try:
+                ev = self.outq.get(timeout=0.2)
+            except queue.Empty:
+                continue
+            if self.url:
+                gw_mod.post_with_retry(lambda e: gw_mod.post_event(self.url, self.secrets, e), ev)
+            print("보고:", ev["type"], ev["detail"], flush=True)
+
+    def _safe_poll(self):
+        """서버의 안전 모드 (장치 토큰으로 summary 조회) - 1초마다."""
+        while not self.stop.is_set():
+            try:
+                req = urllib.request.Request(f"{self.url}/api/v1/sites/{self.secrets['SITE_ID']}/summary",
+                                             headers={"Authorization": f"Bearer {self.secrets['DEVICE_TOKEN']}"})
+                import json
+                self.rtu.set_safe_mode(bool(json.loads(urllib.request.urlopen(req, timeout=5).read())["safe_mode"]))
+            except (urllib.error.URLError, OSError, KeyError, ValueError):
+                pass                                              # 서버가 안 보여도 제어는 계속된다 (마지막 안전 모드 상태 유지)
+            time.sleep(1.0)
+
+    def run(self):
+        threading.Thread(target=self._loop, daemon=True).start()
+        threading.Thread(target=self._sender, daemon=True).start()
+        if self.url:
+            threading.Thread(target=self._safe_poll, daemon=True).start()
+        print(f"RTU 에뮬레이터 Modbus {self.host}:{self.port} · 서버 {self.url or '(없음)'} · 시간 배율 {self.scale}", flush=True)
+        asyncio.run(self._serve())
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--host", default=os.environ.get("RTU_HOST", "0.0.0.0"))
+    ap.add_argument("--port", type=int, default=int(os.environ.get("RTU_PORT", "502")))
+    ap.add_argument("--server", default=os.environ.get("SERVER_URL"))
+    ap.add_argument("--scale", type=float, default=float(os.environ.get("TIME_SCALE", "1")))
+    ap.add_argument("--level0", type=float, default=120.0)
+    a = ap.parse_args()
+    secrets = {"DEVICE_SECRET": os.environ.get("DEVICE_SECRET", ""), "SITE_ID": os.environ.get("SITE_ID", ""),
+               "DEVICE_TOKEN": os.environ.get("DEVICE_TOKEN", "")}
+    Service(make_rtu(level0=a.level0), a.host, a.port, a.server, secrets, a.scale).run()
+
+
+if __name__ == "__main__":
+    main()

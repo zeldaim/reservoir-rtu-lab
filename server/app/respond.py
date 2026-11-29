@@ -47,6 +47,16 @@ def plan(det: dict) -> list[dict]:
                  "detail": f"허니팟 접속 {det.get('count', 1)}개 포트 → {det.get('src_ip')} 쓰기 차단 {BLOCK_TTL_S // 60}분 (공격 전 선제 차단)"},
                 {"action": "SAFE_MODE", "target": "site", "ttl": SAFE_TTL_S,
                  "detail": f"허니팟 접속 탐지 → 안전 모드 {SAFE_TTL_S // 60}분 (스캐닝 단계에서 선제 대응)"}]
+    if kind == "PORT_SCAN":               # 3.26 - 스캔은 공격 준비 단계: 그 출발지를 막되(방화벽이 집행) 안전 모드까지는 걸지 않는다
+        return [{"action": "BLOCK_SOURCE", "target": det.get("src_ip", "?"), "ttl": BLOCK_TTL_S,
+                 "detail": f"포트 스캔 → {det.get('src_ip')} 차단 {BLOCK_TTL_S // 60}분 (공격 전 단계에서 차단)"}]
+    if kind == "LATERAL_MOVE":            # 3.26 - IT 의 침해 의심 PC: 그 출발지를 막고(방화벽이 집행) 운전원에게 알린다
+        return [{"action": "BLOCK_SOURCE", "target": det.get("src_ip", "?"), "ttl": BLOCK_TTL_S,
+                 "detail": f"IT → OT 이동 시도 → {det.get('src_ip')} 차단 {BLOCK_TTL_S // 60}분 (IT 구역 침해 의심 - 해당 PC 점검 필요)"},
+                {"action": "NOTIFY", "target": "operator", "ttl": 0, "detail": f"{det.get('detail', kind)}"}]
+    if kind == "MODBUS_OFFHOURS":         # 3.26 - 허용된 출발지라 차단하지 않는다 (탈취 여부를 사람이 확인)
+        return [{"action": "NOTIFY", "target": "operator", "ttl": 0,
+                 "detail": f"{det.get('detail', kind)} → 운전원 확인 필요 (허용된 출발지라 자동 차단하지 않음)"}]
     if kind in ("MODBUS_RECON", "MODBUS_FLOOD"):
         return [{"action": "NOTIFY", "target": "operator", "ttl": 0,
                  "detail": f"{det.get('detail', kind)} → 운전원 알림 (읽기는 막지 않는다 - 감시 계속)"}]

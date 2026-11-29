@@ -1,0 +1,182 @@
+{
+  "measured_at": "2026-11-29 14:41:52",
+  "passed": 11,
+  "total": 11,
+  "seconds": 43,
+  "results": [
+    {
+      "step": "0",
+      "name": "정상 운전 구분 (정상 SCADA 읽기 12초 + RTU 자체 사건)",
+      "tech": "정상/비정상 구분",
+      "passed": true,
+      "evidence": {
+        "hmi_status": "ok",
+        "scada_level": 113,
+        "detections": []
+      }
+    },
+    {
+      "step": "1",
+      "name": "공격자의 OT 서비스 탐색 (nmap)",
+      "tech": "네트워크 탐지 · 방화벽 기본 차단",
+      "passed": true,
+      "evidence": {
+        "direct_connect_to_rtu": {
+          "reachable": false,
+          "error": "TimeoutError"
+        },
+        "nmap": {
+          "tool": "nmap",
+          "seconds": 5.6,
+          "open": [],
+          "filtered": 0,
+          "rc": 0
+        },
+        "detected_kind": "PORT_SCAN",
+        "distinct_ports_seen_by_sensor": 8,
+        "detect_latency_s_from_scan_start": 0.3,
+        "block_decision_s_from_scan_start": 0.32,
+        "firewall_blocked_ips": [
+          "192.168.30.10"
+        ],
+        "note": "탐지 지연은 nmap 이 포트를 훑기 시작한 시각부터 잰 값이다(스캔 도중에 탐지된다)"
+      }
+    },
+    {
+      "step": "3·4",
+      "name": "허용된 출발지에서 오는 제어 명령 변조 · SCADA 값과 장치 상태 불일치",
+      "tech": "제어 명령 무결성 · 데이터 무결성 · 운전 시간 밖 명령",
+      "passed": true,
+      "evidence": {
+        "commands_accepted": [
+          true,
+          true
+        ],
+        "scada_mismatch": [
+          "수동 모드: RTU 가 자동 제어가 아니라 외부 명령으로 움직이고 있다 (제어 명령 무결성)",
+          "밸브: SCADA 열림 ≠ RTU 닫힘"
+        ],
+        "mismatch_seen_after_s": 0.05,
+        "offhours_detected": "MODBUS_OFFHOURS",
+        "offhours_after_s": 0.01,
+        "ip_allowlist_detected_it": false,
+        "level_before": 106,
+        "level_after_6s": 75,
+        "recovered_after_operator_reset": true
+      }
+    },
+    {
+      "step": "2",
+      "name": "인증 없는 설정값(홀딩 레지스터) 변경 → 탐지 → 차단 → 안전 모드",
+      "tech": "Modbus 이상 탐지 · 방화벽 차단 · 장치 안전 모드",
+      "passed": true,
+      "evidence": {
+        "setpoints_before": [
+          170,
+          50
+        ],
+        "write_accepted_by_rtu": true,
+        "detected": "MODBUS_UNAUTH_WRITE",
+        "detect_latency_s": 0.34,
+        "firewall_block_latency_s": 0.71,
+        "rtu_safe_mode_latency_s": 1.28,
+        "latency_note": "공격 명령(컨테이너 exec 포함, 약 0.5~1초) 시작부터 잰 값이라 실제 대응 시간보다 크다 - 탐지 지연(서버 기록 기준)과 함께 본다",
+        "attacker_reachable_after_block": false,
+        "setpoints_restored_to_default": true,
+        "responses": [
+          "BLOCK_SOURCE 192.168.30.10",
+          "SAFE_MODE site"
+        ]
+      }
+    },
+    {
+      "step": "7",
+      "name": "원격 명령 거부 · 안전 모드 (장치가 스스로 거부)",
+      "tech": "Fail-safe",
+      "passed": true,
+      "evidence": {
+        "scada_console_write_rejected": true,
+        "read_still_works": true,
+        "rtu_in_manual_mode": false,
+        "rtu_safe_bit": true
+      }
+    },
+    {
+      "step": "5",
+      "name": "탐지 시스템 경보",
+      "tech": "서버 규칙 (+ Wazuh 로 보낼 센서 JSON 로그)",
+      "passed": true,
+      "evidence": {
+        "detection_kinds": [
+          "MODBUS_OFFHOURS",
+          "MODBUS_UNAUTH_WRITE",
+          "PORT_SCAN"
+        ],
+        "sensor_json_log_lines": "6",
+        "note": "Wazuh/ML 은 이 테스트베드에 연결하지 않았다 - 서버 규칙과 센서 로그까지"
+      }
+    },
+    {
+      "step": "8",
+      "name": "사고 보고서 자동 생성",
+      "tech": "AI 사고 보고서 (이 테스트베드에서는 규칙 기반 엔진)",
+      "passed": true,
+      "evidence": {
+        "engine": "rules",
+        "risk": "high",
+        "title": "비인가 Modbus 쓰기 (서버 탐지)",
+        "lcd": "MODBUS WRITE?",
+        "note": "로컬 LLM(Ollama)은 이 컨테이너에 연결하지 않았다 - 서버의 규칙 엔진 보고서"
+      }
+    },
+    {
+      "step": "E1",
+      "name": "IT 망 침해 후 OT 망으로 이동 시도",
+      "tech": "경로 탐지 · 구역 정책",
+      "passed": true,
+      "evidence": {
+        "direct_connect": {
+          "reachable": false,
+          "error": "TimeoutError"
+        },
+        "detected": "LATERAL_MOVE",
+        "detect_latency_s": 0.24,
+        "firewall_blocked": true
+      }
+    },
+    {
+      "step": "E2",
+      "name": "가로챈 서명 요청 재전송 (센서 데이터 재전송 공격)",
+      "tech": "일련번호 · 시각 검증",
+      "passed": true,
+      "evidence": {
+        "status_codes": [
+          200,
+          409
+        ],
+        "note": "가로챈 요청은 서명 비밀을 아는 것으로 모의했다. 두 번째가 409(이미 받은 번호)로 거부되어야 한다"
+      }
+    },
+    {
+      "step": "E3",
+      "name": "RTU 펌웨어 변조 · 서명 검증 실패",
+      "tech": "서명된 업데이트만 적용 (3.23)",
+      "passed": true,
+      "evidence": {
+        "pytest": "35 passed, 7 deselected in 0.20s",
+        "note": "장치 쪽 검증 시험(변조 · 키 불일치 · 롤백 · 경로 이탈 · 전원 차단)을 그대로 실행했다 - 실제 장치에서 실행한 것은 아니다"
+      }
+    },
+    {
+      "step": "E4",
+      "name": "공급망 취약점이 있는 서버 이미지 배포 차단",
+      "tech": "배포 게이트 (supply-chain/gate.py)",
+      "passed": true,
+      "evidence": {
+        "synthetic_fixable_high": "배포 게이트: 차단 (strict=False) · 차단 사유 1건 · 수정 불가로 감수 0건 · 예외 0건",
+        "committed_scan": "배포 게이트: 통과 (strict=False) · 차단 사유 0건 · 수정 불가로 감수 82건 · 예외 0건",
+        "note": "수정 가능한 High 가 있으면 차단 · 수정 불가능한 것은 목록으로 남기고 통과 (--strict 는 이 이미지를 차단한다)"
+      }
+    }
+  ]
+}

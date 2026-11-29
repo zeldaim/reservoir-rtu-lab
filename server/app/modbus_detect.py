@@ -90,3 +90,65 @@ def honeypot_hits(events: list[dict], now: float) -> list[dict]:
     return [{"kind": "HONEYPOT_HIT", "window": f"ip {ip}", "src_ip": ip, "count": len(ports),
              "detail": f"허니팟 접속: {ip} → 포트 {sorted(ports)} (실제 서비스 없음 - 정찰/공격 의심)"}
             for ip, ports in latest.items()]
+
+
+# ── Virtual OT 테스트베드용 규칙 (3.26) ──
+SCAN_RE = re.compile(r"ports=(\d+) ip=(\S+)")
+
+
+def port_scans(events: list[dict], now: float) -> list[dict]:
+    """네트워크 센서(testbed/router/ids.py)가 보고한 포트 스캔 - 한 출발지가 짧은 시간에 서로 다른 포트 여러 개에 연결 시도.
+    허니팟(HP_HIT)은 특정 가짜 포트를 건드려야 걸리지만, 이것은 패킷 수준에서 '여러 포트를 훑는 행동' 자체를 본다."""
+    best: dict[str, int] = {}
+    for e in events:
+        if e.get("type") != "NET_SCAN" or now - event_time(e) > LOOKBACK_S:
+            continue
+        m = SCAN_RE.search(str(e.get("detail", "")))
+        if m:
+            best[m.group(2)] = max(best.get(m.group(2), 0), int(m.group(1)))
+    return [{"kind": "PORT_SCAN", "window": f"ip {ip}", "src_ip": ip, "count": n,
+             "detail": f"포트 스캔: {ip} 가 서로 다른 포트 {n}개에 연결 시도 (네트워크 센서)"} for ip, n in best.items()]
+
+
+def operating_hours() -> tuple[int, int, int]:
+    """(시작 시, 끝 시, 시간대 오프셋). 환경변수 OP_HOURS="6-22" · OP_TZ_H=9 (기본: 06~22시, KST)."""
+    a, _, b = os.environ.get("OP_HOURS", "6-22").partition("-")
+    return int(a), int(b), int(os.environ.get("OP_TZ_H", "9"))
+
+
+def offhours_writes(events: list[dict], now: float, allowed: set[str] | None = None, hours: tuple[int, int, int] | None = None) -> list[dict]:
+    """정상 운전 시간 밖의 제어 명령. **허용 목록에 있는 출발지**(관제 PC)가 새벽에 쓰는 경우를 본다 - 허용 목록 밖은
+    unauthorized_writes 가 이미 잡는다. 계정 · PC 가 탈취돼 허용 출발지에서 오는 공격은 시간대가 유일한 단서일 수 있다."""
+    allowed = allowed_writers() if allowed is None else allowed
+    start, end, tz = hours or operating_hours()
+    latest: dict[str, dict] = {}
+    for e in events:
+        if e.get("type") != "MB_WRITE" or now - event_time(e) > LOOKBACK_S:
+            continue
+        m = MB_RE.search(str(e.get("detail", "")))
+        if not m or m.group(4) not in allowed:
+            continue
+        hour = int(((event_time(e) + tz * 3600) % 86400) // 3600)
+        if start <= hour < end:
+            continue
+        latest[m.group(4)] = {"hour": hour, "fc": int(m.group(1)), "addr": int(m.group(2))}
+    return [{"kind": "MODBUS_OFFHOURS", "window": f"ip {ip}", "src_ip": ip, **w,
+             "detail": f"운전 시간 밖 제어 명령: 허용된 출발지 {ip} 가 {w['hour']}시에 fc{w['fc']} 주소 {w['addr']} 쓰기 (정상 {start}~{end}시)"}
+            for ip, w in latest.items()]
+
+
+LAT_RE = re.compile(r"ip=(\S+) dst=(\S+)")
+
+
+def lateral_moves(events: list[dict], now: float) -> list[dict]:
+    """허용되지 않은 IT 망 출발지가 OT 망으로 연결을 시도 (네트워크 센서의 NET_LATERAL). IT 가 침해된 뒤 OT 로 옮겨 가려는 경로의 신호.
+    방화벽이 막았더라도 시도 자체가 탐지된다."""
+    latest: dict[str, str] = {}
+    for e in events:
+        if e.get("type") != "NET_LATERAL" or now - event_time(e) > LOOKBACK_S:
+            continue
+        m = LAT_RE.search(str(e.get("detail", "")))
+        if m:
+            latest[m.group(1)] = m.group(2)
+    return [{"kind": "LATERAL_MOVE", "window": f"ip {ip}", "src_ip": ip, "dst": dst,
+             "detail": f"IT → OT 이동 시도: {ip} → {dst} (허용된 통로 아님 - IT 구역 침해 의심)"} for ip, dst in latest.items()]

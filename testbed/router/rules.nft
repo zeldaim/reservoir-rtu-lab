@@ -1,0 +1,26 @@
+# 라우터(방화벽) 정적 규칙 - 기본 거부. network/policy.json 의 통로를 테스트베드 주소로 옮긴 것이다.
+#   OT 192.168.10.0/24 (RTU .10)   IT 192.168.20.0/24 (서버 .10 · SCADA .20 · 침해된 PC 시연용 .66)   공격망 192.168.30.0/24 (공격자 .10)
+# 동적 집합: blocked = 서버 자동 대응이 내린 출발지 차단 (fw.py sync), exposed = 시연용 노출 스위치 (fw.py expose)
+flush ruleset
+
+table inet fw {
+  set blocked { type ipv4_addr; }
+  set exposed { type ipv4_addr; }
+
+  chain forward {
+    type filter hook forward priority 0; policy drop;
+    ip saddr @blocked counter drop                                          # 서버가 차단한 출발지: 기존 연결까지 포함해서 가장 먼저
+    ct state established,related accept
+    ip saddr 192.168.20.20 ip daddr 192.168.10.10 tcp dport 502 accept      # C7  SCADA -> RTU Modbus (정상 감시)
+    ip saddr 192.168.10.10 ip daddr 192.168.20.10 tcp dport 8000 accept     # C1  RTU -> 관제 서버 (사건 전송 · 안전 모드 조회)
+    ip saddr @exposed ip daddr 192.168.10.10 tcp dport 502 accept           # [시연] 방화벽 오설정 / 침해된 경로를 흉내 - 평소엔 비어 있다
+    log prefix "fw-drop " counter drop                                      # 그 밖은 전부 거부 (공격망 -> OT, IT -> OT 직접 등)
+  }
+}
+
+table ip nat {
+  chain postrouting {
+    type nat hook postrouting priority 100;
+    ip saddr 192.168.10.0/24 ip daddr 192.168.20.10 masquerade              # OT -> 서버: 서버가 OT 쪽 경로를 몰라도 응답이 돌아오게
+  }
+}

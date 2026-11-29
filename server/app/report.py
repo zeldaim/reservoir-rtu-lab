@@ -65,6 +65,9 @@ SYSTEM_PROMPT = """너는 상수도 시설(무인 배수지) 보안 관제 분�
 - SRV_MODBUS: 서버가 허용 목록 밖 출발지의 Modbus 쓰기를 탐지 (인증 없는 지령 변조 시도 의심)
 - SRV_RESP: 서버가 탐지에 대응해 실행한 자동 대응 기록 (출발지 차단 · 안전 모드 · 알림 · 운전원의 해제). 위험이 아니라 조치 내역이다
 - SRV_POWER: 서버가 수위 · 밸브로 계산한 전력과 계량 보고가 어긋남을 탐지 (계량 위조 · 제어 변조 · 설비 고장 의심)
+- SRV_NET: 네트워크 센서가 포트 스캔 또는 허용되지 않은 IT→OT 이동 시도를 탐지 (공격 준비 · 침해된 IT 구역 의심)
+- SRV_OFFHOURS: 허용된 출발지(관제 콘솔)가 정상 운전 시간 밖에 제어 명령을 씀 (계정 · PC 탈취 의심)
+- SRV_OTHER: 그 밖의 서버 탐지 (종류는 detail 에 있다)
 - SRV_HONEY: 실제 서비스가 없는 허니팟(decoy) 포트에 접속함을 탐지 (정상 운영은 올 이유가 없는 포트 - 정찰/공격 의심이 거의 확실)
 
 판단 원칙: 여러 사건을 시간 순서로 엮어 하나의 이야기로 본다 (예: PIN 실패 여러 번 → 잠금 → 인증 없는 움직임이면
@@ -104,7 +107,7 @@ def risk_floor(events: list[dict]) -> str:
     c = Counter(e["type"] for e in events)
     if c["INTRUSION"]:
         return "critical"
-    if c["SRV_BRUTE"] or c["SRV_POWER"] or c["SRV_MODBUS"] or c["SRV_HONEY"] or c["LOCKOUT"]:
+    if c["SRV_BRUTE"] or c["SRV_POWER"] or c["SRV_MODBUS"] or c["SRV_HONEY"] or c["SRV_NET"] or c["SRV_OFFHOURS"] or c["SRV_OTHER"] or c["LOCKOUT"]:
         return "high"
     if c["LEVEL_JUMP"] or c["ALARM"]:
         return "high"
@@ -141,6 +144,21 @@ def rules_report(events: list[dict]) -> dict:
         last = [e["detail"] for e in events if e["type"] == "SRV_HONEY"][-1]
         cause = f"{last} — 실제 서비스가 없는 포트라 공격 의도가 거의 확실, 아직 Modbus 공격 전에 선제 차단됨"
         actions = ["출발지 IP 확인 · 영구 차단 검토", "같은 망의 다른 장비도 스캔 당했는지 확인", "접속 시각 전후 다른 탐지와 대조"]
+    elif c["SRV_NET"]:
+        level, title, lcd = "high", "네트워크 스캔 · IT→OT 이동 시도 (센서 탐지)", "NET SCAN?"
+        last = [e["detail"] for e in events if e["type"] == "SRV_NET"][-1]
+        cause = f"{last} — 공격 준비 단계(포트 스캔)이거나 침해된 IT 구역에서 OT 로 옮겨 오려는 시도. 방화벽이 막았어도 시도 자체가 신호다"
+        actions = ["출발지 IP 확인 · 차단 유지", "IT 구역의 해당 PC 점검(침해 여부)", "방화벽 허용 통로가 정책과 같은지 확인"]
+    elif c["SRV_OFFHOURS"]:
+        level, title, lcd = "high", "운전 시간 밖 제어 명령 (허용된 출발지)", "OFF-HOURS CMD"
+        last = [e["detail"] for e in events if e["type"] == "SRV_OFFHOURS"][-1]
+        cause = f"{last} — 허용된 출발지라 IP 검사를 통과했지만 평소 운전 시간 밖이다. 콘솔 계정 · PC 탈취 가능성"
+        actions = ["운전원에게 직접 확인(그 시각에 명령했는지)", "해당 콘솔 점검 · 계정 잠금 검토", "펌프 · 밸브 실제 상태를 현장에서 확인"]
+    elif c["SRV_OTHER"]:
+        level, title, lcd = "high", "서버 탐지 (분류되지 않음)", "SERVER ALERT"
+        last = [e["detail"] for e in events if e["type"] == "SRV_OTHER"][-1]
+        cause = f"{last}"
+        actions = ["탐지 상세 확인", "관련 사건 대조"]
     elif c["LOCKOUT"]:
         level, title, lcd = "high", "조작반 무차별 대입 시도", "PIN ATTACK?"
         cause = f"PIN 실패 {c['FAIL']}회 · 잠금 {c['LOCKOUT']}회 — 비밀번호 추측 시도 가능성"
