@@ -71,3 +71,14 @@ def test_live_discovery_finds_the_register_map_and_gateway_records_reads():
         assert [(r[2], r[3], r[5]) for r in mine] == [(4, 0, 0), (4, 20, 1)]    # 읽기도 기록되고, 지도 밖 주소는 예외로 표시된다
     finally:
         loop.call_soon_threadsafe(lambda: __import__("asyncio").ensure_future(gw.server.shutdown()))
+
+
+def test_personas_normal_stay_in_map_and_read_only():
+    """페르소나 정상은 지도 안 주소(0..7) · 읽기 함수만 쓴다 - 규칙이 이걸 공격으로 보면 안 된다."""
+    import numpy as np
+    from traffic import personas, sim
+    wins, meta = personas.make_normal_personas(np.random.default_rng(1), 60, 3)
+    assert {m[0] for m in meta} == set(personas.PERSONAS)
+    for w in wins:
+        for t, fc, addr, qty, exc in w:
+            assert 0 <= t < sim.WINDOW_S and fc in sim.READ_FCS and 0 <= addr < sim.MAP_SIZE and exc == 0

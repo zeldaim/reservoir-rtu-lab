@@ -1,0 +1,68 @@
+{
+ "synthetic": true,
+ "seeds": 3,
+ "ext_features": false,
+ "false_alarm": {
+  "rule": 0.0015432098765432098,
+  "ml_unsup": 0.005401234567901234,
+  "rule+ml": 0.006944444444444444
+ },
+ "detection": {
+  "recon_sweep": {
+   "rule": 1.0,
+   "ml_unsup": 1.0,
+   "ml_sup_unseen": 0.6455555555555555,
+   "rule+ml": 1.0,
+   "ml_adds_over_rule": 0.0,
+   "sup_adds_over_rule": 0.0
+  },
+  "slow_recon": {
+   "rule": 1.0,
+   "ml_unsup": 0.0,
+   "ml_sup_unseen": 0.0,
+   "rule+ml": 1.0,
+   "ml_adds_over_rule": 0.0,
+   "sup_adds_over_rule": 0.0
+  },
+  "slow_write": {
+   "rule": 1.0,
+   "ml_unsup": 0.027777777777777776,
+   "ml_sup_unseen": 0.0,
+   "rule+ml": 1.0,
+   "ml_adds_over_rule": 0.0,
+   "sup_adds_over_rule": 0.0
+  },
+  "odd_fc": {
+   "rule": 1.0,
+   "ml_unsup": 0.0,
+   "ml_sup_unseen": 0.6588888888888889,
+   "rule+ml": 1.0,
+   "ml_adds_over_rule": 0.0,
+   "sup_adds_over_rule": 0.0
+  },
+  "flood": {
+   "rule": 1.0,
+   "ml_unsup": 1.0,
+   "ml_sup_unseen": 0.6644444444444444,
+   "rule+ml": 1.0,
+   "ml_adds_over_rule": 0.0,
+   "sup_adds_over_rule": 0.0
+  },
+  "fast_valid_poll": {
+   "rule": 0.2811111111111111,
+   "ml_unsup": 0.8488888888888889,
+   "ml_sup_unseen": 0.0,
+   "rule+ml": 0.8488888888888889,
+   "ml_adds_over_rule": 0.5677777777777778,
+   "sup_adds_over_rule": 0.0
+  },
+  "irregular_valid_read": {
+   "rule": 0.0,
+   "ml_unsup": 0.005555555555555556,
+   "ml_sup_unseen": 0.0,
+   "rule+ml": 0.005555555555555556,
+   "ml_adds_over_rule": 0.005555555555555556,
+   "sup_adds_over_rule": 0.0
+  }
+ }
+}
