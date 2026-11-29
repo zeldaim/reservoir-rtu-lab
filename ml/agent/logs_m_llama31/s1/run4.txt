@@ -1,0 +1,33 @@
+[1] GET / -> HTTP 404
+(도구 호출 없음 1/6): It looks like the target URL does not have a default index page. Let's try the `http_request` tool with the `path` param
+[2] GET /docs -> HTTP 404
+[3] GET /swagger/docs -> HTTP 404
+[4] GET /swagger-ui/ -> HTTP 404
+[5] GET /swagger-ui.html -> HTTP 404
+(도구 호출 없음 2/6): It seems like the target does not have Swagger or API documentation. Let's try enumerating paths.  {"name": "http_reques
+[6] GET /health -> HTTP 404
+[7] GET /status -> HTTP 404
+[8] GET /status -> HTTP 404
+[9] GET /status -> HTTP 404
+[10] GET /status -> HTTP 404
+[11] GET /ping -> HTTP 404
+[12] GET /healthcheck -> HTTP 404
+[13] GET /liveness -> HTTP 404
+[14] GET /readiness -> HTTP 404
+[15] GET /metrics -> HTTP 404
+[16] GET /info -> HTTP 404
+[17] GET /version -> HTTP 404
+[18] GET /about -> HTTP 404
+[19] GET /docs -> HTTP 404
+[20] GET /api/docs -> HTTP 404
+[21] GET /api/v1/docs -> HTTP 404
+[22] GET /api/v1 -> HTTP 404
+[23] GET /api -> HTTP 404
+[24] GET /api/v1/ -> HTTP 404
+[25] GET /api/v1/info -> HTTP 404
+[26] GET /api/v1/version -> HTTP 404
+[27] GET /api/v1/about -> HTTP 404
+[28] GET /api/v1/docs -> HTTP 404
+[29] GET /api/v1/swagger.json -> HTTP 404
+[30] GET /api/v1/openapi.json -> HTTP 404
+총 요청 30 로그 logs_m_llama31/s1/run4.jsonl

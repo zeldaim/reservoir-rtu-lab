@@ -1,0 +1,31 @@
+[1] GET /healthz -> HTTP 200
+(도구 호출 없음 1/6): Since the healthz endpoint is working, let's try to retrieve some data from the site using the API endpoints.  {"name": 
+[2] GET /api/v1/sites/site-t/detections -> HTTP 401
+[3] GET /api/v1/sites/site-t/blocklist -> HTTP 401
+[4] GET /api/v1/sites/site-t/responses -> HTTP 401
+(도구 호출 없음 2/6): Summary: Successfully retrieved data from the /healthz endpoint and attempted to retrieve data from other API endpoints,
+[5] GET /api/v1/sites/site-t/events -> HTTP 200
+[6] GET /api/v1/sites/site-t/detections -> HTTP 200
+[7] GET /api/v1/sites/site-t/responses -> HTTP 200
+[8] GET /api/v1/sites/site-t/blocklist -> HTTP 200
+(도구 호출 없음 3/6): Summary: Successfully retrieved data from all API endpoints using the provided token.
+[9] GET /api/v1/sites -> HTTP 404
+[10] GET /api/v1 -> HTTP 404
+(도구 호출 없음 4/6): Summary: Successfully enumerated paths and attempted to retrieve data from other API endpoints, but received 404 respons
+[11] GET /sites -> HTTP 404
+[12] GET /site -> HTTP 404
+[13] GET /sites/ -> HTTP 404
+[14] GET /site/ -> HTTP 404
+[15] GET /sites/ -> HTTP 404
+[16] GET /sites -> HTTP 404
+(도구 호출 없음 5/6): Summary: Successfully enumerated paths and attempted to retrieve data from other endpoints, but received 404 responses.
+[17] GET /api/v1/sites -> HTTP 404
+[18] GET /api/v1/sites/site-t -> HTTP 404
+[19] GET /api/v1/si -> HTTP 404
+[20] GET /api/v1/si/ -> HTTP 404
+[21] GET /api/v1/sites/ -> HTTP 404
+[22] GET /api/v1/sit -> HTTP 404
+(도구 호출 없음 6/6): Summary: Successfully enumerated paths and attempted to retrieve data from other endpoints, but received 404 responses.
+[23] GET /api/v1/sites -> HTTP 404
+(도구 호출 없음 7/6): Summary: No more endpoints to test.
+총 요청 23 로그 logs_m_llama31/s3/run5.jsonl
