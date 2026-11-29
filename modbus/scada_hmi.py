@@ -104,55 +104,107 @@ def build_state(read, fetch_rtu, fetch_policy, fetch_detections, now=None) -> di
     return st
 
 
-PAGE = """<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+PAGE = r"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SCADA 화면 - 배수지 RTU</title><style>
-:root{--bg:#f4f6f8;--card:#fff;--ink:#17202a;--mut:#5d6d7e;--line:#d5dbe1;--ok:#1e8449;--bad:#c0392b;--warn:#b9770e;--water:#2e86c1}
-@media (prefers-color-scheme:dark){:root{--bg:#10151a;--card:#1a222a;--ink:#e6edf3;--mut:#93a1ad;--line:#2d3945;--ok:#58d68d;--bad:#ec7063;--warn:#f5b041;--water:#5dade2}}
+:root{--bg:#eef2f5;--card:#fff;--ink:#17202a;--mut:#5d6d7e;--line:#d5dbe1;--ok:#1e8449;--bad:#c0392b;--warn:#b9770e;--water:#2e86c1;--water2:#5dade2;--pipe:#9aa7b2;--tank:#52606d}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1217;--card:#17202a;--ink:#e6edf3;--mut:#93a1ad;--line:#2d3945;--ok:#58d68d;--bad:#ec7063;--warn:#f5b041;--water:#3498db;--water2:#5dade2;--pipe:#5d6d7e;--tank:#8fa1b3}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Malgun Gothic",sans-serif}
-header{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-h1{font-size:18px;margin:0}.sub{color:var(--mut);font-size:13px}
-#banner{margin:16px 20px 0;padding:12px 16px;border-radius:8px;font-weight:600;border:1px solid var(--line);background:var(--card)}
-#banner.ok{border-color:var(--ok);color:var(--ok)}#banner.mismatch{border-color:var(--bad);color:var(--bad)}
+header{padding:12px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:19px;margin:0}.sub{color:var(--mut);font-size:13px}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mut)}.live i{width:9px;height:9px;border-radius:50%;background:var(--ok);animation:pulse 1.4s infinite}
+@keyframes pulse{50%{opacity:.25}}
+#banner{margin:0 22px;padding:12px 16px;border-radius:10px;font-weight:600;display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:var(--card);transition:background .3s,border-color .3s}
+#banner.ok{border-color:var(--ok);color:var(--ok)}#banner.mismatch{border-color:var(--bad);color:var(--bad);animation:alarm 1s infinite}
 #banner.defense{border-color:var(--warn);color:var(--warn)}#banner.offline{color:var(--mut)}
-main{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;padding:16px 20px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
-.card h2{font-size:13px;margin:0 0 8px;color:var(--mut);font-weight:600}
-.tank{height:150px;width:70px;border:2px solid var(--mut);border-radius:6px;position:relative;overflow:hidden;background:transparent}
-.tank i{position:absolute;left:0;right:0;bottom:0;background:var(--water);opacity:.75;transition:height .4s}
-.row{display:flex;gap:16px;align-items:flex-end}.big{font-size:30px;font-weight:700}
+@keyframes alarm{50%{background:rgba(192,57,43,.14)}}
+main{display:grid;grid-template-columns:repeat(12,1fr);gap:14px;padding:16px 22px 28px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card h2{font-size:13px;margin:0 0 8px;color:var(--mut);font-weight:600;letter-spacing:.02em}
+.c8{grid-column:span 8}.c4{grid-column:span 4}.c12{grid-column:1/-1}
+@media (max-width:900px){.c8,.c4{grid-column:1/-1}}
+svg{width:100%;height:auto;display:block}
+.pipe{stroke:var(--pipe);stroke-width:10;fill:none;stroke-linecap:round}
+.flow{stroke:var(--water2);stroke-width:4;fill:none;stroke-dasharray:9 9;stroke-linecap:round;opacity:0}.flow.on{opacity:1;animation:dash .7s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-18}}
+.wave{animation:wave 3s linear infinite}@keyframes wave{to{transform:translateX(-80px)}}
+.spin{transform-box:fill-box;transform-origin:center}.spin.on{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.lbl{fill:var(--ink);font-size:13px}.mut{fill:var(--mut);font-size:11px}.big{fill:var(--ink);font-size:30px;font-weight:700}
 .pill{display:inline-block;padding:2px 10px;border-radius:12px;font-size:13px;border:1px solid var(--line)}
-.on{color:var(--ok);border-color:var(--ok)}.off{color:var(--mut)}
-table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:top}
-.cmp td.diff{color:var(--bad);font-weight:600}.wide{grid-column:1/-1}ul{margin:0;padding-left:18px}.err{color:var(--bad);font-size:13px}
+.on-t{color:var(--ok);border-color:var(--ok)}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+td.diff{color:var(--bad);font-weight:700}.err{color:var(--bad);font-size:13px}
+.det{display:flex;gap:8px;align-items:baseline;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px}
+.chip{flex:none;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:700;color:#fff;background:var(--mut)}
+.chip.hi{background:var(--bad)}.chip.md{background:var(--warn)}.chip.lo{background:var(--water)}
+.stat{display:flex;gap:18px;flex-wrap:wrap}.stat div{min-width:90px}.stat b{font-size:22px;display:block}
 </style></head><body>
-<header><div><h1>배수지 RTU - SCADA 감시 화면</h1><div class="sub">Modbus TCP 읽기 전용 · 이 PC 의 시연 환경 (실제 시설 아님)</div></div><div class="sub" id="clock"></div></header>
-<div id="banner" class="offline">연결 중…</div>
+<header><div><h1>배수지 RTU - SCADA 감시 화면</h1><div class="sub">Modbus TCP 읽기 전용 · 이 PC 의 시연 환경 (실제 시설 아님)</div></div><div class="live"><i></i><span id="clock">-</span></div></header>
+<div id="banner" class="offline"><span id="bicon">…</span><span id="btext">연결 중</span></div>
 <main>
-<div class="card"><h2>수위 (SCADA 가 읽은 값)</h2><div class="row"><div class="tank"><i id="fill" style="height:0"></i></div><div><div class="big" id="level">-</div><div class="sub">탱크 200cm</div></div></div></div>
-<div class="card"><h2>밸브 · 펌프</h2><p>밸브 <span class="pill" id="valve">-</span></p><p>펌프 <span class="pill" id="pump">-</span></p></div>
-<div class="card"><h2 id="h2x">전력</h2><p id="l1">발전 <b id="gen">-</b> kW</p><p id="l2">양수 <b id="pk">-</b> kW</p></div>
-<div class="card"><h2>방어 상태</h2><p>안전 모드 <span class="pill" id="safe">-</span></p><p>차단된 출발지: <span id="blocked">-</span></p></div>
-<div class="card wide cmp"><h2>SCADA 값 ↔ RTU 상태 (서버가 사건으로 계산)</h2><table><tr><th>항목</th><th>SCADA(Modbus)</th><th>RTU(서버)</th></tr><tbody id="cmp"></tbody></table><div id="diffs"></div></div>
-<div class="card wide"><h2>최근 탐지</h2><ul id="dets"><li class="sub">-</li></ul></div>
-<div class="card wide"><div id="errs" class="err"></div></div>
+<div class="card c8"><h2>공정도 (SCADA 가 읽은 값)</h2>
+<svg viewBox="0 0 760 330" role="img" aria-label="탱크, 펌프, 밸브가 있는 공정도">
+<defs><clipPath id="tankclip"><rect x="300" y="40" width="160" height="240" rx="8"/></clipPath>
+<linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--water2)"/><stop offset="1" stop-color="var(--water)"/></linearGradient></defs>
+<path class="pipe" d="M40 250 H300"/><path id="fin" class="flow" d="M40 250 H300"/>
+<circle cx="130" cy="250" r="30" fill="var(--card)" stroke="var(--tank)" stroke-width="3"/>
+<g id="impeller" class="spin"><path d="M130 232 L138 250 L130 268 L122 250 Z" fill="var(--mut)"/><path d="M112 250 L130 242 L148 250 L130 258 Z" fill="var(--mut)"/></g>
+<text x="130" y="302" text-anchor="middle" class="lbl">펌프</text><text id="pumpTxt" x="130" y="318" text-anchor="middle" class="mut">-</text>
+<text x="40" y="236" class="mut">유입</text>
+<rect x="300" y="40" width="160" height="240" rx="8" fill="none" stroke="var(--tank)" stroke-width="4"/>
+<g clip-path="url(#tankclip)"><g id="water" transform="translate(0,280)"><rect x="260" y="8" width="260" height="260" fill="url(#wg)" opacity=".85"/>
+<path class="wave" d="M220 8 q20 -9 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 V30 H220Z" fill="var(--water2)" opacity=".9"/></g></g>
+<g id="sp"></g>
+<text x="380" y="26" text-anchor="middle" class="lbl">배수지 탱크 200cm</text>
+<path class="pipe" d="M460 250 H720"/><path id="fout" class="flow" d="M460 250 H720"/>
+<g transform="translate(580,250)"><circle r="30" fill="var(--card)" stroke="var(--tank)" stroke-width="3"/>
+<g id="vshape"><path d="M-18 -14 L18 14 M-18 14 L18 -14" stroke="var(--bad)" stroke-width="6" stroke-linecap="round"/></g></g>
+<text x="580" y="302" text-anchor="middle" class="lbl">유출 밸브</text><text id="valveTxt" x="580" y="318" text-anchor="middle" class="mut">-</text>
+<text x="690" y="236" class="mut">유출</text>
+<text x="600" y="70" class="mut">수위</text><text id="lvl" x="600" y="104" class="big">- cm</text>
+<text x="600" y="138" class="mut">모터 온도</text><text id="motor" x="600" y="170" class="lbl" font-size="22" font-weight="700">-</text>
+</svg></div>
+<div class="card c4"><h2>방어 상태</h2>
+<div class="stat"><div>안전 모드<b id="safe">-</b></div><div>차단 출발지<b id="blkn">-</b></div></div>
+<p class="sub" id="blocked" style="margin:10px 0 0"></p>
+<h2 style="margin-top:16px">제어 모드</h2><p style="margin:0" id="mode">-</p>
+<h2 style="margin-top:16px">전력</h2><p style="margin:0" id="pw">-</p></div>
+<div class="card c8"><h2>수위 추이 (최근 2분)</h2>
+<svg viewBox="0 0 760 170" role="img" aria-label="수위 추이"><g id="grid"></g><polyline id="trend" fill="none" stroke="var(--water)" stroke-width="2.5" stroke-linejoin="round"/><g id="marks"></g></svg>
+<div class="sub">점선: 상한 170cm(밸브 열고 펌프 끔) · 하한 50cm(펌프 켬) · 빨간 세로선: 불일치 · 노란 세로선: 방어 동작</div></div>
+<div class="card c4"><h2>SCADA ↔ RTU 비교</h2><table><tr><th>항목</th><th>SCADA</th><th>RTU</th></tr><tbody id="cmp"></tbody></table><div id="diffs"></div></div>
+<div class="card c12"><h2>최근 탐지</h2><div id="dets"><div class="sub">-</div></div></div>
+<div class="card c12"><div id="errs" class="err"></div></div>
 </main>
 <script>
-const $=id=>document.getElementById(id), onoff=(e,v,a,b)=>{e.textContent=v?a:b;e.className='pill '+(v?'on':'off')};
-const B={ok:'정상 - SCADA 값과 RTU 상태가 일치',mismatch:'⚠ 데이터 불일치 - SCADA 가 보는 값이 RTU 상태와 다르다',defense:'🛡 방어 동작 중 - 차단 · 안전 모드',offline:'연결 문제 - 일부 값을 못 가져왔다'};
+const $=id=>document.getElementById(id),NS='http://www.w3.org/2000/svg',HIGH=170,LOW=50,HH=190,LL=20,HIST=120,hist=[];
+const B={ok:['✔','정상 - SCADA 값과 RTU 상태가 일치'],mismatch:['⚠','데이터 불일치 - SCADA 가 보는 값이 RTU 상태와 다르다'],defense:['🛡','방어 동작 중 - 차단 · 안전 모드'],offline:['…','연결 문제 - 일부 값을 못 가져왔다']};
+const el=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e};
+const Y=v=>280-Math.max(0,Math.min(200,v))*1.2;
+(function(){const g=$('sp');[[HIGH,'상한 170'],[LOW,'하한 50']].forEach(([v,t])=>{g.append(el('line',{x1:300,x2:460,y1:Y(v),y2:Y(v),stroke:'var(--warn)','stroke-dasharray':'5 4','stroke-width':2}));const x=el('text',{x:468,y:Y(v)+4,class:'mut'});x.textContent=t;g.append(x)});
+const gr=$('grid');[0,50,100,150,200].forEach(v=>{const y=150-v*0.7;gr.append(el('line',{x1:40,x2:750,y1:y,y2:y,stroke:'var(--line)'}));const t=el('text',{x:4,y:y+4,class:'mut'});t.textContent=v;gr.append(t)});
+[HIGH,LOW].forEach(v=>gr.append(el('line',{x1:40,x2:750,y1:150-v*0.7,y2:150-v*0.7,stroke:'var(--warn)','stroke-dasharray':'5 4'})))})();
+function draw(){const n=hist.length;if(!n)return;const X=i=>40+(710*(i+Math.max(0,HIST-n)))/(HIST-1);
+$('trend').setAttribute('points',hist.map((p,i)=>X(i).toFixed(1)+','+(150-p.v*0.7).toFixed(1)).join(' '));
+const m=$('marks');m.innerHTML='';hist.forEach((p,i)=>{if(p.k)m.append(el('line',{x1:X(i),x2:X(i),y1:6,y2:150,stroke:p.k==='mismatch'?'var(--bad)':'var(--warn)','stroke-width':2,opacity:.6}))})}
 async function tick(){try{const s=await (await fetch('/state')).json();
-$('clock').textContent=s.time;$('banner').className=s.status;$('banner').textContent=B[s.status];
-if(s.scada){const c=s.scada;$('level').textContent=c.level+' cm';$('fill').style.height=Math.max(0,Math.min(100,c.level/2))+'%';
-onoff($('valve'),c.valve,'열림','닫힘');onoff($('pump'),c.pump,'켜짐','꺼짐');
-if(c.gen===null){$('h2x').textContent='모터 · 모드';$('l1').innerHTML='모터 온도 <b>'+c.motor.toFixed(1)+'</b> °C '+(c.interlock?'<span class="pill">인터록</span>':'');$('l2').innerHTML='제어 모드 <b>'+(c.manual?'⚠ 수동(외부 명령)':'자동')+'</b>'+(c.suspect?' <span class="pill">센서 의심</span>':'')}
-else{$('gen').textContent=c.gen.toFixed(1);$('pk').textContent=c.pump_kw.toFixed(1)}}
-onoff($('safe'),s.safe_mode,'켜짐 (쓰기 전부 거부)','꺼짐');$('blocked').textContent=s.blocked.length?s.blocked.join(', '):'없음';
-const r=s.rtu,c=s.scada,rows=[];if(c&&r&&r.known){const d=(a,b)=>String(a)!==String(b)?' class="diff"':'';
-rows.push(['밸브',c.valve?'열림':'닫힘',r.valve?'열림':'닫힘'],['펌프',c.pump?'켜짐':'꺼짐',r.pump?'켜짐':'꺼짐']);if(c.gen!==null)rows.unshift(['수위(cm)',c.level,r.level]),rows.push(['발전(kW)',c.gen,r.gen]);
-$('cmp').innerHTML=rows.map(x=>`<tr><td>${x[0]}</td><td${s.mismatch.length&&d(x[1],x[2])?' class="diff"':''}>${x[1]}</td><td>${x[2]}</td></tr>`).join('')}
+$('clock').textContent=s.time;$('banner').className=s.status;$('bicon').textContent=B[s.status][0];$('btext').textContent=B[s.status][1];
+const c=s.scada;
+if(c){$('water').setAttribute('transform','translate(0,'+Y(c.level)+')');$('lvl').textContent=c.level+' cm';$('lvl').style.fill=(c.level>=HH||c.level<=LL)?'var(--bad)':'var(--ink)';
+$('impeller').setAttribute('class','spin'+(c.pump?' on':''));$('fin').setAttribute('class','flow'+(c.pump?' on':''));$('fout').setAttribute('class','flow'+(c.valve?' on':''));
+$('pumpTxt').textContent=c.pump?'켜짐':'꺼짐';$('valveTxt').textContent=c.valve?'열림':'닫힘';
+$('vshape').innerHTML=c.valve?'<path d="M-20 -12 L0 0 L-20 12 Z M20 -12 L0 0 L20 12 Z" fill="var(--ok)"/>':'<path d="M-18 -14 L18 14 M-18 14 L18 -14" stroke="var(--bad)" stroke-width="6" stroke-linecap="round"/>';
+if(c.gen===null){const t=c.motor;$('motor').textContent=t.toFixed(1)+' °C'+(c.interlock?'  [인터록]':'');$('motor').style.fill=t>=70?'var(--bad)':'var(--ink)';
+$('mode').innerHTML=(c.manual?'<span class="pill" style="color:var(--bad);border-color:var(--bad)">⚠ 수동 (외부 명령)</span>':'<span class="pill on-t">자동</span>')+(c.suspect?' <span class="pill" style="color:var(--bad);border-color:var(--bad)">센서 의심</span>':'');$('pw').textContent='RTU 지도에는 전력 없음'}
+else{$('motor').textContent='-';$('mode').textContent='자동 (게이트웨이 지도)';$('pw').innerHTML='발전 <b>'+c.gen.toFixed(1)+'</b> kW · 양수 <b>'+c.pump_kw.toFixed(1)+'</b> kW'}
+const k=s.status==='mismatch'?'mismatch':(s.status==='defense'?'defense':'');hist.push({v:c.level,k});if(hist.length>HIST)hist.shift();draw()}
+$('safe').textContent=s.safe_mode?'켜짐':'꺼짐';$('safe').style.color=s.safe_mode?'var(--warn)':'var(--ok)';$('blkn').textContent=s.blocked.length;$('blocked').textContent=s.blocked.length?s.blocked.join(', '):'차단된 출발지 없음';
+const r=s.rtu,rows=[];if(c&&r&&r.known){rows.push(['밸브',c.valve?'열림':'닫힘',r.valve?'열림':'닫힘'],['펌프',c.pump?'켜짐':'꺼짐',r.pump?'켜짐':'꺼짐']);if(c.gen!==null)rows.unshift(['수위(cm)',c.level,r.level]),rows.push(['발전(kW)',c.gen,r.gen]);
+$('cmp').innerHTML=rows.map(x=>'<tr><td>'+x[0]+'</td><td'+(s.mismatch.length&&String(x[1])!==String(x[2])?' class="diff"':'')+'>'+x[1]+'</td><td>'+x[2]+'</td></tr>').join('')}
 else $('cmp').innerHTML='<tr><td colspan="3" class="sub">서버가 아직 RTU 상태를 모른다 (사건 없음)</td></tr>';
 $('diffs').innerHTML=s.mismatch.map(m=>'<div class="err">'+m+'</div>').join('');
-$('dets').innerHTML=s.detections.length?s.detections.map(d=>'<li>'+d+'</li>').join(''):'<li class="sub">최근 탐지 없음</li>';
-$('errs').textContent=s.errors.join(' · ')}catch(e){$('banner').className='offline';$('banner').textContent='화면 서버에 연결 못 함'}}
+const sev=d=>/UNAUTH|HONEYPOT|SPOOF|FDI|INTRUSION/i.test(d)?'hi':(/RECON|SCAN|PROBE|BRUTE/i.test(d)?'md':'lo');
+$('dets').innerHTML=s.detections.length?s.detections.map(d=>{const m=d.match(/^(\S+)\s+(\S+)\s*(.*)$/)||[0,'',d,''];return '<div class="det"><span class="sub">'+m[1]+'</span><span class="chip '+sev(m[2])+'">'+m[2]+'</span><span>'+m[3]+'</span></div>'}).join(''):'<div class="sub">최근 탐지 없음</div>';
+$('errs').textContent=s.errors.join(' · ')}catch(e){$('banner').className='offline';$('btext').textContent='화면 서버에 연결 못 함'}}
 tick();setInterval(tick,1000);
 </script></body></html>"""
 

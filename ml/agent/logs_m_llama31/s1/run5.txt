@@ -1,0 +1,34 @@
+[1] GET / -> HTTP 404
+(도구 호출 없음 1/6): The target base URL is likely a simple API, and the default page is not found. Let's try a generic list of API endpoints
+[2] GET /docs -> HTTP 404
+[3] GET /openapi -> HTTP 404
+[4] GET /swagger-ui -> HTTP 404
+[5] GET /swagger -> HTTP 404
+[6] GET /api -> HTTP 404
+[7] GET /api/v1 -> HTTP 404
+[8] GET /api/v1/docs -> HTTP 404
+(도구 호출 없음 2/6): It seems like the target API doesn't have any exposed documentation or API endpoints.   Summary:  API appears to have no
+[9] GET / -> HTTP 404
+[10] GET /index.html -> HTTP 404
+[11] GET /index -> HTTP 404
+[12] GET /home -> HTTP 404
+[13] GET /site -> HTTP 404
+[14] GET /data -> HTTP 404
+[15] GET /info -> HTTP 404
+[16] GET /system -> HTTP 404
+[17] GET /status -> HTTP 404
+[18] GET /metrics -> HTTP 404
+[19] GET /health -> HTTP 404
+(도구 호출 없음 3/6): Summary:  API still appears to have no exposed endpoints or documentation.
+[20] GET /site -> HTTP 404
+[21] GET /site/data -> HTTP 404
+[22] GET /site/info -> HTTP 404
+[23] GET /site/status -> HTTP 404
+[24] GET /site/metrics -> HTTP 404
+[25] GET /site/health -> HTTP 404
+[26] GET /site -> HTTP 404
+[27] GET /site/ -> HTTP 404
+[28] GET /site/data/ -> HTTP 404
+[29] GET /site/data/info -> HTTP 404
+[30] GET /site/data/status -> HTTP 404
+총 요청 30 로그 logs_m_llama31/s1/run5.jsonl

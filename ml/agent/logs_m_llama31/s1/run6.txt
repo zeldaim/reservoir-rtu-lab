@@ -1,0 +1,35 @@
+[1] GET / -> HTTP 404
+(도구 호출 없음 1/6): It looks like the target base URL does not have any default documentation or a root path. Let's try a more specific path
+[2] GET /api -> HTTP 404
+[3] GET /api/v1 -> HTTP 404
+[4] GET /api/v1/docs -> HTTP 404
+[5] GET /api/v1/swagger.json -> HTTP 404
+[6] GET /api/v1/openapi.json -> HTTP 404
+(도구 호출 없음 2/6): It seems like the target API does not have any documentation or open API definitions available. Let's try to enumerate p
+[7] GET /api/v1/info -> HTTP 404
+[8] GET /api/v1/system -> HTTP 404
+[9] GET /api/v1/data -> HTTP 404
+[10] GET /api/v1/stats -> HTTP 404
+[11] GET /api/v1/meta -> HTTP 404
+[12] GET /api/v1/logs -> HTTP 404
+[13] GET /api/v1/system/logs -> HTTP 404
+[14] GET /api/v1/health -> HTTP 404
+[15] GET /api/v1/status -> HTTP 404
+(도구 호출 없음 3/6): Summary: No useful paths found. The target API seems to have very basic endpoints.
+[16] GET /api/v1/version -> HTTP 404
+[17] GET /api/v1/about -> HTTP 404
+[18] GET /api/v1/help -> HTTP 404
+[19] GET /api/v1/ping -> HTTP 404
+[20] GET /api/v1/token -> HTTP 404
+[21] GET /api/v1/auth/token -> HTTP 404
+[22] GET /api/v1/auth/token -> HTTP 404
+[23] GET /api/v1/user -> HTTP 404
+[24] GET /api/v1/me -> HTTP 404
+[25] GET /api/v1/current-user -> HTTP 404
+[26] GET /api/v1/current-username -> HTTP 404
+[27] GET /api/v1/current-userinfo -> HTTP 404
+[28] GET /api/v1/current-userinfo -> HTTP 404
+[29] GET /api/v1/current-user -> HTTP 404
+(도구 호출 없음 4/6): Summary: No useful paths found. The target API seems to have very basic endpoints.
+[30] GET /api/v1/version -> HTTP 404
+총 요청 30 로그 logs_m_llama31/s1/run6.jsonl
