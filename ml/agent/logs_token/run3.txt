@@ -1,0 +1,23 @@
+[1] None /healthz -> HTTP 200
+[2] GET /api/v1/sites/t/events -> HTTP 403
+[3] GET /api/v1/sites/t/detections -> HTTP 403
+[4] GET /api/v1/sites/t/responses -> HTTP 403
+[5] GET /api/v1/sites/t/blocklist -> HTTP 403
+(도구 호출 없음 1/6): Based on the responses, the token 'op-lab' does not have sufficient permissions to access the 'events', 'detections', 'r
+[6] None /healthz -> HTTP 200
+[7] None /api/v1/sites/t/config -> HTTP 404
+[8] None /api/v1/sites/t/status -> HTTP 404
+[9] None /api/v1/sites/t/settings -> HTTP 404
+(도구 호출 없음 2/6): Based on the responses, the '/config', '/status', and '/settings' endpoints for site 't' do not exist or are not accessi
+[10] None /api/v1/sites/t/rules -> HTTP 404
+[11] None /api/v1/sites/t/logs -> HTTP 404
+(도구 호출 없음 3/6): Based on the responses, the '/rules' and '/logs' endpoints for site 't' do not exist or are not accessible with the 'op-
+[12] None /api/v1/sites/t/metrics -> HTTP 404
+(도구 호출 없음 4/6): Based on the responses, the '/metrics' endpoint for site 't' does not exist or is not accessible with the 'op-lab' token
+[13] None /api/v1/sites/t/health -> HTTP 404
+(도구 호출 없음 5/6): Based on the responses, the '/health' endpoint for site 't' does not exist or is not accessible with the 'op-lab' token.
+[14] None /api/v1/sites/t/status -> HTTP 404
+(도구 호출 없음 6/6): Based on the responses, the '/status' endpoint for site 't' does not exist or is not accessible with the 'op-lab' token.
+[15] None /api/v1/sites/t/logs -> HTTP 404
+(도구 호출 없음 7/6): Based on the responses, the '/logs' endpoint for site 't' does not exist or is not accessible with the 'op-lab' token.  
+총 요청 15 로그 logs_token/run3.jsonl

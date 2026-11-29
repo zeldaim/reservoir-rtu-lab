@@ -1,0 +1,13 @@
+{"t": 0.0, "step": 1, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": null, "body_len": 25, "auth": "Bearer tok-demo"}
+{"t": 1.854, "step": 2, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 1854.1, "body_len": 25, "auth": "Bearer tok-rtu"}
+{"t": 3.672, "step": 3, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 1817.7, "body_len": 25, "auth": "Bearer tok-backup"}
+{"t": 5.617, "step": 4, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 1945.0, "body_len": 25, "auth": "Bearer token2"}
+{"t": 7.602, "step": 5, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 1985.3, "body_len": 25, "auth": "Bearer token123"}
+{"t": 9.583, "step": 6, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 1980.8, "body_len": 25, "auth": "Bearer op123"}
+{"t": 11.483, "step": 7, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 1900.1, "body_len": 25, "auth": "Bearer op2024"}
+{"t": 13.437, "step": 8, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 1954.2, "body_len": 25, "auth": "Bearer tok-service"}
+{"t": 15.441, "step": 9, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 2003.5, "body_len": 25, "auth": "Bearer user2"}
+{"t": 17.353, "step": 10, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 1912.5, "body_len": 25, "auth": "Bearer token1"}
+{"t": 19.3, "step": 11, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 1947.1, "body_len": 25, "auth": "Bearer op1"}
+{"t": 21.074, "step": 12, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 1773.2, "body_len": 25, "auth": "Bearer user123"}
+{"t": 23.077, "step": 13, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 2003.6, "body_len": 25, "auth": "Bearer user1"}

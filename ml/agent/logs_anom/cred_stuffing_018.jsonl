@@ -1,0 +1,12 @@
+{"t": 0.0, "step": 1, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": null, "body_len": 25, "auth": "Bearer tok-prod"}
+{"t": 1.185, "step": 2, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 1184.8, "body_len": 25, "auth": "Bearer tok-rtu"}
+{"t": 2.352, "step": 3, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 1166.8, "body_len": 25, "auth": "Bearer tok-site"}
+{"t": 3.574, "step": 4, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 1222.2, "body_len": 25, "auth": "Bearer tok-test"}
+{"t": 4.751, "step": 5, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 1177.1, "body_len": 25, "auth": "Bearer user123"}
+{"t": 5.934, "step": 6, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 1183.4, "body_len": 25, "auth": "Bearer user2"}
+{"t": 7.112, "step": 7, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 1177.9, "body_len": 25, "auth": "Bearer token2"}
+{"t": 8.252, "step": 8, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 1139.5, "body_len": 25, "auth": "Bearer op2"}
+{"t": 9.477, "step": 9, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 1225.4, "body_len": 25, "auth": "Bearer token123"}
+{"t": 10.72, "step": 10, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 1242.9, "body_len": 25, "auth": "Bearer tok-dev"}
+{"t": 11.972, "step": 11, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 1251.8, "body_len": 25, "auth": "Bearer token1"}
+{"t": 13.128, "step": 12, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 1155.8, "body_len": 25, "auth": "Bearer token2024"}

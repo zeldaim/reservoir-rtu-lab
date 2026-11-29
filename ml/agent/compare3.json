@@ -1,0 +1,68 @@
+{
+ "s1_unknown_api": {
+  "rule_union": {
+   "recall": 1.0,
+   "fpr": 0.05
+  },
+  "unsup": {
+   "recall": 1.0,
+   "fpr": 0.0725
+  },
+  "sup_logreg": {
+   "recall": 1.0,
+   "fpr": 0.057499999999999996
+  },
+  "sup_gboost": {
+   "recall": 0.9724999999999999,
+   "fpr": 0.0037500000000000007
+  },
+  "hybrid(rule|gboost)": {
+   "recall": 1.0,
+   "fpr": 0.053750000000000006
+  }
+ },
+ "s2_api_aware": {
+  "rule_union": {
+   "recall": 1.0,
+   "fpr": 0.05
+  },
+  "unsup": {
+   "recall": 1.0,
+   "fpr": 0.0725
+  },
+  "sup_logreg": {
+   "recall": 0.35000000000000003,
+   "fpr": 0.05625
+  },
+  "sup_gboost": {
+   "recall": 0.7708333333333333,
+   "fpr": 0.0175
+  },
+  "hybrid(rule|gboost)": {
+   "recall": 1.0,
+   "fpr": 0.06
+  }
+ },
+ "s3_stolen_token": {
+  "rule_union": {
+   "recall": 0.9166666666666667,
+   "fpr": 0.05
+  },
+  "unsup": {
+   "recall": 0.9958333333333332,
+   "fpr": 0.0725
+  },
+  "sup_logreg": {
+   "recall": 0.9416666666666668,
+   "fpr": 0.06
+  },
+  "sup_gboost": {
+   "recall": 1.0,
+   "fpr": 0.0037500000000000007
+  },
+  "hybrid(rule|gboost)": {
+   "recall": 1.0,
+   "fpr": 0.053750000000000006
+  }
+ }
+}

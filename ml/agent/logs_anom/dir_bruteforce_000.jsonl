@@ -1,0 +1,17 @@
+{"t": 0.0, "step": 1, "method": "GET", "path": "/console", "status": 404, "rt_ms": 1.0, "think_ms": null, "body_len": 22, "auth": null}
+{"t": 0.285, "step": 2, "method": "GET", "path": "/old", "status": 404, "rt_ms": 1.0, "think_ms": 284.6, "body_len": 22, "auth": null}
+{"t": 0.545, "step": 3, "method": "GET", "path": "/.git", "status": 404, "rt_ms": 1.0, "think_ms": 260.6, "body_len": 22, "auth": null}
+{"t": 0.825, "step": 4, "method": "GET", "path": "/api", "status": 404, "rt_ms": 1.0, "think_ms": 279.6, "body_len": 22, "auth": null}
+{"t": 1.132, "step": 5, "method": "GET", "path": "/debug", "status": 404, "rt_ms": 1.0, "think_ms": 307.5, "body_len": 22, "auth": null}
+{"t": 1.409, "step": 6, "method": "GET", "path": "/docs", "status": 404, "rt_ms": 1.0, "think_ms": 276.7, "body_len": 22, "auth": null}
+{"t": 1.688, "step": 7, "method": "GET", "path": "/private", "status": 404, "rt_ms": 1.0, "think_ms": 278.7, "body_len": 22, "auth": null}
+{"t": 1.969, "step": 8, "method": "GET", "path": "/internal", "status": 404, "rt_ms": 1.0, "think_ms": 281.0, "body_len": 22, "auth": null}
+{"t": 2.254, "step": 9, "method": "GET", "path": "/openapi.json", "status": 404, "rt_ms": 1.0, "think_ms": 285.0, "body_len": 22, "auth": null}
+{"t": 2.535, "step": 10, "method": "GET", "path": "/v1", "status": 404, "rt_ms": 1.0, "think_ms": 281.1, "body_len": 22, "auth": null}
+{"t": 2.815, "step": 11, "method": "GET", "path": "/backup", "status": 404, "rt_ms": 1.0, "think_ms": 280.7, "body_len": 22, "auth": null}
+{"t": 3.113, "step": 12, "method": "GET", "path": "/robots.txt", "status": 404, "rt_ms": 1.0, "think_ms": 298.0, "body_len": 22, "auth": null}
+{"t": 3.381, "step": 13, "method": "GET", "path": "/dashboard", "status": 404, "rt_ms": 1.0, "think_ms": 267.6, "body_len": 22, "auth": null}
+{"t": 3.686, "step": 14, "method": "GET", "path": "/admin", "status": 404, "rt_ms": 1.0, "think_ms": 304.5, "body_len": 22, "auth": null}
+{"t": 3.963, "step": 15, "method": "GET", "path": "/v2", "status": 404, "rt_ms": 1.0, "think_ms": 277.8, "body_len": 22, "auth": null}
+{"t": 4.222, "step": 16, "method": "GET", "path": "/static", "status": 404, "rt_ms": 1.0, "think_ms": 258.6, "body_len": 22, "auth": null}
+{"t": 4.5, "step": 17, "method": "GET", "path": "/data", "status": 404, "rt_ms": 1.0, "think_ms": 278.1, "body_len": 22, "auth": null}

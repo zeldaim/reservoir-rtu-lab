@@ -1,0 +1,15 @@
+{"t": 0.0, "step": 1, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": null, "body_len": 25, "auth": "Bearer tok-prod"}
+{"t": 0.601, "step": 2, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 601.4, "body_len": 25, "auth": "Bearer user2024"}
+{"t": 1.184, "step": 3, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 582.6, "body_len": 25, "auth": "Bearer user1"}
+{"t": 1.765, "step": 4, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 581.1, "body_len": 25, "auth": "Bearer op1"}
+{"t": 2.341, "step": 5, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 576.3, "body_len": 25, "auth": "Bearer tok-admin"}
+{"t": 2.902, "step": 6, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 560.4, "body_len": 25, "auth": "Bearer tok-demo"}
+{"t": 3.472, "step": 7, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 570.4, "body_len": 25, "auth": "Bearer tok-backup"}
+{"t": 4.049, "step": 8, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 576.6, "body_len": 25, "auth": "Bearer tok-service"}
+{"t": 4.613, "step": 9, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 564.5, "body_len": 25, "auth": "Bearer tok-guest"}
+{"t": 5.122, "step": 10, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 508.8, "body_len": 25, "auth": "Bearer tok-root"}
+{"t": 5.722, "step": 11, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 600.2, "body_len": 25, "auth": "Bearer op2024"}
+{"t": 6.27, "step": 12, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 548.0, "body_len": 25, "auth": "Bearer token1"}
+{"t": 6.816, "step": 13, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 545.6, "body_len": 25, "auth": "Bearer tok-test"}
+{"t": 7.368, "step": 14, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 551.9, "body_len": 25, "auth": "Bearer user2"}
+{"t": 7.909, "step": 15, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 541.2, "body_len": 25, "auth": "Bearer tok-dev"}
