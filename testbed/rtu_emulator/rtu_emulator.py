@@ -179,7 +179,7 @@ class Service:
         rtu.report = lambda t, d: self.outq.put({"type": t, "detail": d})
         self.stop = threading.Event()
 
-    def _gate(self, request, peer) -> bool:
+    def _gate(self, request, peer, cn=None) -> bool:
         """안전 모드면 쓰기를 거부한다. 거부해도 시도는 기록한다."""
         if int(request.function_code) in gw_mod.READ_FCS:
             return False
