@@ -1,0 +1,131 @@
+{
+  "tanks": 122,
+  "normal_windows_tested": 16219,
+  "window_samples": 12,
+  "season_lag": 24,
+  "folds": 5,
+  "seed": 0,
+  "features": [
+    "mean_abs_d",
+    "std_d",
+    "max_abs_d",
+    "net_change",
+    "frac_zero",
+    "autocorr_d",
+    "mean_abs_d2",
+    "level_pos",
+    "slope",
+    "res24_mean",
+    "res24_last",
+    "res24_maxabs"
+  ],
+  "false_alarm": {
+    "ml_level": {
+      "window_rate": 0.025094025525618104,
+      "alarms_per_tank_day": 0.6022566126148345
+    },
+    "ml_seasonal": {
+      "window_rate": 0.026820395832048833,
+      "alarms_per_tank_day": 0.643689499969172
+    },
+    "rule_rate": {
+      "window_rate": 0.007275417719958074,
+      "alarms_per_tank_day": 0.17461002527899377
+    },
+    "rule_freeze": {
+      "window_rate": 0.016770454405327085,
+      "alarms_per_tank_day": 0.40249090572785007
+    },
+    "rule_season": {
+      "window_rate": 0.03465071829335964,
+      "alarms_per_tank_day": 0.8316172390406313
+    },
+    "rule_any": {
+      "window_rate": 0.023614279548677477,
+      "alarms_per_tank_day": 0.5667427091682594
+    }
+  },
+  "detection": {
+    "freeze": {
+      "ml_level": 0.2069672131147541,
+      "ml_seasonal": 0.21004098360655737,
+      "rule_rate": 0.011270491803278689,
+      "rule_freeze": 1.0,
+      "rule_season": 0.0471311475409836,
+      "rule_any": 1.0,
+      "n": 976
+    },
+    "jump 0.2": {
+      "ml_level": 0.045081967213114756,
+      "ml_seasonal": 0.04918032786885246,
+      "rule_rate": 0.018442622950819672,
+      "rule_freeze": 0.02151639344262295,
+      "rule_season": 0.0860655737704918,
+      "rule_any": 0.039959016393442626,
+      "n": 976
+    },
+    "jump 0.4": {
+      "ml_level": 0.040983606557377046,
+      "ml_seasonal": 0.055327868852459015,
+      "rule_rate": 0.017418032786885244,
+      "rule_freeze": 0.0235655737704918,
+      "rule_season": 0.13114754098360656,
+      "rule_any": 0.039959016393442626,
+      "n": 976
+    },
+    "jump 0.8": {
+      "ml_level": 0.1403688524590164,
+      "ml_seasonal": 0.2182377049180328,
+      "rule_rate": 0.21106557377049182,
+      "rule_freeze": 0.0235655737704918,
+      "rule_season": 0.4702868852459016,
+      "rule_any": 0.21618852459016394,
+      "n": 976
+    },
+    "drift 0.1": {
+      "ml_level": 0.031762295081967214,
+      "ml_seasonal": 0.036885245901639344,
+      "rule_rate": 0.012295081967213115,
+      "rule_freeze": 0.015368852459016393,
+      "rule_season": 0.05635245901639344,
+      "rule_any": 0.025614754098360656,
+      "n": 976
+    },
+    "drift 0.2": {
+      "ml_level": 0.031762295081967214,
+      "ml_seasonal": 0.03483606557377049,
+      "rule_rate": 0.018442622950819672,
+      "rule_freeze": 0.01639344262295082,
+      "rule_season": 0.07377049180327869,
+      "rule_any": 0.03381147540983607,
+      "n": 976
+    },
+    "drift 0.4": {
+      "ml_level": 0.0389344262295082,
+      "ml_seasonal": 0.04918032786885246,
+      "rule_rate": 0.017418032786885244,
+      "rule_freeze": 0.018442622950819672,
+      "rule_season": 0.09118852459016394,
+      "rule_any": 0.03483606557377049,
+      "n": 976
+    },
+    "noise 0.05": {
+      "ml_level": 0.036885245901639344,
+      "ml_seasonal": 0.039959016393442626,
+      "rule_rate": 0.014344262295081968,
+      "rule_freeze": 0.01639344262295082,
+      "rule_season": 0.06352459016393443,
+      "rule_any": 0.02971311475409836,
+      "n": 976
+    },
+    "noise 0.10": {
+      "ml_level": 0.031762295081967214,
+      "ml_seasonal": 0.0389344262295082,
+      "rule_rate": 0.014344262295081968,
+      "rule_freeze": 0.017418032786885244,
+      "rule_season": 0.06967213114754098,
+      "rule_any": 0.02971311475409836,
+      "n": 976
+    }
+  }
+}
