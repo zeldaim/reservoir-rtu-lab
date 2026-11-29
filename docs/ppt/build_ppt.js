@@ -1,0 +1,249 @@
+// 무인 배수지 RTU 포트폴리오 PPT (pptxgenjs, 구조화 덱: 테마 + 레이아웃 + 플레이스홀더)
+const pptxgen = require("pptxgenjs");
+const { applyTheme } = require("C:/Users/zeldaim/.claude/skills/synced/b6dad297-a64c-4ca1-b0c2-b336466ffb29_028dbd67-72e7-42a9-8ecf-544eb58389e9/pptx/scripts/apply_theme.js");
+
+const THEME = {
+  name: "RTU Water",
+  headFontFace: "Malgun Gothic",
+  bodyFontFace: "Malgun Gothic",
+  colors: { dk1: "13242E", lt1: "FFFFFF", dk2: "0B2A3B", lt2: "EAF4F4", accent1: "0E7C86", accent2: "F2A33A",
+            accent3: "5B8DB8", accent4: "C8553D", accent5: "7A9E7E", accent6: "8A94A0", hlink: "0E7C86", folHlink: "5B8DB8" },
+};
+const HEX = { deep: "0B2A3B", teal: "0E7C86", pale: "EAF4F4", amber: "F2A33A", red: "C8553D", gray: "5B6670", mid: "5B8DB8", white: "FFFFFF", ink: "13242E" };
+
+const pres = new pptxgen();
+pres.layout = "LAYOUT_16x9"; // 10 x 5.625
+pres.theme = { headFontFace: THEME.headFontFace, bodyFontFace: THEME.bodyFontFace };
+pres.title = "무인 배수지 원격감시 장치(RTU) - 포트폴리오";
+const C = pres.SchemeColor;
+const REPO = "D:/reservoir-rtu-lab/docs/img/";
+
+// ---- 레이아웃 ----
+pres.defineSlideMaster({
+  title: "TITLE", background: { color: HEX.deep },
+  objects: [
+    { placeholder: { options: { name: "title", type: "title", x: 0.6, y: 1.3, w: 6.0, h: 1.7, fontSize: 34, bold: true, color: C.background1, valign: "top", align: "left", margin: 0 }, text: "" } },
+    { placeholder: { options: { name: "body", type: "body", x: 0.6, y: 3.15, w: 6.0, h: 1.0, fontSize: 18, align: "left", color: C.background2, valign: "top", margin: 0 }, text: "" } },
+  ],
+});
+pres.defineSlideMaster({
+  title: "CONTENT", background: { color: "FFFFFF" }, slideNumber: { x: 9.2, y: 5.25, w: 0.5, h: 0.3, fontSize: 10, color: HEX.gray },
+  objects: [
+    { placeholder: { options: { name: "title", type: "title", x: 0.5, y: 0.3, w: 9.0, h: 0.7, fontSize: 28, bold: true, color: C.text2, valign: "middle", margin: 0 }, text: "" } },
+  ],
+});
+
+const card = (s, x, y, w, h, name) => s.addShape(pres.ShapeType.roundRect, { x, y, w, h, rectRadius: 0.08, fill: { color: HEX.pale }, line: { color: HEX.pale, width: 0 }, objectName: name });
+const T = (s, text, o) => s.addText(text, Object.assign({ isTextBox: true, margin: 0, fontFace: "Malgun Gothic", color: HEX.ink, valign: "top" }, o));
+const stat = (s, x, y, w, big, label, color) => {
+  card(s, x, y, w, 1.7, "stat-card");
+  T(s, big, { x: x + 0.15, y: y + 0.1, w: w - 0.3, h: 0.6, fontSize: 22, bold: true, color: color || HEX.teal, valign: "middle", fit: "shrink", objectName: "stat-number" });
+  T(s, label, { x: x + 0.15, y: y + 0.78, w: w - 0.3, h: 0.85, fontSize: 12, color: HEX.gray, objectName: "stat-label" });
+};
+const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT" }); s.addText(title, { placeholder: "title" }); if (notes) s.addNotes(notes); return s; };
+
+// ---- 1. 표지 ----
+{
+  const s = pres.addSlide({ masterName: "TITLE" });
+  s.addText("무인 배수지 원격감시 장치(RTU)", { placeholder: "title" });
+  s.addText("공격을 재현하고 방어를 측정한 OT 보안 프로토타입", { placeholder: "body" });
+  for (let i = 0; i < 3; i++) s.addShape(pres.ShapeType.ellipse, { x: 7.0 + i * 0.35, y: 0.6 + i * 0.35, w: 2.6 - i * 0.7, h: 2.6 - i * 0.7, fill: { color: HEX.teal, transparency: 55 + i * 12 }, line: { color: HEX.teal, width: 0 }, objectName: "motif-ring" });
+  T(s, "임베디드프로그래밍 · MicroPython(ESP32) · Wokwi 시뮬레이터", { x: 0.6, y: 4.5, w: 8.5, h: 0.3, fontSize: 13, color: "A8C4CC" });
+  T(s, "작성자: 학번 · 이름 (제출 전 기입)", { x: 0.6, y: 4.85, w: 8.5, h: 0.3, fontSize: 13, color: "A8C4CC" });
+  s.addNotes("한 문장: 수업 부품으로 무인 배수지 장치를 만들고, 공격을 재현해 방어가 동작하는지 측정했습니다. 실제 시설이 아닌 시뮬레이터 결과입니다.");
+}
+
+// ---- 2. 문제와 목표 ----
+{
+  const s = slide("왜 만들었나", "올즈마 사건은 보고된 사건으로만 인용합니다.");
+  T(s, [
+    { text: "배수지 같은 소규모 시설은 무인으로 운영되고 현장 장치(RTU)가 밸브·펌프를 제어한다", options: { bullet: true, breakLine: true } },
+    { text: "물리 침입과 원격 조작, 두 방향으로 공격받는다", options: { bullet: true, breakLine: true } },
+    { text: "목표: 수업 부품만으로 출입통제 + 공정 제어 + 보안 감시를 만들고 공격을 재현해 방어를 측정", options: { bullet: true } },
+  ], { x: 0.5, y: 1.3, w: 5.2, h: 3.4, fontSize: 16, paraSpaceAfter: 10 });
+  card(s, 6.0, 1.3, 3.5, 3.4, "callout-card");
+  T(s, "약 100배", { x: 6.2, y: 1.5, w: 3.1, h: 0.9, fontSize: 40, bold: true, color: HEX.red, valign: "middle" });
+  T(s, "2021 미국 올즈마 정수장: 원격 접속으로 수산화나트륨 투입량을 약 100배로 바꾸려 한 보고된 사건", { x: 6.2, y: 2.5, w: 3.1, h: 1.6, fontSize: 14, color: HEX.gray });
+}
+
+// ---- 3. 구조 ----
+{
+  const s = slide("시스템 구성", "초록 = 인증·서명 구간, 빨강 점선 = 인증 없는 구간(공격 표면). 모두 이 PC 안과 시뮬레이터입니다.");
+  const h = 3.85, w = h * 2250 / 1440;
+  s.addImage({ path: REPO + "topology.png", x: 0.5, y: 1.15, w, h, altText: "인프라 토폴로지: 장치, 터널, 관제 서버, Modbus 게이트웨이, SCADA, 스마트그리드 스택" });
+  T(s, "초록: 인증·서명이 있는 구간", { x: 6.9, y: 1.4, w: 2.7, h: 0.5, fontSize: 14, color: HEX.teal, bold: true });
+  T(s, "빨강 점선: 인증이 없는 구간 (Modbus, 스마트그리드 스택) = 공격 표면", { x: 6.9, y: 2.0, w: 2.7, h: 1.0, fontSize: 14, color: HEX.red });
+  T(s, "이 대비가 프로젝트의 보안 주제", { x: 6.9, y: 3.3, w: 2.7, h: 0.8, fontSize: 14, color: HEX.gray });
+}
+
+// ---- 4. 장치 ----
+{
+  const s = slide("장치: 수업 부품이 하는 일", "수업에서 배운 부품 8종을 하나의 장치로 묶었습니다.");
+  const h = 1.5, w = h * 1369 / 477 * 1.0;
+  s.addImage({ path: REPO + "circuit.png", x: 0.5, y: 1.2, w: 4.3, h: 4.3 * 477 / 1369, altText: "Wokwi 회로: ESP32, 버튼 4, 초음파, PIR, DHT22, LCD, 서보 2, LED 3, 부저" });
+  const rows = [["버튼 4 + LCD", "PIN 인증 (화면엔 * 만)"], ["서보 2", "출입문 · 유출 밸브"], ["초음파", "수위 → 밸브·펌프 자동 제어"], ["PIR", "인증 없는 움직임 = 침입"], ["LM35", "모터 70°C↑ 펌프 강제 정지"], ["DHT", "설비실 과열·결로 경보"]];
+  rows.forEach((r, i) => {
+    const y = 1.2 + i * 0.62;
+    card(s, 5.0, y, 4.5, 0.54, "part-row");
+    T(s, r[0], { x: 5.15, y, w: 1.4, h: 0.54, fontSize: 13, bold: true, color: HEX.teal, valign: "middle" });
+    T(s, r[1], { x: 6.55, y, w: 2.9, h: 0.54, fontSize: 13, valign: "middle" });
+  });
+  T(s, "펌웨어는 MicroPython. 판단 로직(logic.py)과 하드웨어(hal.py)를 나눠 PC에서 시험", { x: 0.5, y: 3.7, w: 4.3, h: 0.9, fontSize: 14, color: HEX.gray });
+}
+
+// ---- 5. 장치 결과 ----
+{
+  const s = slide("장치가 지키는 것을 측정했다", "C++ 원형 실측. MicroPython은 우선순위가 없어 입력 간격이 더 깁니다.");
+  stat(s, 0.5, 1.3, 2.9, "5회 → 30초", "무차별 대입: 60초 안에 5번 틀리면 잠금, 반복하면 2배");
+  stat(s, 3.55, 1.3, 2.9, "2~4초 → 0.2초", "통신 중 공정 주기: 작업 분리 전 2,062~4,067ms, 후 200~203ms", HEX.amber);
+  stat(s, 6.6, 1.3, 2.9, "70°C", "모터 과열 인터록: 제어 판단과 무관하게 펌프 강제 정지, 60°C 아래서 해제", HEX.red);
+  T(s, [
+    { text: "분리 전에는 밸브 열기가 4초 지연: 통신이 제어까지 멈춘다", options: { bullet: true, breakLine: true } },
+    { text: "센서 위조: 물리적으로 불가능한 변화는 펌프를 끄고 래치", options: { bullet: true } },
+  ], { x: 0.5, y: 3.25, w: 9.0, h: 1.4, fontSize: 15, paraSpaceAfter: 8 });
+}
+
+// ---- 6. 서버·API ----
+{
+  const s = slide("서버: 인증과 API 보안", "BOLA는 OWASP API Security Top 10의 1번입니다.");
+  stat(s, 0.5, 1.3, 2.9, "81건 → 403", "BOLA: 다른 사이트 운전원이 사건 81건 조회 → 수정 후 403", HEX.red);
+  stat(s, 3.55, 1.3, 2.9, "HMAC", "토큰 + 서명 + 시각 + 일련번호: 변조·재사용 거부");
+  stat(s, 6.6, 1.3, 2.9, "숨은 API", "명세 밖 호출을 404·405에서 SHADOW_API_PROBE로 기록", HEX.amber);
+  T(s, [
+    { text: "API-BOM: 명세 = 라우트 자체라 문서와 코드가 어긋나지 않음", options: { bullet: true, breakLine: true } },
+    { text: "AI 사고 리포트는 서버에서만 생성(키는 장치에 두지 않음), 로컬 LLM이 인젝션을 따르는 것을 실측해 위험도 하한을 강제", options: { bullet: true } },
+  ], { x: 0.5, y: 3.25, w: 9.0, h: 1.6, fontSize: 15, paraSpaceAfter: 8 });
+}
+
+// ---- 7. 탐지·대응 ----
+{
+  const s = slide("탐지에서 차단까지", "수치는 한 PC의 합성 시나리오 측정값입니다.");
+  stat(s, 0.5, 1.3, 2.9, "10/10 → 0/10", "인증 없는 Modbus 쓰기 성공: 기본 거부 적용 전 → 후", HEX.red);
+  const steps = [["탐지", "비인가 쓰기 · 읽기 정찰 · 허니팟"], ["대응", "출발지 차단 + 안전 모드 15분"], ["해제", "운전원이 확인 후 해제"]];
+  steps.forEach((st, i) => {
+    const x = 3.7 + i * 2.0;
+    card(s, x, 1.3, 1.8, 1.7, "step-card");
+    T(s, st[0], { x: x + 0.12, y: 1.4, w: 1.56, h: 0.45, fontSize: 18, bold: true, color: HEX.teal });
+    T(s, st[1], { x: x + 0.12, y: 1.9, w: 1.56, h: 0.9, fontSize: 13, color: HEX.gray });
+  });
+  T(s, [
+    { text: "허니팟: 공격자가 스캔하다 미끼를 건드리면 실제 공격 전에 선제 차단", options: { bullet: true, breakLine: true } },
+    { text: "IP 위조로 허용 목록을 흉내 내는 우회를 직접 시험했고, 안전 모드가 막는 것을 확인", options: { bullet: true } },
+  ], { x: 0.5, y: 3.25, w: 9.0, h: 1.5, fontSize: 15, paraSpaceAfter: 8 });
+}
+
+// ---- 8. ML 접근 ----
+{
+  const s = slide("ML은 어디에 쓰나", "핵심 메시지: 규칙을 대체하지 않고, 규칙이 못 보는 곳을 보완한다.");
+  const rows = [
+    ["요청·수위 통계", "규칙이 이김. 정상이 바뀌면 기존 ML 오탐 17~47%", HEX.gray],
+    ["공정 관계", "펌프·밸브·수위·모터의 관계를 정상에서 학습", HEX.teal],
+    ["에이전트 · 이상행위", "규칙 + 학습(차단) · 이상탐지(경고) 두 층", HEX.teal],
+  ];
+  rows.forEach((r, i) => {
+    const y = 1.3 + i * 1.05;
+    card(s, 0.5, y, 9.0, 0.9, "ml-row");
+    T(s, String(i + 1), { x: 0.7, y, w: 0.5, h: 0.9, fontSize: 30, bold: true, color: r[2], valign: "middle" });
+    T(s, r[0], { x: 1.3, y, w: 2.6, h: 0.9, fontSize: 17, bold: true, valign: "middle" });
+    T(s, r[1], { x: 4.0, y, w: 5.3, h: 0.9, fontSize: 14, color: HEX.gray, valign: "middle" });
+  });
+  T(s, "전부 합성 데이터. 배포가 아니라 방법론 검증이고, 못 이긴 결과도 그대로 기록", { x: 0.5, y: 4.55, w: 9.0, h: 0.5, fontSize: 14, color: HEX.red, bold: true });
+}
+
+// ---- 9. 공정 관계 ML ----
+{
+  const s = slide("공정 관계: 규칙이 못 잡는 이상", "이벤트 탐지율 = 우연히 경보가 난 비율을 뺀 값, 3 시드 평균, 정상 오탐 약 1.4%. 수위만 보는 ML의 모터 위조는 -0.03이라 0으로 표시.");
+  const labels = ["펌프 약화", "모터 센서 위조", "설정값 조작", "수위 센서 드리프트"];
+  s.addChart(pres.charts.BAR, [
+    { name: "장치 기존 규칙", labels, values: [0, 0, 0, 0.23] },
+    { name: "수위만 보는 ML", labels, values: [0.27, 0, 0.67, 0.77] },
+    { name: "공정 관계 ML", labels, values: [0.60, 0.80, 0.80, 0.87] },
+  ], {
+    x: 0.5, y: 1.2, w: 6.0, h: 3.9, barDir: "col", barGrouping: "clustered", chartColors: [HEX.gray, HEX.mid, HEX.teal],
+    showLegend: true, legendPos: "b", legendFontSize: 11, legendFontFace: "+mn-lt", showValue: true, dataLabelFormatCode: "0.00;;;", dataLabelFontSize: 10, dataLabelFontFace: "+mn-lt", dataLabelPosition: "outEnd",
+    catAxisLabelFontSize: 11, catAxisLabelFontFace: "+mn-lt", catAxisLabelColor: HEX.ink, valAxisLabelFontSize: 10, valAxisLabelFontFace: "+mn-lt", valAxisLabelColor: HEX.gray,
+    valAxisMaxVal: 1.0, valAxisMinVal: 0, valGridLine: { color: "D6E2E2", size: 0.5 }, catGridLine: { style: "none" },
+    showTitle: true, title: "탐지율 (우연 보정)", titleFontSize: 12, titleFontFace: "+mn-lt", titleColor: HEX.ink,
+  });
+  T(s, [
+    { text: "관계가 깨지는 이상(모터 위조, 펌프 약화)은 규칙이 0, 관계 ML이 60~80%", options: { bullet: true, breakLine: true } },
+    { text: "밸브 고장은 규칙이 더 잘 잡음 (0.87 대 0.50): 보완이지 대체가 아님", options: { bullet: true, breakLine: true } },
+    { text: "상수 편향은 켜지는 순간만 잡힘: 독립 센서 필요", options: { bullet: true } },
+  ], { x: 6.7, y: 1.3, w: 2.8, h: 3.6, fontSize: 13, paraSpaceAfter: 8 });
+}
+
+// ---- 10. 에이전트 두 층 ----
+{
+  const s = slide("AI 에이전트 · 이상행위 두 층", "에이전트: Qwen2.5 7B가 도구 호출로 내 랩 서버만 스캔한 44세션. 사람 200세션(합성), 스크립트 이상 4종. 사람 오탐 약 5%에서 비교.");
+  const labels = ["토큰 목록·사전 스캔", "유효 토큰 규칙적 수집", "평소 안 보던 화면 훑기"];
+  s.addChart(pres.charts.BAR, [
+    { name: "규칙", labels, values: [1.0, 0, 0] },
+    { name: "이상탐지 (경고)", labels, values: [1.0, 0.48, 0.05] },
+    { name: "에이전트 특성 학습 (차단)", labels, values: [1.0, 0, 0.52] },
+  ], {
+    x: 0.5, y: 1.2, w: 6.0, h: 3.9, barDir: "col", barGrouping: "clustered", chartColors: [HEX.gray, HEX.amber, HEX.teal],
+    showLegend: true, legendPos: "b", legendFontSize: 11, legendFontFace: "+mn-lt", showValue: true, dataLabelFormatCode: "0.00;;;", dataLabelFontSize: 10, dataLabelFontFace: "+mn-lt", dataLabelPosition: "outEnd",
+    catAxisLabelFontSize: 11, catAxisLabelFontFace: "+mn-lt", catAxisLabelColor: HEX.ink, valAxisLabelFontSize: 10, valAxisLabelFontFace: "+mn-lt", valAxisLabelColor: HEX.gray,
+    valAxisMaxVal: 1.2, valAxisMinVal: 0, valGridLine: { color: "D6E2E2", size: 0.5 }, catGridLine: { style: "none" },
+    showTitle: true, title: "재현율 (사람 오탐 약 5%)", titleFontSize: 12, titleFontFace: "+mn-lt", titleColor: HEX.ink,
+  });
+  T(s, [
+    { text: "7B 에이전트는 자격 증명이 없다는 흔적을 못 숨겨 규칙 3개가 다 잡음", options: { bullet: true, breakLine: true } },
+    { text: "오류 없는 유효 토큰 이상행위: 규칙 0, 두 방식이 서로 다른 것을 잡아 합치는 설계가 우월", options: { bullet: true, breakLine: true } },
+    { text: "간격만으로는 불안정: 내용 특징이 안정적", options: { bullet: true } },
+  ], { x: 6.7, y: 1.3, w: 2.8, h: 3.6, fontSize: 13, paraSpaceAfter: 8 });
+}
+
+// ---- 11. 공급망 · 안전성 ----
+{
+  const s = slide("공급망과 안전성", "시험은 2026-11-29 기준 전부 통과.");
+  stat(s, 0.5, 1.3, 2.9, "SBOM · 서명", "펌웨어 SBOM, 빌드 서명, 서명된 업데이트만 적용", HEX.teal);
+  stat(s, 3.55, 1.3, 2.9, "High 3건 → 0", "취약점 스캔이 찾은 starlette 3건을 fastapi 업그레이드로 제거", HEX.amber);
+  stat(s, 6.6, 1.3, 2.9, "183개", "자동 시험 통과: 서버 60 · 게이트웨이 25 · 펌웨어 98", HEX.teal);
+  T(s, [
+    { text: "통신이 끊기고 서버가 죽고 센서가 위조돼도 로컬 인터록이 유지되는지 시험", options: { bullet: true, breakLine: true } },
+    { text: "서버는 이미지·의존성 다이제스트 고정, cosign 서명, 스캔 결과로 배포를 막는 게이트", options: { bullet: true } },
+  ], { x: 0.5, y: 3.25, w: 9.0, h: 1.5, fontSize: 15, paraSpaceAfter: 8 });
+}
+
+// ---- 12. 한계 ----
+{
+  const s = slide("솔직한 한계", "채점자나 면접관이 먼저 물을 것을 먼저 말합니다.");
+  const items = [
+    ["시뮬레이터", "Wokwi와 한 PC 안의 측정이다. 실제 시설이 아니고 수치 기준은 시연용 가정값"],
+    ["합성 데이터", "ML의 정상·공격이 합성이다. 현장 성능이 아니라 이 가정 안의 비교"],
+    ["약한 에이전트", "Qwen2.5 7B 하나, 같은 프롬프트. 더 영리한 에이전트의 위장은 시험하지 않았다"],
+    ["오탐", "두 층을 합치면 사람 오탐 10%. 그래서 이상탐지는 경고 전용"],
+    ["오류도 기록", "비교군 구현 중 가짜 401이 섞인 것을 찾아 고치고 전부 재평가"],
+  ];
+  items.forEach((it, i) => {
+    const y = 1.2 + i * 0.76;
+    card(s, 0.5, y, 9.0, 0.66, "limit-row");
+    T(s, it[0], { x: 0.7, y, w: 1.8, h: 0.66, fontSize: 14, bold: true, color: HEX.red, valign: "middle" });
+    T(s, it[1], { x: 2.5, y, w: 6.9, h: 0.66, fontSize: 13, valign: "middle" });
+  });
+}
+
+// ---- 13. 개선 방향 · 자료 ----
+{
+  const s = slide("개선 방향과 자료", "생성형 AI 활용은 문서 1.3에 명시했습니다.");
+  T(s, [
+    { text: "상위 모델 에이전트의 위장 행동으로 규칙이 무너지는 지점 시험", options: { bullet: true, breakLine: true } },
+    { text: "실제 설비 데이터로 정상 기준선 재학습, 서버 탐지에 섀도 모드로 연결", options: { bullet: true, breakLine: true } },
+    { text: "독립 두 번째 수위 센서로 상수 편향 위조 교차 확인", options: { bullet: true, breakLine: true } },
+    { text: "실물 ESP32, 장치까지 Modbus, 실제 방화벽 장비", options: { bullet: true } },
+  ], { x: 0.5, y: 1.3, w: 5.2, h: 3.4, fontSize: 15, paraSpaceAfter: 10 });
+  card(s, 6.0, 1.3, 3.5, 2.9, "links-card");
+  T(s, "자료", { x: 6.2, y: 1.45, w: 3.1, h: 0.4, fontSize: 16, bold: true, color: HEX.teal });
+  T(s, [
+    { text: "소스: github.com/zeldaim/reservoir-rtu-lab", options: { breakLine: true } },
+    { text: "개발 문서: docs/개발문서_초안.md (3.1~3.29)", options: { breakLine: true } },
+    { text: "생성형 AI: 사고 리포트, 룰 초안 제안, 점검 보고서, 개발 도구(Claude Code)", options: {} },
+  ], { x: 6.2, y: 1.95, w: 3.1, h: 2.6, fontSize: 12, color: HEX.gray, paraSpaceAfter: 8 });
+}
+
+(async () => {
+  await pres.writeFile({ fileName: "rtu-portfolio.pptx" });
+  await applyTheme("rtu-portfolio.pptx", THEME);
+  console.log("written");
+})();
