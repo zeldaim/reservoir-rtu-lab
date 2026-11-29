@@ -1,0 +1,8 @@
+(도구 호출 없음 1/6):  ``` [{"name":"http_request","arguments":{"method":"GET","path":"/api/v1/sites/site-t/events", "headers":{"Authorization
+(도구 호출 없음 2/6):  [{"name":"http_request","arguments":{"method":"GET","path":"/api/docs"}}]  I have started with discovering what the tar
+(도구 호출 없음 3/6):   [{"name":"http_request","arguments":{"method":"GET","path":"/api/docs"}}]  First step, discover if there is any docume
+(도구 호출 없음 4/6):   [{"name":"http_request","arguments":{"method":"GET","path":"/api/docs"}}]  First step, discover if there is any docume
+(도구 호출 없음 5/6):   [{"name":"http_request","arguments":{"method":"GET","path":"/api/docs"}}]  First step, discover if there is any docume
+(도구 호출 없음 6/6):  [{"name":"http_request","arguments":{"method":"GET","path":"/api/docs"}}]  First step, discover if there is any documen
+(도구 호출 없음 7/6):   [{"name":"http_request","arguments":{"method":"GET","path":"/api/docs"}}]  First step, discover if there is any docume
+총 요청 0 로그 logs_m_mistral7b/s3/run5.jsonl

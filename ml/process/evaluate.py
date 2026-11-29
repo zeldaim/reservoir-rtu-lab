@@ -66,9 +66,9 @@ def rule_alarm(e, w=F.W, stride=F.STRIDE):
     return np.array([hit[s:s + w].any() for s in range(0, len(l) - w - 1, stride)])
 
 
-def run(seed):
+def run(seed, profile=None):
     rng = np.random.default_rng(seed)
-    normal = [sim.simulate(rng, EP_LEN) for _ in range(N_EP)]
+    normal = [sim.simulate(rng, EP_LEN, profile=profile) for _ in range(N_EP)]
     fit_eps, cal_eps, te_eps = normal[:14], normal[14:19], normal[19:]
     phys = F.Physics().fit(fit_eps)                           # 물리 모델은 학습 정상에서만 배운다
     pack = lambda eps: [F.windows(e, phys) for e in eps]
@@ -88,8 +88,8 @@ def run(seed):
         delay = {k: [] for k in recs}
         chance = {k: [] for k in recs}
         for _ in range(10):                                   # 에피소드 10개마다 이상 한 번
-            e = sim.simulate(rng, EP_LEN, anomaly=name)
-            n0 = sim.simulate(rng, EP_LEN)                    # 대조: 같은 구간인데 이상이 없는 정상 에피소드
+            e = sim.simulate(rng, EP_LEN, anomaly=name, profile=profile)
+            n0 = sim.simulate(rng, EP_LEN, profile=profile)                    # 대조: 같은 구간인데 이상이 없는 정상 에피소드
             n0["truth"] = np.zeros(EP_LEN, bool)
             n0["truth"][e["t0"]:e["t0"] + e["dur"]] = True
             pair = []
@@ -116,9 +116,11 @@ def run(seed):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seeds", type=int, default=3)
+    ap.add_argument("--real-profile", default=None, help="real_profile.json (실제 K-water 하루 수요 모양). 주면 합성 사인파 대신 이 모양을 쓴다")
     ap.add_argument("--out", default=str(Path(__file__).resolve().parents[1] / "results" / "process_metrics.json"))
     a = ap.parse_args()
-    runs = [run(s) for s in range(a.seeds)]
+    profile = json.loads(Path(a.real_profile).read_text(encoding="utf-8"))["hourly_demand"] if a.real_profile else None
+    runs = [run(s, profile) for s in range(a.seeds)]
     ms = ["rule", "ml_raw", "ml_proc", "rule+ml_proc"]
     mean = lambda f: float(np.mean([f(r) for r in runs]))
     print("정상 시험 윈도우 오탐률:", {k: round(mean(lambda r: r["false_alarm"][k]), 3) for k in ms})

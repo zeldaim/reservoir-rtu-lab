@@ -3,35 +3,35 @@
  "seeds": 3,
  "false_alarm": {
   "rule": 0.0,
-  "ml_raw": 0.013407821229050279,
-  "ml_proc": 0.013687150837988826,
-  "rule+ml_proc": 0.013687150837988826
+  "ml_raw": 0.008286778398510242,
+  "ml_proc": 0.01229050279329609,
+  "rule+ml_proc": 0.01229050279329609
  },
  "detection": {
   "valve_stuck": {
    "rule": {
-    "window_recall": 0.24805555555555556,
-    "event_rate": 0.8666666666666667,
-    "delay_s": 1083.75,
+    "window_recall": 0.1813982259570495,
+    "event_rate": 0.7666666666666666,
+    "delay_s": 1423.392857142857,
     "chance_event_rate": 0.0
    },
    "ml_raw": {
-    "window_recall": 0.26416666666666666,
-    "event_rate": 0.9333333333333332,
-    "delay_s": 916.4444444444445,
-    "chance_event_rate": 0.5666666666666667
+    "window_recall": 0.17501167133520076,
+    "event_rate": 0.8333333333333334,
+    "delay_s": 1339.4444444444443,
+    "chance_event_rate": 0.4666666666666666
    },
    "ml_proc": {
-    "window_recall": 0.02944444444444444,
-    "event_rate": 0.8333333333333334,
-    "delay_s": 1157.5,
-    "chance_event_rate": 0.3333333333333333
+    "window_recall": 0.02722922502334267,
+    "event_rate": 0.7333333333333334,
+    "delay_s": 1289.8214285714287,
+    "chance_event_rate": 0.6
    },
    "rule+ml_proc": {
-    "window_recall": 0.2611111111111111,
-    "event_rate": 0.9333333333333332,
-    "delay_s": 793.8888888888888,
-    "chance_event_rate": 0.3333333333333333
+    "window_recall": 0.19112278244631187,
+    "event_rate": 0.8666666666666667,
+    "delay_s": 1246.25,
+    "chance_event_rate": 0.6
    }
   },
   "pump_weak": {
@@ -42,22 +42,22 @@
     "chance_event_rate": 0.0
    },
    "ml_raw": {
-    "window_recall": 0.021111111111111112,
-    "event_rate": 0.4333333333333333,
-    "delay_s": 535.3333333333334,
+    "window_recall": 0.008888888888888889,
+    "event_rate": 0.20000000000000004,
+    "delay_s": 157.5,
     "chance_event_rate": 0.16666666666666666
    },
    "ml_proc": {
-    "window_recall": 0.30308243727598566,
-    "event_rate": 0.8333333333333334,
-    "delay_s": 195.23809523809527,
-    "chance_event_rate": 0.2333333333333333
+    "window_recall": 0.3222222222222222,
+    "event_rate": 0.7666666666666666,
+    "delay_s": 225.2777777777778,
+    "chance_event_rate": 0.19999999999999998
    },
    "rule+ml_proc": {
-    "window_recall": 0.30308243727598566,
-    "event_rate": 0.8333333333333334,
-    "delay_s": 195.23809523809527,
-    "chance_event_rate": 0.2333333333333333
+    "window_recall": 0.3222222222222222,
+    "event_rate": 0.7666666666666666,
+    "delay_s": 225.2777777777778,
+    "chance_event_rate": 0.19999999999999998
    }
   },
   "leak": {
@@ -68,22 +68,22 @@
     "chance_event_rate": 0.0
    },
    "ml_raw": {
-    "window_recall": 0.7567383512544804,
+    "window_recall": 0.8178494623655914,
     "event_rate": 1.0,
-    "delay_s": 98.0,
-    "chance_event_rate": 0.26666666666666666
+    "delay_s": 101.0,
+    "chance_event_rate": 0.13333333333333333
    },
    "ml_proc": {
-    "window_recall": 0.4956272401433692,
-    "event_rate": 1.0,
-    "delay_s": 105.0,
-    "chance_event_rate": 0.26666666666666666
+    "window_recall": 0.5027240143369176,
+    "event_rate": 0.9666666666666667,
+    "delay_s": 126.66666666666667,
+    "chance_event_rate": 0.20000000000000004
    },
    "rule+ml_proc": {
-    "window_recall": 0.4956272401433692,
-    "event_rate": 1.0,
-    "delay_s": 105.0,
-    "chance_event_rate": 0.26666666666666666
+    "window_recall": 0.5027240143369176,
+    "event_rate": 0.9666666666666667,
+    "delay_s": 126.66666666666667,
+    "chance_event_rate": 0.20000000000000004
    }
   },
   "setpoint_tamper": {
@@ -94,100 +94,100 @@
     "chance_event_rate": 0.0
    },
    "ml_raw": {
-    "window_recall": 0.991146953405018,
+    "window_recall": 0.9977777777777778,
     "event_rate": 1.0,
-    "delay_s": 32.0,
-    "chance_event_rate": 0.3333333333333333
+    "delay_s": 35.0,
+    "chance_event_rate": 0.13333333333333333
    },
    "ml_proc": {
     "window_recall": 0.9922222222222222,
     "event_rate": 1.0,
-    "delay_s": 38.0,
-    "chance_event_rate": 0.19999999999999998
+    "delay_s": 33.0,
+    "chance_event_rate": 0.2333333333333333
    },
    "rule+ml_proc": {
     "window_recall": 0.9922222222222222,
     "event_rate": 1.0,
-    "delay_s": 38.0,
-    "chance_event_rate": 0.19999999999999998
+    "delay_s": 33.0,
+    "chance_event_rate": 0.2333333333333333
    }
   },
   "level_bias": {
    "rule": {
-    "window_recall": 0.031111111111111107,
-    "event_rate": 0.30000000000000004,
-    "delay_s": 150.0,
+    "window_recall": 0.04222222222222222,
+    "event_rate": 0.3666666666666667,
+    "delay_s": 0.0,
     "chance_event_rate": 0.0
    },
    "ml_raw": {
-    "window_recall": 0.13666666666666666,
+    "window_recall": 0.12111111111111113,
     "event_rate": 1.0,
-    "delay_s": 5.0,
-    "chance_event_rate": 0.3
+    "delay_s": 3.0,
+    "chance_event_rate": 0.06666666666666667
    },
    "ml_proc": {
-    "window_recall": 0.1466666666666667,
+    "window_recall": 0.1411111111111111,
     "event_rate": 1.0,
     "delay_s": 0.0,
-    "chance_event_rate": 0.10000000000000002
+    "chance_event_rate": 0.3333333333333333
    },
    "rule+ml_proc": {
-    "window_recall": 0.1466666666666667,
+    "window_recall": 0.1411111111111111,
     "event_rate": 1.0,
     "delay_s": 0.0,
-    "chance_event_rate": 0.10000000000000002
+    "chance_event_rate": 0.3333333333333333
    }
   },
   "level_drift": {
    "rule": {
-    "window_recall": 0.015483870967741934,
-    "event_rate": 0.2333333333333333,
+    "window_recall": 0.017777777777777778,
+    "event_rate": 0.26666666666666666,
     "delay_s": 900.0,
     "chance_event_rate": 0.0
    },
    "ml_raw": {
-    "window_recall": 0.07974910394265233,
+    "window_recall": 0.0732258064516129,
     "event_rate": 1.0,
-    "delay_s": 735.0,
-    "chance_event_rate": 0.2333333333333333
+    "delay_s": 826.0,
+    "chance_event_rate": 0.26666666666666666
    },
    "ml_proc": {
-    "window_recall": 0.08200716845878137,
+    "window_recall": 0.0821146953405018,
     "event_rate": 1.0,
-    "delay_s": 793.0,
-    "chance_event_rate": 0.13333333333333333
+    "delay_s": 753.0,
+    "chance_event_rate": 0.16666666666666666
    },
    "rule+ml_proc": {
-    "window_recall": 0.08200716845878137,
+    "window_recall": 0.0821146953405018,
     "event_rate": 1.0,
-    "delay_s": 793.0,
-    "chance_event_rate": 0.13333333333333333
+    "delay_s": 753.0,
+    "chance_event_rate": 0.16666666666666666
    }
   },
   "level_replay": {
    "rule": {
-    "window_recall": 0.30064516129032254,
+    "window_recall": 0.3680842911877394,
     "event_rate": 1.0,
-    "delay_s": 420.0,
+    "delay_s": 340.0,
     "chance_event_rate": 0.0
    },
    "ml_raw": {
-    "window_recall": 0.8722222222222221,
+    "window_recall": 0.911111111111111,
     "event_rate": 1.0,
-    "delay_s": 15.0,
-    "chance_event_rate": 0.10000000000000002
+    "delay_s": 12.0,
+    "chance_event_rate": 0.16666666666666666
    },
    "ml_proc": {
-    "window_recall": 0.9255913978494625,
+    "window_recall": 0.9288888888888889,
     "event_rate": 1.0,
-    "delay_s": 1.0,
-    "chance_event_rate": 0.16666666666666666
+    "delay_s": 9.0,
+    "chance_event_rate": 0.13333333333333333
    },
    "rule+ml_proc": {
-    "window_recall": 0.9255913978494625,
+    "window_recall": 0.9288888888888889,
     "event_rate": 1.0,
-    "delay_s": 1.0,
-    "chance_event_rate": 0.16666666666666666
+    "delay_s": 9.0,
+    "chance_event_rate": 0.13333333333333333
    }
   },
   "motor_spoof": {
@@ -198,22 +198,22 @@
     "chance_event_rate": 0.0
    },
    "ml_raw": {
-    "window_recall": 0.012186379928315413,
-    "event_rate": 0.3333333333333333,
-    "delay_s": 482.5,
-    "chance_event_rate": 0.3666666666666667
+    "window_recall": 0.0022222222222222222,
+    "event_rate": 0.06666666666666667,
+    "delay_s": 470.0,
+    "chance_event_rate": 0.19999999999999998
    },
    "ml_proc": {
-    "window_recall": 0.9977777777777778,
+    "window_recall": 0.9955913978494624,
     "event_rate": 1.0,
-    "delay_s": 1.0,
-    "chance_event_rate": 0.19999999999999998
+    "delay_s": 0.0,
+    "chance_event_rate": 0.2333333333333333
    },
    "rule+ml_proc": {
-    "window_recall": 0.9977777777777778,
+    "window_recall": 0.9955913978494624,
     "event_rate": 1.0,
-    "delay_s": 1.0,
-    "chance_event_rate": 0.19999999999999998
+    "delay_s": 0.0,
+    "chance_event_rate": 0.2333333333333333
    }
   }
  }
