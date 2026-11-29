@@ -84,3 +84,32 @@ def test_rtu_map_manual_mode_is_flagged_as_command_integrity_problem():
     assert any("수동 모드" in m for m in d) and any("밸브" in m for m in d)          # 수동 + 로직 판단(닫힘) ≠ 실제(열림)
     assert not any("수위" in m or "발전" in m for m in d)                          # RTU 지도에서는 수위 · 발전을 비교하지 않는다
     assert compare({**scada, "manual": False, "valve": False}, rtu) == []
+
+
+def test_parse_metrics_reads_sidecar_text():
+    from scada_hmi import parse_metrics
+    text = chr(10).join(['# HELP x y', 'rtu_modbus_requests_total{fc="4"} 125', 'rtu_modbus_requests_total{fc="5"} 3',
+                       'rtu_modbus_denied_total{reason="unsafe:valve_close_at_overflow"} 2', 'rtu_level_cm 195.0', 'rtu_safe_mode 1',
+                       'rtu_blocked_sources 0', 'garbage line'])
+    m = parse_metrics(text)
+    assert m["requests"] == {"4": 125, "5": 3} and m["denied"] == {"unsafe:valve_close_at_overflow": 2}
+    assert m["level"] == 195.0 and m["safe_mode"] == 1 and m["blocked"] == 0
+
+
+def test_parse_metrics_nan_level_becomes_none():
+    from scada_hmi import parse_metrics
+    assert parse_metrics("rtu_level_cm NaN")["level"] is None
+
+
+def test_build_state_sidecar_is_optional_and_errors_do_not_break_the_screen():
+    from scada_hmi import build_state
+    ok = lambda: {"level": 100, "valve": False, "pump": False, "gen": None, "pump_kw": None, "motor": 40.0, "manual": False, "interlock": False, "suspect": False, "rtu_safe": False}
+    rtu = lambda: {"known": False}
+    pol = lambda: (set(), False)
+    det = lambda: []
+    assert build_state(ok, rtu, pol, det)["sidecar"] is None                           # 안 주면 None (카드 숨김)
+    assert build_state(ok, rtu, pol, det, fetch_sidecar=lambda: {"requests": {}, "denied": {}})["sidecar"] == {"requests": {}, "denied": {}}
+    def boom():
+        raise OSError("연결 거부")
+    st = build_state(ok, rtu, pol, det, fetch_sidecar=boom)
+    assert st["sidecar"] is None and any("사이드카 지표" in e for e in st["errors"])    # 실패해도 화면 데이터는 그대로
