@@ -22,6 +22,7 @@ from .detect import event_time
 LOOKBACK_S = 600
 DEDUPE_S = 600
 MB_RE = re.compile(r"fc(\d+) a(\d+) v(\S*) ip=(\S+)")
+READ_RE = re.compile(r"(?:oob|rate) n=(\d+) ip=(\S+)")
 
 
 def allowed_writers() -> set[str]:
@@ -47,3 +48,24 @@ def unauthorized_writes(events: list[dict], now: float, allowed: set[str] | None
     return [{"kind": "MODBUS_UNAUTH_WRITE", "window": f"ip {ip}", "src_ip": ip, "count": count[ip], **w,
              "detail": f"비인가 Modbus 쓰기 {count[ip]}건: {ip} → fc{w['fc']} 주소 {w['addr']} 값 {w['val']} (읽기 전용 구간)"}
             for ip, w in latest.items()]
+
+
+def _read_alerts(events: list[dict], now: float, etype: str, kind: str, text: str) -> list[dict]:
+    latest: dict[str, int] = {}
+    for e in events:
+        if e.get("type") != etype or now - event_time(e) > LOOKBACK_S:
+            continue
+        m = READ_RE.search(str(e.get("detail", "")))
+        if m:
+            latest[m.group(2)] = max(latest.get(m.group(2), 0), int(m.group(1)))
+    return [{"kind": kind, "window": f"ip {ip}", "src_ip": ip, "count": n, "detail": f"{text} {ip} (n={n})"} for ip, n in latest.items()]
+
+
+def recon_reads(events: list[dict], now: float) -> list[dict]:
+    """지도 밖(존재하지 않는) 주소를 읽은 출발지 - 쓰기 없이 읽기만 하는 정찰. 게이트웨이의 MB_OOB 사건. 알림만(읽기는 막지 않는다)."""
+    return _read_alerts(events, now, "MB_OOB", "MODBUS_RECON", "Modbus 정찰 의심: 존재하지 않는 주소 읽기")
+
+
+def flood(events: list[dict], now: float) -> list[dict]:
+    """1분에 RATE_MAX(게이트웨이 기본 300)건을 넘게 요청한 출발지 - 폭주 · 서비스 방해 의심. 게이트웨이의 MB_RATE 사건."""
+    return _read_alerts(events, now, "MB_RATE", "MODBUS_FLOOD", "Modbus 요청 폭주 의심: 분당 요청 과다")

@@ -109,3 +109,27 @@ def test_unblock_restores_writes(gw):
     g.update_policy(set(), False)                                    # 운전원이 풀었다 / TTL 만료
     assert not c.write_coil(1, True, slave=1).isError()
     assert list(c.read_coils(0, 2, slave=1).bits[:2])[1] is True
+
+
+def test_read_watch_reports_out_of_map_reads_throttled_and_flood_once_per_minute():
+    from gateway import ReadWatch, RATE_MAX
+    w = ReadWatch()
+    assert w.observe("1.1.1.1", 100.0, False) == []                              # 정상 읽기는 조용하다
+    first = w.observe("1.1.1.1", 101.0, True)
+    assert [e["type"] for e in first] == ["MB_OOB"] and "ip=1.1.1.1" in first[0]["detail"]
+    assert w.observe("1.1.1.1", 103.0, True) == []                               # 10초 안의 반복은 보고하지 않는다 (서버를 덮지 않게)
+    assert w.observe("1.1.1.1", 112.0, True)[0]["detail"].startswith("oob n=3")  # 누적 건수는 올라간다
+    evs = []
+    for i in range(RATE_MAX + 5):                                                # 한 출발지가 1분에 임계 초과
+        evs += w.observe("2.2.2.2", 200.0 + i * 0.1, False)
+    assert [e["type"] for e in evs] == ["MB_RATE"]                               # 한 번만 보고
+
+
+def test_gateway_reports_oob_read_event_over_real_socket(gw):
+    g, c, seen = gw
+    c.read_input_registers(40, 1, slave=1)                                       # 지도 밖 주소 읽기 (예외 응답)
+    for _ in range(20):
+        if any(e["type"] == "MB_OOB" for e in seen):
+            break
+        time.sleep(0.1)
+    assert any(e["type"] == "MB_OOB" and "ip=127.0.0.1" in e["detail"] for e in seen)

@@ -72,3 +72,25 @@ def test_respond_recon_when_enabled_in_and_out_of_scope(monkeypatch):
     out = {**DET, "src_ip": "203.0.113.9"}
     acts = [a["action"] for a in respond.apply(st2, "s", out, 0, protected=set(), probe=lambda ip, p: pytest.fail("스캔하면 안 됨"))]
     assert acts == ["BLOCK_SOURCE", "SAFE_MODE", "RECON_REFUSED"]             # 차단은 하지만 스캔은 거부
+
+
+# ── 읽기 정찰 · 폭주 탐지 (3.18 평가가 가리킨 두 규칙) ──
+def test_detect_recon_and_flood_from_gateway_events():
+    import time
+    from app import modbus_detect as md
+    now = time.time()
+    evs = [{"type": "MB_OOB", "device_t": now - 5, "detail": "oob n=3 ip=10.0.0.7"},
+           {"type": "MB_OOB", "device_t": now - 2, "detail": "oob n=9 ip=10.0.0.7"},
+           {"type": "MB_RATE", "device_t": now - 1, "detail": "rate n=412 ip=10.0.0.8"},
+           {"type": "MB_OOB", "device_t": now - 5000, "detail": "oob n=1 ip=10.0.0.9"}]      # 오래된 사건은 제외
+    r = md.recon_reads(evs, now)
+    assert [(d["kind"], d["src_ip"], d["count"]) for d in r] == [("MODBUS_RECON", "10.0.0.7", 9)]
+    f = md.flood(evs, now)
+    assert [(d["kind"], d["src_ip"], d["count"]) for d in f] == [("MODBUS_FLOOD", "10.0.0.8", 412)]
+    assert md.recon_reads([{"type": "MB_OOB", "device_t": now, "detail": "형식 틀림"}], now) == []
+
+
+def test_new_detections_only_notify_never_block():
+    from app.respond import plan
+    for kind in ("MODBUS_RECON", "MODBUS_FLOOD"):
+        assert [a["action"] for a in plan({"kind": kind, "src_ip": "10.0.0.7"})] == ["NOTIFY"]          # 읽기는 막지 않는다

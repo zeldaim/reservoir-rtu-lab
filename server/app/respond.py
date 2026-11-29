@@ -42,6 +42,9 @@ def plan(det: dict) -> list[dict]:
     if kind == "POWER_MISMATCH":
         return [{"action": "SAFE_MODE", "target": "site", "ttl": SAFE_TTL_S,
                  "detail": f"계량 불일치 → 안전 모드 {SAFE_TTL_S // 60}분 (계량 · 상태를 믿을 수 없는 동안 쓰기 거부)"}]
+    if kind in ("MODBUS_RECON", "MODBUS_FLOOD"):
+        return [{"action": "NOTIFY", "target": "operator", "ttl": 0,
+                 "detail": f"{det.get('detail', kind)} → 운전원 알림 (읽기는 막지 않는다 - 감시 계속)"}]
     if kind == "SLOW_BRUTEFORCE":
         return [{"action": "NOTIFY", "target": "operator", "ttl": 0,
                  "detail": "느린 무차별 대입 탐지 → 운전원 알림 (서버가 막을 수단 없음, 현장 확인 필요)"}]

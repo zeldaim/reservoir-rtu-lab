@@ -55,11 +55,41 @@ from app import grid  # noqa: E402  (발전 · 양수 계산식을 서버와 똑
 
 READ_FCS = {1, 2, 3, 4}          # 허용 목록: 읽기 함수만. 이 밖의 요청(쓰기 5 · 6 · 15 · 16, 진단 8 등)은 서버에 보고한다
 SECRETS_H = ROOT / "firmware" / "rtu" / "secrets.h"
+OOB_REPORT_S = 10                # 지도 밖 읽기 보고 간격 (출발지별, 서버를 사건으로 덮지 않게)
+RATE_MAX = 300                   # 60초에 이 건수를 넘으면 과속 (ml 평가: 정상 SCADA 최대 약 240건/분 - docs 3.18)
+RATE_WINDOW_S = 60
 REG_SIZE = 8                     # 레지스터 · 코일 블록 크기 (주소 0..7 만 존재)
 DETAIL_MAX = 64                 # 서버가 저장하는 detail 최대 길이 (store.MAX_DETAIL)
 
 
 derive_state = grid.current_state          # 상태 계산은 서버 grid.py 와 같은 코드를 쓴다 (스마트그리드 브리지도 같은 함수)
+
+
+class ReadWatch:
+    """읽기 요청 감시 - 지도 밖 주소 읽기(정찰)와 과속(폭주)을 사건으로 만든다. 순수 클래스: 시각을 받아서 시험하기 쉽다.
+    (3.18 평가에서 쓰기 규칙이 못 보는 읽기 정찰을 이 두 규칙이 100% 잡았다.) 읽기는 막지 않고 보고만 한다."""
+
+    def __init__(self):
+        self.last_oob: dict[str, float] = {}
+        self.oob_n: dict[str, int] = {}
+        self.times: dict[str, collections.deque] = {}
+        self.last_rate: dict[str, float] = {}
+
+    def observe(self, ip: str, now: float, exc: bool) -> list[dict]:
+        out = []
+        if exc:
+            self.oob_n[ip] = self.oob_n.get(ip, 0) + 1
+            if now - self.last_oob.get(ip, -1e9) >= OOB_REPORT_S:
+                self.last_oob[ip] = now
+                out.append({"type": "MB_OOB", "detail": f"oob n={self.oob_n[ip]} ip={ip}"[:DETAIL_MAX]})
+        q = self.times.setdefault(ip, collections.deque())
+        q.append(now)
+        while q and now - q[0] > RATE_WINDOW_S:
+            q.popleft()
+        if len(q) > RATE_MAX and now - self.last_rate.get(ip, -1e9) >= RATE_WINDOW_S:
+            self.last_rate[ip] = now
+            out.append({"type": "MB_RATE", "detail": f"rate n={len(q)} ip={ip}"[:DETAIL_MAX]})
+        return out
 
 
 class _Handler(ModbusServerRequestHandler):
@@ -108,6 +138,7 @@ class Gateway:
         self.server: ModbusTcpServer | None = None
         self.blocked: set[str] = set()       # 서버가 차단한 출발지 IP (7단계)
         self.safe_mode = False               # 안전 모드: 출발지와 상관없이 쓰기 전부 거부
+        self.watch = ReadWatch()
         self.requests = collections.deque(maxlen=100000)   # 요청 기록 (읽기 포함, 최근 10만 건)
 
     def update_policy(self, blocked: set[str], safe_mode: bool) -> None:
@@ -131,7 +162,11 @@ class Gateway:
         ip = peer[0] if isinstance(peer, (tuple, list)) and peer else "unknown"
         addr = int(getattr(request, "address", 0))
         qty = int(getattr(request, "count", 1) or 1)
-        self.requests.append((time.time(), ip, int(request.function_code), addr, qty, int(addr + qty > REG_SIZE)))
+        now, exc = time.time(), addr + qty > REG_SIZE
+        self.requests.append((now, ip, int(request.function_code), addr, qty, int(exc)))
+        if int(request.function_code) in READ_FCS:                  # 읽기 감시: 쓰기는 describe_request 가 따로 보고한다
+            for ev in self.watch.observe(ip, now, exc):
+                self.on_event(ev)
 
     def publish(self, st: dict) -> None:
         """서버에서 읽은 상태를 레지스터에 반영 (SCADA 가 읽는 값)."""

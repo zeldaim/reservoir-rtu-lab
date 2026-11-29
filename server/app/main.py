@@ -107,6 +107,8 @@ def create_app(store: Store | None = None, devices: dict | None = None, operator
         found = [(d, detect.DEDUPE_S) for d in detect.slow_bruteforce(recent, now)]                  # 4단계 a: 느린 무차별 대입
         found += [(d, grid.DEDUPE_S) for d in grid.power_mismatch(recent, now)]                    # 발전 · 양수: 계산 전력 ↔ 계량 보고
         found += [(d, modbus_detect.DEDUPE_S) for d in modbus_detect.unauthorized_writes(recent, now)]   # Modbus 비인가 쓰기
+        found += [(d, modbus_detect.DEDUPE_S) for d in modbus_detect.recon_reads(recent, now)]            # 읽기 정찰 (지도 밖 주소)
+        found += [(d, modbus_detect.DEDUPE_S) for d in modbus_detect.flood(recent, now)]                  # 요청 폭주
         for det, dedupe in found:
             if app.state.store.add_detection(site_id, det, dedupe):          # 새 탐지일 때만 기록 + 자동 대응 (7단계)
                 log.warning("detection site=%s %s", site_id, det["detail"])
@@ -179,7 +181,7 @@ def create_app(store: Store | None = None, devices: dict | None = None, operator
         since = time.time() - max(1, min(minutes, 1440)) * 60
         events = app.state.store.events(site_id, since)
         # 서버 탐지도 사건처럼 넘긴다 — 규칙 · AI 보고서가 함께 판단 (장치 사건과 구분되게 SRV_ 접두어)
-        srv_type = {"POWER_MISMATCH": "SRV_POWER", "MODBUS_UNAUTH_WRITE": "SRV_MODBUS"}   # 그 밖의 서버 탐지는 SRV_BRUTE
+        srv_type = {"POWER_MISMATCH": "SRV_POWER", "MODBUS_UNAUTH_WRITE": "SRV_MODBUS", "MODBUS_RECON": "SRV_MODBUS", "MODBUS_FLOOD": "SRV_MODBUS"}   # 그 밖의 서버 탐지는 SRV_BRUTE
         events += [{"device_t": int(d["created_at"]), "detail": d["detail"], "type": srv_type.get(d["kind"], "SRV_BRUTE")}
                    for d in app.state.store.detections(site_id, since)]
         events += [{"device_t": int(r["created_at"]), "type": "SRV_RESP", "detail": f"{r['action']} {r['detail']}"}
