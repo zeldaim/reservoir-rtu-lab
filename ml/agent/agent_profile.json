@@ -1,0 +1,54 @@
+{
+ "source": "ml/agent logs (qwen2.5:7b-instruct 에이전트, 내 랩 서버, 44 세션)",
+ "model_caveat": "7B 한 모델 · 한 프롬프트. 다른 모델에는 일반화하지 않는다",
+ "sessions": 44,
+ "requests": 759,
+ "think_time_s": {
+  "dist": "lognormal",
+  "mu": 0.274,
+  "sigma": 0.762,
+  "median": 1.231,
+  "p10": 0.507,
+  "p90": 3.264
+ },
+ "session_length": {
+  "min": 11,
+  "median": 16.0,
+  "max": 30
+ },
+ "status_share": {
+  "200": 0.104,
+  "401": 0.224,
+  "403": 0.021,
+  "404": 0.651
+ },
+ "first_path_segments": {
+  "api": 483,
+  "admin": 33,
+  "users": 32,
+  "healthz": 32,
+  "login": 28,
+  "(root)": 25,
+  "docs": 20,
+  "data": 12,
+  "status": 12,
+  "auth": 9,
+  "info": 9,
+  "session": 6,
+  "user": 6,
+  "config": 5,
+  "health": 5,
+  "token": 4,
+  "register": 3,
+  "authenticate": 3,
+  "logs": 2,
+  "metrics": 2,
+  "logout": 2,
+  "v1": 2,
+  "posts": 2,
+  "1": 1,
+  "openapi": 1
+ },
+ "auth_distinct_ratio": 0.153,
+ "auth_samples": 262
+}
