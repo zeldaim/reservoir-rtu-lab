@@ -26,6 +26,7 @@ $env:OPERATOR_TOKEN = $op.token
 $Site = $op.sites[0]
 $Api = "http://127.0.0.1:8090/api/v1/sites/$Site"
 $Hdr = @{ Authorization = "Bearer $($op.token)" }
+$env:RECON_ENABLED = '1'                                    # 차단한 출발지를 정찰 (허용 범위 = 이 PC 루프백뿐 - 범위 밖은 스캔하지 않음)
 $env:DB_PATH = Join-Path $env:TEMP ('rtu-demo-' + [guid]::NewGuid().ToString('N') + '.db')
 
 foreach ($port in 8090, 5020) {
@@ -119,6 +120,12 @@ try {
     Invoke-RestMethod -Method Delete "$Api/blocklist/127.0.0.1" -Headers $Hdr | Out-Null
     Invoke-RestMethod -Method Delete "$Api/safe_mode" -Headers $Hdr | Out-Null
     Write-Host '  차단 · 안전 모드 해제됨' -ForegroundColor Green
+    Show-NewResponses
+    Hold $Pause
+    Note '6) 쓰기 없이 읽기만으로 하는 정찰: 존재하지 않는 주소를 훑는다 (쓰기 규칙은 못 보는 유형)'
+    & python modbus\scada_demo.py scan
+    Start-Sleep -Seconds 3
+    Show-NewDetections
     Show-NewResponses
 
     # ── 장면 9: 서버 탐지 · 사고 보고서 ──
