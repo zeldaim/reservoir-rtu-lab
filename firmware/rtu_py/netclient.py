@@ -115,8 +115,11 @@ class NetWorker:
 
             if status == 200:
                 stats.sent += len(batch)
-                self.out("NET 보냄 %d건 status=200 %dms (%s)" % (
-                    len(batch), stats.last_ms, "새 연결" if stats.conn_new != conn_before else "연결 재사용"))
+                if getattr(self.transport, "real", True):
+                    how = "새 연결" if stats.conn_new != conn_before else "연결 재사용"
+                else:
+                    how = "가짜 전송"                          # 비밀값이 없을 때: 실제로는 아무데도 보내지 않았다
+                self.out("NET 보냄 %d건 status=200 %dms (%s)" % (len(batch), stats.last_ms, how))
                 batch = []
                 backoff = 1000
             elif status in (400, 403, 409, 413):
