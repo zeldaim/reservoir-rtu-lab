@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import collections
 import hashlib
 import hmac
 import json
@@ -54,7 +55,8 @@ from app import grid  # noqa: E402  (발전 · 양수 계산식을 서버와 똑
 
 READ_FCS = {1, 2, 3, 4}          # 허용 목록: 읽기 함수만. 이 밖의 요청(쓰기 5 · 6 · 15 · 16, 진단 8 등)은 서버에 보고한다
 SECRETS_H = ROOT / "firmware" / "rtu" / "secrets.h"
-DETAIL_MAX = 64                  # 서버가 저장하는 detail 최대 길이 (store.MAX_DETAIL)
+REG_SIZE = 8                     # 레지스터 · 코일 블록 크기 (주소 0..7 만 존재)
+DETAIL_MAX = 64                 # 서버가 저장하는 detail 최대 길이 (store.MAX_DETAIL)
 
 
 derive_state = grid.current_state          # 상태 계산은 서버 grid.py 와 같은 코드를 쓴다 (스마트그리드 브리지도 같은 함수)
@@ -106,6 +108,7 @@ class Gateway:
         self.server: ModbusTcpServer | None = None
         self.blocked: set[str] = set()       # 서버가 차단한 출발지 IP (7단계)
         self.safe_mode = False               # 안전 모드: 출발지와 상관없이 쓰기 전부 거부
+        self.requests = collections.deque(maxlen=100000)   # 요청 기록 (읽기 포함, 최근 10만 건)
 
     def update_policy(self, blocked: set[str], safe_mode: bool) -> None:
         self.blocked, self.safe_mode = set(blocked), bool(safe_mode)
@@ -122,6 +125,14 @@ class Gateway:
             self.on_event(ev)
         return True
 
+    def record(self, request, peer) -> None:
+        """모든 요청(읽기 포함)을 요청 기록에 남긴다 - 트래픽 이상 탐지 ML 의 입력 (ml/traffic). 서버로는 보내지 않는다.
+        기록 한 건 = (시각 초, 출발지 IP, 함수 코드, 주소, 개수, 예외 여부). 예외 = 존재하지 않는 주소 범위를 요청."""
+        ip = peer[0] if isinstance(peer, (tuple, list)) and peer else "unknown"
+        addr = int(getattr(request, "address", 0))
+        qty = int(getattr(request, "count", 1) or 1)
+        self.requests.append((time.time(), ip, int(request.function_code), addr, qty, int(addr + qty > REG_SIZE)))
+
     def publish(self, st: dict) -> None:
         """서버에서 읽은 상태를 레지스터에 반영 (SCADA 가 읽는 값)."""
         slave = self.context[0]
@@ -129,6 +140,7 @@ class Gateway:
         slave.setValues(1, 0, [int(st["valve"]), int(st["pump"])])
 
     def trace(self, request, peer) -> None:
+        self.record(request, peer)
         ev = describe_request(request, peer)
         if ev:
             self.on_event(ev)

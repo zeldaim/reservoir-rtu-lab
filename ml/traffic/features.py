@@ -21,8 +21,8 @@ from .sim import MAP_SIZE, READ_FCS
 FEATURE_NAMES = ["n_req", "frac_write", "n_fc", "n_addr", "max_addr", "frac_oob", "iat_mean", "iat_cv", "frac_exc", "qty_mean"]
 
 
-def window_features(a: np.ndarray) -> np.ndarray:
-    """a: (n, 5) [t, fc, addr, qty, exc] 시간순. 요청이 없으면 0 벡터."""
+def window_features(a: np.ndarray, map_size: int = MAP_SIZE) -> np.ndarray:
+    """a: (n, 5) [t, fc, addr, qty, exc] 시간순. 요청이 없으면 0 벡터. map_size = 존재하는 주소 수 (스캔 발견값을 넘길 수 있다)."""
     n = len(a)
     if n == 0:
         return np.zeros(len(FEATURE_NAMES))
@@ -34,4 +34,4 @@ def window_features(a: np.ndarray) -> np.ndarray:
     else:
         iat_mean, iat_cv = 60.0, 0.0                       # 한 건뿐: 간격 정보 없음 (윈도우 길이로 둔다)
     return np.array([n, np.mean(~np.isin(fc, READ_FCS)), len(np.unique(fc)), len(np.unique(addr)), addr.max(),
-                     np.mean(addr >= MAP_SIZE), iat_mean, iat_cv, exc.mean(), qty.mean()], dtype=float)
+                     np.mean(addr >= map_size), iat_mean, iat_cv, exc.mean(), qty.mean()], dtype=float)

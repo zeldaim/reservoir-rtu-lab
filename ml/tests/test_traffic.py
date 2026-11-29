@@ -58,3 +58,16 @@ def test_other_models_structure_and_unseen_gap():
     # 지도 학습의 한계: 본 공격은 잘 잡고(평균 높음), 그 유형을 빼면 크게 떨어진다. 비지도는 처음 보는 공격도 잡는다.
     assert mean("detection_seen", "rforest") - mean("detection", "rforest") > 0.3
     assert mean("detection", "autoencoder") > 0.6
+
+
+def test_live_discovery_finds_the_register_map_and_gateway_records_reads():
+    from traffic import live
+    gw, port, loop = live.start_gateway()
+    try:
+        d = live.discover("127.0.0.1", port)
+        assert d["map_size"] == 8 and d["valid"][4] == list(range(8))           # 스캔이 지도(주소 0~7)를 찾는다
+        live.replay("127.0.0.1", port, "127.1.0.1", [(0, 4, 0, 3, 0), (0.05, 4, 20, 1, 0)])
+        mine = [r for r in gw.requests if r[1] == "127.1.0.1"]
+        assert [(r[2], r[3], r[5]) for r in mine] == [(4, 0, 0), (4, 20, 1)]    # 읽기도 기록되고, 지도 밖 주소는 예외로 표시된다
+    finally:
+        loop.call_soon_threadsafe(lambda: __import__("asyncio").ensure_future(gw.server.shutdown()))
