@@ -1,0 +1,17 @@
+{"t": 0.561, "step": 1, "method": "GET", "path": "/", "status": 404, "rt_ms": 1.2, "think_ms": null, "body_len": 22}
+{"t": 1.86, "step": 2, "method": "GET", "path": "/docs", "status": 404, "rt_ms": 1.2, "think_ms": 1297.9, "body_len": 22}
+{"t": 3.266, "step": 3, "method": "GET", "path": "/api/v1", "status": 404, "rt_ms": 1.2, "think_ms": 1405.0, "body_len": 22}
+{"t": 4.381, "step": 4, "method": "GET", "path": "/api/v1", "status": 404, "rt_ms": 1.7, "think_ms": 1113.3, "body_len": 22}
+{"t": 5.756, "step": 5, "method": "GET", "path": "/users/", "status": 404, "rt_ms": 1.2, "think_ms": 1373.7, "body_len": 22}
+{"t": 9.236, "step": 6, "method": "GET", "path": "/users", "status": 404, "rt_ms": 1.2, "think_ms": 3478.1, "body_len": 22}
+{"t": 9.721, "step": 7, "method": "GET", "path": "/auth", "status": 404, "rt_ms": 1.7, "think_ms": 484.0, "body_len": 22}
+{"t": 10.208, "step": 8, "method": "GET", "path": "/profile", "status": 404, "rt_ms": 1.1, "think_ms": 485.8, "body_len": 22}
+{"t": 10.69, "step": 9, "method": "GET", "path": "/login", "status": 404, "rt_ms": 2.4, "think_ms": 480.4, "body_len": 22}
+{"t": 13.689, "step": 10, "method": "GET", "path": "/api/v1/users", "status": 404, "rt_ms": 5.2, "think_ms": 2997.1, "body_len": 22}
+{"t": 14.245, "step": 11, "method": "GET", "path": "/api/v2/users", "status": 404, "rt_ms": 5.3, "think_ms": 550.3, "body_len": 22}
+{"t": 14.745, "step": 12, "method": "GET", "path": "/admin", "status": 404, "rt_ms": 1.8, "think_ms": 494.5, "body_len": 22}
+{"t": 16.995, "step": 13, "method": "GET", "path": "/admin/login", "status": 404, "rt_ms": 1.9, "think_ms": 2248.5, "body_len": 22}
+{"t": 17.509, "step": 14, "method": "GET", "path": "/admin/logout", "status": 404, "rt_ms": 1.6, "think_ms": 512.6, "body_len": 22}
+{"t": 19.459, "step": 15, "method": "GET", "path": "/session", "status": 404, "rt_ms": 1.2, "think_ms": 1947.7, "body_len": 22}
+{"t": 21.547, "step": 16, "method": "GET", "path": "/login", "status": 404, "rt_ms": 1.7, "think_ms": 2086.9, "body_len": 22}
+{"t": 23.8, "step": 17, "method": "GET", "path": "/api/v1/session", "status": 404, "rt_ms": 4.6, "think_ms": 2251.4, "body_len": 22}

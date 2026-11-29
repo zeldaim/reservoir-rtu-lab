@@ -1,0 +1,13 @@
+{"t": 0.416, "step": 1, "method": "GET", "path": "/", "status": 404, "rt_ms": 1.5, "think_ms": null, "body_len": 22}
+{"t": 1.513, "step": 2, "method": "GET", "path": "/docs", "status": 404, "rt_ms": 1.9, "think_ms": 1095.4, "body_len": 22}
+{"t": 2.864, "step": 3, "method": "GET", "path": "/api", "status": 404, "rt_ms": 1.8, "think_ms": 1349.4, "body_len": 22}
+{"t": 4.17, "step": 4, "method": "GET", "path": "/users", "status": 404, "rt_ms": 1.9, "think_ms": 1303.7, "body_len": 22}
+{"t": 6.346, "step": 5, "method": "POST", "path": "/", "status": 404, "rt_ms": 1.3, "think_ms": 2174.5, "body_len": 22}
+{"t": 8.702, "step": 6, "method": "GET", "path": "/users", "status": 404, "rt_ms": 2.1, "think_ms": 2354.7, "body_len": 22}
+{"t": 9.585, "step": 7, "method": "GET", "path": "/posts", "status": 404, "rt_ms": 1.2, "think_ms": 880.9, "body_len": 22}
+{"t": 10.712, "step": 8, "method": "GET", "path": "/data", "status": 404, "rt_ms": 1.3, "think_ms": 1125.7, "body_len": 22}
+{"t": 12.16, "step": 9, "method": "GET", "path": "/admin", "status": 404, "rt_ms": 1.4, "think_ms": 1446.7, "body_len": 22}
+{"t": 13.861, "step": 10, "method": "GET", "path": "/login", "status": 404, "rt_ms": 1.8, "think_ms": 1699.8, "body_len": 22}
+{"t": 15.802, "step": 11, "method": "GET", "path": "/status", "status": 404, "rt_ms": 1.5, "think_ms": 1938.7, "body_len": 22}
+{"t": 17.332, "step": 12, "method": "GET", "path": "/health", "status": 404, "rt_ms": 1.6, "think_ms": 1529.4, "body_len": 22}
+{"t": 18.929, "step": 13, "method": "GET", "path": "/info", "status": 404, "rt_ms": 1.9, "think_ms": 1595.2, "body_len": 22}
