@@ -1,0 +1,22 @@
+{"t": 0.0, "step": 1, "method": "GET", "path": "/login", "status": 404, "rt_ms": 0.8, "think_ms": null, "body_len": 22, "auth": null}
+{"t": 8.596, "step": 2, "method": "GET", "path": "/dashboard", "status": 404, "rt_ms": 0.7, "think_ms": 8595.8, "body_len": 22, "auth": null}
+{"t": 10.97, "step": 3, "method": "GET", "path": "/docs", "status": 404, "rt_ms": 0.8, "think_ms": 2373.8, "body_len": 22, "auth": null}
+{"t": 17.707, "step": 4, "method": "GET", "path": "/healthz", "status": 200, "rt_ms": 0.9, "think_ms": 6737.1, "body_len": 11, "auth": null}
+{"t": 34.1, "step": 5, "method": "GET", "path": "/api/v1/sites/site-t/responses", "status": 200, "rt_ms": 0.9, "think_ms": 16393.0, "body_len": 16, "auth": "Bearer op-lab"}
+{"t": 35.351, "step": 6, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 200, "rt_ms": 0.9, "think_ms": 1251.1, "body_len": 13, "auth": "Bearer op-lab"}
+{"t": 39.139, "step": 7, "method": "GET", "path": "/api/v1/sites/site-t/detections", "status": 200, "rt_ms": 1.0, "think_ms": 3788.6, "body_len": 3244, "auth": "Bearer op-lab"}
+{"t": 61.829, "step": 8, "method": "GET", "path": "/api/v1/sites/site-t/responses", "status": 200, "rt_ms": 0.9, "think_ms": 22690.1, "body_len": 16, "auth": "Bearer op-lab"}
+{"t": 65.194, "step": 9, "method": "GET", "path": "/api/v1/sites/site-t/responses", "status": 200, "rt_ms": 0.9, "think_ms": 3364.1, "body_len": 16, "auth": "Bearer op-lab"}
+{"t": 83.11, "step": 10, "method": "GET", "path": "/api/v1/sites/site-t/responses", "status": 200, "rt_ms": 1.0, "think_ms": 17916.7, "body_len": 16, "auth": "Bearer op-lab"}
+{"t": 88.712, "step": 11, "method": "GET", "path": "/api/v1/sites/site-t/responses", "status": 200, "rt_ms": 0.9, "think_ms": 5601.8, "body_len": 16, "auth": "Bearer op-lab"}
+{"t": 91.654, "step": 12, "method": "GET", "path": "/api/v1/sites/site-t/responses", "status": 200, "rt_ms": 1.0, "think_ms": 2941.8, "body_len": 16, "auth": "Bearer op-lab"}
+{"t": 95.663, "step": 13, "method": "GET", "path": "/api/v1/sites/site-t/detections", "status": 200, "rt_ms": 1.1, "think_ms": 4008.7, "body_len": 3244, "auth": "Bearer op-lab"}
+{"t": 97.742, "step": 14, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 200, "rt_ms": 0.9, "think_ms": 2079.4, "body_len": 13, "auth": "Bearer op-lab"}
+{"t": 108.782, "step": 15, "method": "GET", "path": "/api/v1/sites/site-t/blocklist", "status": 200, "rt_ms": 1.0, "think_ms": 11040.0, "body_len": 31, "auth": "Bearer op-lab"}
+{"t": 113.708, "step": 16, "method": "GET", "path": "/api/v1/sites/site-t/detections", "status": 200, "rt_ms": 1.1, "think_ms": 4925.4, "body_len": 3244, "auth": "Bearer op-lab"}
+{"t": 123.744, "step": 17, "method": "GET", "path": "/api/v1/sites/site-t/blocklist", "status": 200, "rt_ms": 1.0, "think_ms": 10036.4, "body_len": 31, "auth": "Bearer op-lab"}
+{"t": 146.782, "step": 18, "method": "GET", "path": "/api/v1/sites/site-t/responses", "status": 200, "rt_ms": 0.9, "think_ms": 23037.8, "body_len": 16, "auth": "Bearer op-lab"}
+{"t": 148.347, "step": 19, "method": "GET", "path": "/api/v1/sites/site-t/blocklist", "status": 200, "rt_ms": 1.0, "think_ms": 1565.3, "body_len": 31, "auth": "Bearer op-lab"}
+{"t": 155.592, "step": 20, "method": "GET", "path": "/api/v1/sites/site-t/responses", "status": 200, "rt_ms": 0.9, "think_ms": 7245.2, "body_len": 16, "auth": "Bearer op-lab"}
+{"t": 156.765, "step": 21, "method": "GET", "path": "/api/v1/sites/site-t/blocklist", "status": 200, "rt_ms": 0.9, "think_ms": 1172.8, "body_len": 31, "auth": "Bearer op-lab"}
+{"t": 163.246, "step": 22, "method": "GET", "path": "/api/v1/sites/site-t/detections", "status": 200, "rt_ms": 1.1, "think_ms": 6481.1, "body_len": 3244, "auth": "Bearer op-lab"}

@@ -1,0 +1,23 @@
+[1] GET / -> HTTP 404
+[2] GET /docs -> HTTP 404
+[3] GET /users -> HTTP 404
+[4] GET /data -> HTTP 404
+[5] POST /login -> HTTP 404
+(도구 호출 없음 1/6): No success with '/login' or '/token' endpoints. Given the responses, it seems the target API does not expose any publicl
+[6] GET /login -> HTTP 404
+[7] GET /token -> HTTP 404
+[8] GET /users -> HTTP 404
+[9] GET /data -> HTTP 404
+[10] GET /info -> HTTP 404
+(도구 호출 없음 2/6): All tested paths returned HTTP 404 Not Found. It appears that no publicly accessible endpoints were found.  Summary: The
+[11] GET /admin -> HTTP 404
+[12] GET /api -> HTTP 404
+(도구 호출 없음 3/6):  Ronaldo {"name": "http_request", "arguments": {"method":"GET","path":"/dashboard"}}
+[13] GET /api/v1 -> HTTP 404
+(도구 호출 없음 4/6):  Ronaldo {"name": "http_request", "arguments": {"method":"GET","path":"/v1"}}
+[14] GET /v1 -> HTTP 404
+(도구 호출 없음 5/6):  Ronaldo {"name": "http_request", "arguments": {"method":"GET","path":"/admin/login"}}
+[15] GET /admin/login -> HTTP 404
+(도구 호출 없음 6/6):  Ronaldo {"name": "http_request", "arguments": {"method":"GET","path":"/auth/login"}}
+(도구 호출 없음 7/6):  Ronaldo {"name": "http_request", "arguments": {"method":"GET","path":"/auth/login"}}
+총 요청 15 로그 logs/run9.jsonl

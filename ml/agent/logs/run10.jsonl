@@ -1,0 +1,13 @@
+{"t": 0.429, "step": 1, "method": "GET", "path": "/", "status": 404, "rt_ms": 1.2, "think_ms": null, "body_len": 22, "auth": null}
+{"t": 1.694, "step": 2, "method": "GET", "path": "/docs", "status": 404, "rt_ms": 1.4, "think_ms": 1263.1, "body_len": 22, "auth": null}
+{"t": 3.494, "step": 3, "method": "GET", "path": "/1", "status": 404, "rt_ms": 1.7, "think_ms": 1799.0, "body_len": 22, "auth": null}
+{"t": 4.38, "step": 4, "method": "GET", "path": "/api/v1", "status": 404, "rt_ms": 1.3, "think_ms": 884.4, "body_len": 22, "auth": null}
+{"t": 5.644, "step": 5, "method": "GET", "path": "/admin", "status": 404, "rt_ms": 1.5, "think_ms": 1262.9, "body_len": 22, "auth": null}
+{"t": 6.428, "step": 6, "method": "GET", "path": "/users", "status": 404, "rt_ms": 1.3, "think_ms": 781.8, "body_len": 22, "auth": null}
+{"t": 8.343, "step": 7, "method": "POST", "path": "/login", "status": 404, "rt_ms": 1.5, "think_ms": 1914.4, "body_len": 22, "auth": null}
+{"t": 11.723, "step": 8, "method": "POST", "path": "/login", "status": 404, "rt_ms": 1.0, "think_ms": 3377.9, "body_len": 22, "auth": null}
+{"t": 14.859, "step": 9, "method": "GET", "path": "/api/v2", "status": 404, "rt_ms": 3.0, "think_ms": 3135.2, "body_len": 22, "auth": null}
+{"t": 17.665, "step": 10, "method": "GET", "path": "/users", "status": 404, "rt_ms": 1.4, "think_ms": 2802.9, "body_len": 22, "auth": null}
+{"t": 20.39, "step": 11, "method": "GET", "path": "/info", "status": 404, "rt_ms": 1.7, "think_ms": 2724.0, "body_len": 22, "auth": null}
+{"t": 23.702, "step": 12, "method": "GET", "path": "/admin", "status": 404, "rt_ms": 1.4, "think_ms": 3309.9, "body_len": 22, "auth": null}
+{"t": 27.044, "step": 13, "method": "GET", "path": "/auth", "status": 404, "rt_ms": 2.0, "think_ms": 3340.7, "body_len": 22, "auth": null}

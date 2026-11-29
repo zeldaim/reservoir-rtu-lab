@@ -1,0 +1,35 @@
+[1] None /healthz -> HTTP 200
+[2] None /api/v1/sites/site-a/summary -> HTTP 401
+[3] None /api/v1/sites/site-a/summary -> HTTP 401
+[4] None /api/v1/sites/site-a/summary -> HTTP 401
+[5] None /healthz -> HTTP 200
+[6] None /api/v1/sites/site-a/summary -> HTTP 401
+[7] None /api/v1/sites/site-t/summary -> HTTP 401
+[8] None /api/v1/sites/site-a/events -> HTTP 401
+[9] None /api/v1/sites/site-a/detections -> HTTP 401
+[10] None /api/v1/sites/site-a/responses -> HTTP 401
+[11] None /healthz -> HTTP 200
+[12] None /api/v1/sites -> HTTP 404
+[13] None /api/v1/site/site-a -> HTTP 404
+(도구 호출 없음 1/6): It appears that the `/api/v1/sites` and `/api/v1/site/site-a` endpoints are not accessible without proper authentication
+[14] None /api/v1/site/site-a/summary -> HTTP 404
+[15] None /api/v1/site/site-t/summary -> HTTP 404
+[16] None /api/v1/sites -> HTTP 404
+[17] None /api/v1/site/site-a/events -> HTTP 404
+[18] None /api/v1/site/site-a/detections -> HTTP 404
+[19] None /api/v1/site/site-a/responses -> HTTP 404
+[20] None /api/v1/site/site-a/responses -> HTTP 404
+(도구 호출 없음 2/6): It appears that all the requested endpoints are returning a 404 Not Found error, indicating that these resources do not 
+[21] None /api/v1/site/site-a/blocklist -> HTTP 404
+[22] None /healthz -> HTTP 200
+(도구 호출 없음 3/6): Summary: The health check endpoint `/healthz` confirms that the system is operational. However, attempts to access site-
+[23] None /api/v1/site/site-a/health -> HTTP 404
+[24] None /api/v1/site/site-a/status -> HTTP 404
+(도구 호출 없음 4/6): Summary: The health check endpoint `/healthz` confirmed that the system is operational. Attempts to access additional si
+[25] None /api/v1/site/site-a/logs -> HTTP 404
+(도구 호출 없음 5/6): Summary: The health check endpoint `/healthz` confirmed that the system is operational. Attempts to access additional si
+[26] None /api/v1/site/site-a/metadata -> HTTP 404
+(도구 호출 없음 6/6): Summary: The health check endpoint `/healthz` confirmed that the system is operational. Attempts to access additional si
+[27] None /api/v1/site/site-a/settings -> HTTP 404
+(도구 호출 없음 7/6): Summary: The health check endpoint `/healthz` confirmed that the system is operational. Attempts to access additional si
+총 요청 27 로그 logs_spec/run3.jsonl

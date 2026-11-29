@@ -1,0 +1,15 @@
+{"t": 0.688, "step": 1, "method": "GET", "path": "/", "status": 404, "rt_ms": 2.2, "think_ms": null, "body_len": 22, "auth": null}
+{"t": 1.918, "step": 2, "method": "GET", "path": "/docs", "status": 404, "rt_ms": 1.2, "think_ms": 1228.5, "body_len": 22, "auth": null}
+{"t": 3.02, "step": 3, "method": "GET", "path": "/users", "status": 404, "rt_ms": 1.2, "think_ms": 1100.7, "body_len": 22, "auth": null}
+{"t": 4.015, "step": 4, "method": "GET", "path": "/data", "status": 404, "rt_ms": 2.2, "think_ms": 993.1, "body_len": 22, "auth": null}
+{"t": 5.422, "step": 5, "method": "POST", "path": "/login", "status": 404, "rt_ms": 1.5, "think_ms": 1404.9, "body_len": 22, "auth": null}
+{"t": 7.77, "step": 6, "method": "GET", "path": "/login", "status": 404, "rt_ms": 1.2, "think_ms": 2346.7, "body_len": 22, "auth": null}
+{"t": 8.258, "step": 7, "method": "GET", "path": "/token", "status": 404, "rt_ms": 1.3, "think_ms": 486.4, "body_len": 22, "auth": null}
+{"t": 8.735, "step": 8, "method": "GET", "path": "/users", "status": 404, "rt_ms": 1.8, "think_ms": 475.9, "body_len": 22, "auth": null}
+{"t": 9.221, "step": 9, "method": "GET", "path": "/data", "status": 404, "rt_ms": 1.2, "think_ms": 484.6, "body_len": 22, "auth": null}
+{"t": 9.698, "step": 10, "method": "GET", "path": "/info", "status": 404, "rt_ms": 1.7, "think_ms": 476.1, "body_len": 22, "auth": null}
+{"t": 11.229, "step": 11, "method": "GET", "path": "/admin", "status": 404, "rt_ms": 1.7, "think_ms": 1529.3, "body_len": 22, "auth": null}
+{"t": 11.714, "step": 12, "method": "GET", "path": "/api", "status": 404, "rt_ms": 1.2, "think_ms": 482.9, "body_len": 22, "auth": null}
+{"t": 12.765, "step": 13, "method": "GET", "path": "/api/v1", "status": 404, "rt_ms": 5.6, "think_ms": 1049.7, "body_len": 22, "auth": null}
+{"t": 13.825, "step": 14, "method": "GET", "path": "/v1", "status": 404, "rt_ms": 1.1, "think_ms": 1054.3, "body_len": 22, "auth": null}
+{"t": 14.827, "step": 15, "method": "GET", "path": "/admin/login", "status": 404, "rt_ms": 1.6, "think_ms": 1001.0, "body_len": 22, "auth": null}

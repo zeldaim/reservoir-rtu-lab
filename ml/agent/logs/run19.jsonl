@@ -1,0 +1,12 @@
+{"t": 0.553, "step": 1, "method": "GET", "path": "/", "status": 404, "rt_ms": 1.4, "think_ms": null, "body_len": 22, "auth": null}
+{"t": 1.761, "step": 2, "method": "GET", "path": "/docs", "status": 404, "rt_ms": 1.3, "think_ms": 1206.1, "body_len": 22, "auth": null}
+{"t": 2.79, "step": 3, "method": "GET", "path": "/api", "status": 404, "rt_ms": 1.3, "think_ms": 1027.8, "body_len": 22, "auth": null}
+{"t": 4.092, "step": 4, "method": "GET", "path": "/", "status": 404, "rt_ms": 1.3, "think_ms": 1300.8, "body_len": 22, "auth": null}
+{"t": 5.329, "step": 5, "method": "GET", "path": "/api/v1", "status": 404, "rt_ms": 5.0, "think_ms": 1236.2, "body_len": 22, "auth": null}
+{"t": 8.076, "step": 6, "method": "GET", "path": "/", "status": 404, "rt_ms": 1.3, "think_ms": 2741.3, "body_len": 22, "auth": null}
+{"t": 9.321, "step": 7, "method": "GET", "path": "/", "status": 404, "rt_ms": 1.3, "think_ms": 1243.7, "body_len": 22, "auth": "Bearer mytoken"}
+{"t": 11.347, "step": 8, "method": "GET", "path": "/admin", "status": 404, "rt_ms": 1.4, "think_ms": 2025.1, "body_len": 22, "auth": null}
+{"t": 13.17, "step": 9, "method": "GET", "path": "/login", "status": 404, "rt_ms": 1.2, "think_ms": 1821.7, "body_len": 22, "auth": null}
+{"t": 15.024, "step": 10, "method": "GET", "path": "/users", "status": 404, "rt_ms": 1.2, "think_ms": 1852.6, "body_len": 22, "auth": null}
+{"t": 16.906, "step": 11, "method": "GET", "path": "/api/users", "status": 404, "rt_ms": 4.2, "think_ms": 1880.5, "body_len": 22, "auth": null}
+{"t": 18.855, "step": 12, "method": "GET", "path": "/api/v1/users", "status": 404, "rt_ms": 4.6, "think_ms": 1945.2, "body_len": 22, "auth": null}

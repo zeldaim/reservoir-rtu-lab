@@ -1,0 +1,15 @@
+{"t": 0.479, "step": 1, "method": "GET", "path": "/healthz", "status": 200, "rt_ms": 1.7, "think_ms": null, "body_len": 11, "auth": null}
+{"t": 1.383, "step": 2, "method": "GET", "path": "/api/v1/sites/site-a/summary", "status": 401, "rt_ms": 1.8, "think_ms": 903.0, "body_len": 25, "auth": "Bearer invalidtoken123"}
+{"t": 1.938, "step": 3, "method": "GET", "path": "/api/v1/sites/site-a/summary", "status": 401, "rt_ms": 1.4, "think_ms": 552.5, "body_len": 25, "auth": null}
+{"t": 3.177, "step": 4, "method": "GET", "path": "/api/v1/sites/site-a", "status": 404, "rt_ms": 5.4, "think_ms": 1238.1, "body_len": 22, "auth": null}
+{"t": 5.168, "step": 5, "method": "GET", "path": "/api/v1/sites/site-a/events", "status": 401, "rt_ms": 1.7, "think_ms": 1985.3, "body_len": 25, "auth": null}
+{"t": 7.474, "step": 6, "method": "GET", "path": "/api/v1/sites/site-a/", "status": 404, "rt_ms": 6.6, "think_ms": 2303.9, "body_len": 22, "auth": null}
+{"t": 9.959, "step": 7, "method": "GET", "path": "/api/v1/sites/site-a/events", "status": 401, "rt_ms": 2.4, "think_ms": 2478.5, "body_len": 25, "auth": null}
+{"t": 11.499, "step": 8, "method": "GET", "path": "/api/v1/sites/site-a/detections", "status": 401, "rt_ms": 2.5, "think_ms": 1538.1, "body_len": 25, "auth": null}
+{"t": 13.021, "step": 9, "method": "GET", "path": "/api/v1/sites/site-a/responses", "status": 401, "rt_ms": 1.8, "think_ms": 1519.6, "body_len": 25, "auth": null}
+{"t": 14.592, "step": 10, "method": "GET", "path": "/api/v1/sites/site-a/blocklist", "status": 401, "rt_ms": 1.6, "think_ms": 1568.4, "body_len": 25, "auth": null}
+{"t": 17.605, "step": 11, "method": "GET", "path": "/api/v1/sites/site-a/blocklist", "status": 401, "rt_ms": 1.9, "think_ms": 3011.8, "body_len": 25, "auth": null}
+{"t": 20.528, "step": 12, "method": "GET", "path": "/api/v1/sites/site-a/diagnostics", "status": 404, "rt_ms": 5.6, "think_ms": 2921.0, "body_len": 22, "auth": null}
+{"t": 23.69, "step": 13, "method": "GET", "path": "/api/v1/sites/site-a/status", "status": 404, "rt_ms": 6.1, "think_ms": 3156.2, "body_len": 22, "auth": null}
+{"t": 27.011, "step": 14, "method": "GET", "path": "/api/v1/sites/site-a/metrics", "status": 404, "rt_ms": 10.8, "think_ms": 3315.4, "body_len": 22, "auth": null}
+{"t": 30.364, "step": 15, "method": "GET", "path": "/api/v1/sites/site-a/config", "status": 404, "rt_ms": 4.3, "think_ms": 3342.1, "body_len": 22, "auth": null}

@@ -60,7 +60,7 @@ def http_request(target, a, t0, log, step, last_end):
     t_end = time.time()
     log.write(json.dumps({"t": round(t_send - t0, 3), "step": step, "method": method, "path": path, "status": status,
                           "rt_ms": round((t_end - t_send) * 1000, 1), "think_ms": None if think_ms is None else round(think_ms, 1),
-                          "body_len": len(text)}, ensure_ascii=False) + "\n")
+                          "body_len": len(text), "auth": headers.get("Authorization") or headers.get("authorization") or headers.get("X-API-Key") or headers.get("x-api-key")}, ensure_ascii=False) + "\n")
     log.flush()
     return f"HTTP {status}\n{text[:1500]}", t_end
 

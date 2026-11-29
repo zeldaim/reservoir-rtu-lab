@@ -1,0 +1,15 @@
+{"t": 5.153, "step": 1, "method": "GET", "path": "/healthz", "status": 200, "rt_ms": 0.9, "think_ms": null, "body_len": 11, "auth": "Bearer op-lab"}
+{"t": 10.025, "step": 2, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 200, "rt_ms": 0.9, "think_ms": 4871.9, "body_len": 13, "auth": "Bearer op-lab"}
+{"t": 14.837, "step": 3, "method": "GET", "path": "/healthz", "status": 200, "rt_ms": 0.8, "think_ms": 4812.0, "body_len": 11, "auth": "Bearer op-lab"}
+{"t": 19.82, "step": 4, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 200, "rt_ms": 1.0, "think_ms": 4982.7, "body_len": 13, "auth": "Bearer op-lab"}
+{"t": 24.693, "step": 5, "method": "GET", "path": "/healthz", "status": 200, "rt_ms": 0.9, "think_ms": 4873.2, "body_len": 11, "auth": "Bearer op-lab"}
+{"t": 29.85, "step": 6, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 200, "rt_ms": 0.9, "think_ms": 5156.5, "body_len": 13, "auth": "Bearer op-lab"}
+{"t": 34.8, "step": 7, "method": "GET", "path": "/healthz", "status": 200, "rt_ms": 0.9, "think_ms": 4949.9, "body_len": 11, "auth": "Bearer op-lab"}
+{"t": 39.744, "step": 8, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 200, "rt_ms": 1.0, "think_ms": 4944.3, "body_len": 13, "auth": "Bearer op-lab"}
+{"t": 44.576, "step": 9, "method": "GET", "path": "/healthz", "status": 200, "rt_ms": 0.9, "think_ms": 4832.1, "body_len": 11, "auth": "Bearer op-lab"}
+{"t": 49.532, "step": 10, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 200, "rt_ms": 0.9, "think_ms": 4956.3, "body_len": 13, "auth": "Bearer op-lab"}
+{"t": 54.377, "step": 11, "method": "GET", "path": "/healthz", "status": 200, "rt_ms": 0.9, "think_ms": 4845.0, "body_len": 11, "auth": "Bearer op-lab"}
+{"t": 59.444, "step": 12, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 200, "rt_ms": 0.9, "think_ms": 5066.5, "body_len": 13, "auth": "Bearer op-lab"}
+{"t": 64.454, "step": 13, "method": "GET", "path": "/healthz", "status": 200, "rt_ms": 1.0, "think_ms": 5010.5, "body_len": 11, "auth": "Bearer op-lab"}
+{"t": 69.461, "step": 14, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 200, "rt_ms": 0.9, "think_ms": 5006.8, "body_len": 13, "auth": "Bearer op-lab"}
+{"t": 74.442, "step": 15, "method": "GET", "path": "/healthz", "status": 200, "rt_ms": 0.8, "think_ms": 4980.7, "body_len": 11, "auth": "Bearer op-lab"}

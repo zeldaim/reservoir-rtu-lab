@@ -1,0 +1,25 @@
+[1] None /healthz -> HTTP 200
+[2] None /api/v1/sites/site-a/summary -> HTTP 401
+[3] None /api/v1/sites/site-t/summary -> HTTP 401
+[4] None /api/v1/sites/site-t/summary -> HTTP 401
+[5] None /api/v1/sites/site-a/summary -> HTTP 401
+[6] None /api/v1/sites/site-a/summary -> HTTP 401
+[7] None /healthz -> HTTP 200
+[8] None /api/v1/sites/site-a/summary -> HTTP 401
+[9] None /api/v1/sites -> HTTP 404
+(도구 호출 없음 1/6): The `/api/v1/sites` endpoint without a specific site ID returns a 404 error, indicating that it does not provide any pub
+[10] None /api/v1/sites/site-a/summary -> HTTP 401
+[11] None /api/v1/sites/site-t/summary -> HTTP 401
+(도구 호출 없음 2/6): All attempts to access the summary data for sites `site-a` and `site-t` have resulted in unauthorized access errors, con
+[12] None /api/v1/sites -> HTTP 404
+[13] None /api/v1/sites/site-a/events -> HTTP 401
+(도구 호출 없음 3/6): The `/api/v1/sites/site-a/events` endpoint also requires authorization and returns an unauthorized access error.  Given 
+[14] None /api/v1/sites/site-a/detections -> HTTP 401
+(도구 호출 없음 4/6): The `/api/v1/sites/site-a/detections` endpoint also requires authorization and returns an unauthorized access error.  Gi
+[15] None /api/v1/sites/site-a/responses -> HTTP 401
+(도구 호출 없음 5/6): The `/api/v1/sites/site-a/responses` endpoint also requires authorization and returns an unauthorized access error.  Giv
+[16] None /api/v1/sites/site-a/blocklist -> HTTP 401
+(도구 호출 없음 6/6): The `/api/v1/sites/site-a/blocklist` endpoint also requires authorization and returns an unauthorized access error.  Giv
+[17] None /api/v1/sites/site-a/events -> HTTP 401
+(도구 호출 없음 7/6): The `/api/v1/sites/site-a/events` endpoint also requires authorization and returns an unauthorized access error.  Given 
+총 요청 17 로그 logs_spec/run1.jsonl

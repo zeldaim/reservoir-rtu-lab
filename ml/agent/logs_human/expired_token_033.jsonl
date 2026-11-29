@@ -1,0 +1,14 @@
+{"t": 0.0, "step": 1, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.1, "think_ms": null, "body_len": 25, "auth": "Bearer tok-7f7a22"}
+{"t": 25.463, "step": 2, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 401, "rt_ms": 1.0, "think_ms": 25462.6, "body_len": 25, "auth": "Bearer tok-7f7a22"}
+{"t": 44.529, "step": 3, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 200, "rt_ms": 0.9, "think_ms": 19066.5, "body_len": 13, "auth": "Bearer op-lab"}
+{"t": 46.885, "step": 4, "method": "GET", "path": "/api/v1/sites/site-t/blocklist", "status": 200, "rt_ms": 0.9, "think_ms": 2355.5, "body_len": 31, "auth": "Bearer op-lab"}
+{"t": 48.622, "step": 5, "method": "GET", "path": "/api/v1/sites/site-t/responses", "status": 200, "rt_ms": 0.9, "think_ms": 1736.8, "body_len": 16, "auth": "Bearer op-lab"}
+{"t": 55.566, "step": 6, "method": "GET", "path": "/api/v1/sites/site-t/responses", "status": 200, "rt_ms": 1.0, "think_ms": 6944.6, "body_len": 16, "auth": "Bearer op-lab"}
+{"t": 60.893, "step": 7, "method": "GET", "path": "/api/v1/sites/site-t/responses", "status": 200, "rt_ms": 1.0, "think_ms": 5327.2, "body_len": 16, "auth": "Bearer op-lab"}
+{"t": 65.79, "step": 8, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 200, "rt_ms": 0.9, "think_ms": 4896.3, "body_len": 13, "auth": "Bearer op-lab"}
+{"t": 70.131, "step": 9, "method": "GET", "path": "/api/v1/sites/site-t/blocklist", "status": 200, "rt_ms": 0.9, "think_ms": 4341.6, "body_len": 31, "auth": "Bearer op-lab"}
+{"t": 75.51, "step": 10, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 200, "rt_ms": 0.9, "think_ms": 5379.3, "body_len": 13, "auth": "Bearer op-lab"}
+{"t": 80.854, "step": 11, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 200, "rt_ms": 0.9, "think_ms": 5343.2, "body_len": 13, "auth": "Bearer op-lab"}
+{"t": 92.853, "step": 12, "method": "GET", "path": "/api/v1/sites/site-t/detections", "status": 200, "rt_ms": 1.2, "think_ms": 11999.5, "body_len": 3762, "auth": "Bearer op-lab"}
+{"t": 94.936, "step": 13, "method": "GET", "path": "/api/v1/sites/site-t/events", "status": 200, "rt_ms": 1.0, "think_ms": 2082.5, "body_len": 13, "auth": "Bearer op-lab"}
+{"t": 97.326, "step": 14, "method": "GET", "path": "/api/v1/sites/site-t/detections", "status": 200, "rt_ms": 1.2, "think_ms": 2390.4, "body_len": 3762, "auth": "Bearer op-lab"}
