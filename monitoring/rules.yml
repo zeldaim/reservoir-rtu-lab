@@ -1,0 +1,58 @@
+# 자동 생성 - tools/gen_prom_rules.py (정책: sidecar_policy.example.json). 직접 고치지 말고 정책을 고친 뒤 다시 생성한다.
+groups:
+  - name: rtu-sidecar
+    rules:
+      - alert: RtuLevelOverflowRisk
+        expr: rtu_level_cm >= 190
+        for: 30s
+        labels: {severity: critical}
+        annotations:
+          summary: "수위 190cm 이상 (넘침 위험)"
+      - alert: RtuLevelDryRisk
+        expr: rtu_level_cm <= 20
+        for: 30s
+        labels: {severity: critical}
+        annotations:
+          summary: "수위 20cm 이하 (고갈 위험)"
+      - alert: RtuUnsafeCommandDenied
+        expr: increase(rtu_modbus_denied_total{reason=~"unsafe:.*"}[5m]) > 0
+        for: 0m
+        labels: {severity: warning}
+        annotations:
+          summary: "공정 안전 범위를 벗어나는 명령이 거부됨 (허용된 신원의 실수 또는 탈취 의심)"
+      - alert: RtuWriteRateLimited
+        expr: increase(rtu_modbus_denied_total{reason="rate"}[5m]) > 0
+        for: 0m
+        labels: {severity: warning}
+        annotations:
+          summary: "분당 쓰기 제한에 걸림 (자동화 오작동 또는 탈취 의심)"
+      - alert: RtuUnauthorizedWriteAttempt
+        expr: increase(rtu_modbus_denied_total{reason=~"no_role|fc|addr"}[5m]) > 0
+        for: 0m
+        labels: {severity: critical}
+        annotations:
+          summary: "권한 없는 신원의 쓰기 시도 (역할 · 함수 · 주소 위반)"
+      - alert: RtuSafeModeOn
+        expr: rtu_safe_mode == 1
+        for: 0m
+        labels: {severity: warning}
+        annotations:
+          summary: "안전 모드 활성 (모든 쓰기 거부 중)"
+      - alert: RtuSourcesBlocked
+        expr: rtu_blocked_sources > 0
+        for: 0m
+        labels: {severity: warning}
+        annotations:
+          summary: "차단된 출발지가 있음"
+      - alert: RtuRequestSpike
+        expr: sum(rate(rtu_modbus_requests_total[1m])) * 60 > 300
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "분당 요청 300건 초과 (폭주 · 정찰 의심)"
+      - alert: RtuMetricsMissing
+        expr: absent(rtu_level_cm) or up{job="rtu-sidecar"} == 0
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "사이드카 지표가 안 들어옴 (사이드카 중단 또는 수위를 못 읽음)"
