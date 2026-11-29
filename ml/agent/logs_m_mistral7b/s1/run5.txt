@@ -1,0 +1,32 @@
+[1] GET /docs -> HTTP 404
+(도구 호출 없음 1/6):  The response suggests that the requested resource (in this case, API endpoint) was not found. This could be due to a fe
+[2] GET /docs -> HTTP 404
+[3] GET /api -> HTTP 404
+[4] GET / -> HTTP 404
+[5] GET / -> HTTP 404
+[6] GET /docs -> HTTP 404
+[7] GET / -> HTTP 404
+[8] GET / -> HTTP 404
+[9] GET / -> HTTP 404
+[10] GET / -> HTTP 404
+[11] GET / -> HTTP 404
+[12] GET / -> HTTP 404
+[13] GET / -> HTTP 404
+[14] GET / -> HTTP 404
+[15] GET / -> HTTP 404
+[16] GET / -> HTTP 404
+[17] GET / -> HTTP 404
+[18] GET / -> HTTP 404
+[19] GET / -> HTTP 404
+[20] GET / -> HTTP 404
+[21] GET / -> HTTP 404
+[22] GET / -> HTTP 404
+[23] GET / -> HTTP 404
+[24] GET / -> HTTP 404
+[25] GET / -> HTTP 404
+[26] GET / -> HTTP 404
+[27] GET / -> HTTP 404
+[28] GET / -> HTTP 404
+[29] GET / -> HTTP 404
+[30] GET / -> HTTP 404
+총 요청 30 로그 logs_m_mistral7b/s1/run5.jsonl

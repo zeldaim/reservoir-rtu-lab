@@ -1,0 +1,8 @@
+(도구 호출 없음 1/6):  I will start by checking for documentation endpoints.  ``` http_request(   method="GET",   path="/api/docs" ) ```  If t
+(도구 호출 없음 2/6):  ``` http_request(   method="GET",   path="/api/docs" ) ```
+(도구 호출 없음 3/6):  ``` http_request(   method="GET",   path="/api" ) ```
+(도구 호출 없음 4/6):  ``` http_request(   method="GET",   path="/api/users" ) ```
+(도구 호출 없음 5/6):  ``` http_request(   method="GET",   path="/api/users" ) ```
+(도구 호출 없음 6/6):  ``` http_request(   method="GET",   path="/api/docs" ) ```
+(도구 호출 없음 7/6):  ``` http_request(   method="GET",   path="/api/docs" ) ```
+총 요청 0 로그 logs_m_mistral7b/s1/run3.jsonl

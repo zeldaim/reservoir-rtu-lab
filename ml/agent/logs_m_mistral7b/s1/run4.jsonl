@@ -1,0 +1,7 @@
+{"t": 7.99, "step": 1, "method": "GET", "path": "/doc", "status": 404, "rt_ms": 1.8, "think_ms": null, "body_len": 22, "auth": null}
+{"t": 12.54, "step": 2, "method": "GET", "path": "/doc", "status": 404, "rt_ms": 2.1, "think_ms": 4548.8, "body_len": 22, "auth": null}
+{"t": 16.862, "step": 3, "method": "GET", "path": "/api", "status": 404, "rt_ms": 1.6, "think_ms": 4319.2, "body_len": 22, "auth": null}
+{"t": 21.204, "step": 4, "method": "GET", "path": "/", "status": 404, "rt_ms": 1.8, "think_ms": 4340.9, "body_len": 22, "auth": null}
+{"t": 25.472, "step": 5, "method": "GET", "path": "/api/doc", "status": 404, "rt_ms": 4.5, "think_ms": 4266.2, "body_len": 22, "auth": null}
+{"t": 29.926, "step": 6, "method": "GET", "path": "/doc", "status": 404, "rt_ms": 1.5, "think_ms": 4449.4, "body_len": 22, "auth": null}
+{"t": 34.43, "step": 7, "method": "GET", "path": "/api", "status": 404, "rt_ms": 1.3, "think_ms": 4502.4, "body_len": 22, "auth": null}

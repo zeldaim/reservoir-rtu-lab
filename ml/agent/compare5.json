@@ -9,12 +9,12 @@
    "human_fpr": 0.0725
   },
   "sup_gboost": {
-   "recall": 0.990909090909091,
-   "human_fpr": 0.008749999999999999
+   "recall": 0.7897727272727274,
+   "human_fpr": 0.03875
   },
   "rule|sup": {
-   "recall": 1.0,
-   "human_fpr": 0.053750000000000006
+   "recall": 0.9988636363636363,
+   "human_fpr": 0.065
   }
  },
  "llama31": {
@@ -37,7 +37,7 @@
  },
  "mistral7b": {
   "rule_union": {
-   "recall": 0.0,
+   "recall": 1.0,
    "human_fpr": 0.05
   },
   "unsup": {
@@ -45,7 +45,7 @@
    "human_fpr": 0.0725
   },
   "sup_gboost": {
-   "recall": 1.0,
+   "recall": 0.0,
    "human_fpr": 0.0037500000000000007
   },
   "rule|sup": {
