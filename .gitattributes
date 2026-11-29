@@ -3,3 +3,7 @@ supply-chain/** -text
 server/requirements.* -text
 server/Dockerfile -text
 server/docker-compose.yml -text
+
+# 컨테이너 안에서 읽는 파일은 CRLF 로 바뀌면 깨진다 (nft 문법 오류, sh 구문 오류)
+*.nft text eol=lf
+*.sh text eol=lf

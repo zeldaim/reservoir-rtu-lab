@@ -1,0 +1,80 @@
+{
+ "when": "2026-11-30 08:45:52",
+ "synthetic": true,
+ "steps": [
+  {
+   "id": "SC1",
+   "name": "정상 감시 경로: SCADA 화면 -> 사이드카 -> RTU",
+   "passed": true,
+   "level": 119,
+   "sidecar_requests": 4,
+   "status": "ok"
+  },
+  {
+   "id": "SC2",
+   "name": "방화벽 기본: 공격자는 사이드카도 RTU 도 닿지 못한다",
+   "passed": true,
+   "sidecar": {
+    "reachable": false,
+    "error": "TimeoutError"
+   },
+   "rtu": {
+    "reachable": false,
+    "error": "TimeoutError"
+   }
+  },
+  {
+   "id": "SC3",
+   "name": "SCADA 권한: 밸브 코일은 쓸 수 있고, 수동 모드 · 설정값은 못 쓴다 (최소 권한)",
+   "passed": true,
+   "밸브_쓰기": true,
+   "수동모드_쓰기": false,
+   "설정값_쓰기": false
+  },
+  {
+   "id": "SC4",
+   "name": "사이드카 개방(방화벽 오설정): 읽기는 되지만 쓰기는 정책이 거부하고 RTU 는 변하지 않는다",
+   "passed": true,
+   "읽기": true,
+   "수동모드_쓰기": false,
+   "설정값_쓰기": false,
+   "수동모드_코일": [
+    false,
+    false,
+    false
+   ],
+   "설정값": [
+    170,
+    50
+   ]
+  },
+  {
+   "id": "SC5",
+   "name": "지표: 사이드카 /metrics 에 요청과 거부 이유별 누계가 쌓인다",
+   "passed": true,
+   "요청": {
+    "1": 6,
+    "3": 2,
+    "4": 6,
+    "5": 3,
+    "6": 2
+   },
+   "거부": {
+    "addr": 1,
+    "fc": 3
+   }
+  },
+  {
+   "id": "SC6",
+   "name": "RTU 직접 개방: 사이드카를 우회해서 수동 모드가 켜진다 (알려진 한계 확인)",
+   "passed": true,
+   "직접_쓰기": true,
+   "수동모드_코일": [
+    false,
+    false,
+    true
+   ],
+   "해석": "사이드카는 RTU 로 가는 유일한 경로일 때만 보호한다 - 방화벽이 RTU 를 직접 열면 소용없다"
+  }
+ ]
+}

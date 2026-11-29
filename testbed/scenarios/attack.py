@@ -12,6 +12,7 @@
 import hashlib
 import hmac
 import json
+import os
 import socket
 import subprocess
 import sys
@@ -26,7 +27,7 @@ def out(**kw):
 
 def modbus(host):
     from pymodbus.client import ModbusTcpClient
-    c = ModbusTcpClient(host, port=502, timeout=3)
+    c = ModbusTcpClient(host, port=int(os.environ.get("MODBUS_PORT", "502")), timeout=3)           # 사이드카 시험에서는 MODBUS_PORT=5021
     if not c.connect():
         out(ok=False, error="연결 실패")
         sys.exit(0)
