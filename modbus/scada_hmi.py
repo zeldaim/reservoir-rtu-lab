@@ -170,10 +170,10 @@ td.diff{color:var(--bad);font-weight:700}.err{color:var(--bad);font-size:13px}
 <h2 style="margin-top:16px">전력</h2><p style="margin:0" id="pw">-</p></div>
 <div class="card c8"><h2>수위 추이 (최근 2분)</h2>
 <svg viewBox="0 0 760 170" role="img" aria-label="수위 추이"><g id="grid"></g><polyline id="trend" fill="none" stroke="var(--water)" stroke-width="2.5" stroke-linejoin="round"/><g id="marks"></g></svg>
-<div class="sub">점선: 상한 170cm(밸브 열고 펌프 끔) · 하한 50cm(펌프 켬) · 빨간 세로선: 불일치 · 노란 세로선: 방어 동작</div></div>
+<div class="sub">점선: 상한 170cm(밸브 열고 펌프 끔) · 하한 50cm(펌프 켬) · 빨간 띠: 불일치 구간 · 노란 띠: 방어 동작 구간</div></div>
 <div class="card c4"><h2>SCADA ↔ RTU 비교</h2><table><tr><th>항목</th><th>SCADA</th><th>RTU</th></tr><tbody id="cmp"></tbody></table><div id="diffs"></div></div>
 <div class="card c12"><h2>최근 탐지</h2><div id="dets"><div class="sub">-</div></div></div>
-<div class="card c12"><div id="errs" class="err"></div></div>
+<div class="card c12" id="errcard" style="display:none"><div id="errs" class="err"></div></div>
 </main>
 <script>
 const $=id=>document.getElementById(id),NS='http://www.w3.org/2000/svg',HIGH=170,LOW=50,HH=190,LL=20,HIST=120,hist=[];
@@ -185,7 +185,7 @@ const gr=$('grid');[0,50,100,150,200].forEach(v=>{const y=150-v*0.7;gr.append(el
 [HIGH,LOW].forEach(v=>gr.append(el('line',{x1:40,x2:750,y1:150-v*0.7,y2:150-v*0.7,stroke:'var(--warn)','stroke-dasharray':'5 4'})))})();
 function draw(){const n=hist.length;if(!n)return;const X=i=>40+(710*(i+Math.max(0,HIST-n)))/(HIST-1);
 $('trend').setAttribute('points',hist.map((p,i)=>X(i).toFixed(1)+','+(150-p.v*0.7).toFixed(1)).join(' '));
-const m=$('marks');m.innerHTML='';hist.forEach((p,i)=>{if(p.k)m.append(el('line',{x1:X(i),x2:X(i),y1:6,y2:150,stroke:p.k==='mismatch'?'var(--bad)':'var(--warn)','stroke-width':2,opacity:.6}))})}
+const m=$('marks');m.innerHTML='';let st=-1;for(let i=0;i<=n;i++){const k=i<n?hist[i].k:'';if(st>=0&&(i===n||k!==hist[st].k)){const c=hist[st].k;m.append(el('rect',{x:X(st),y:6,width:Math.max(3,X(i-1)-X(st)),height:144,fill:c==='mismatch'?'var(--bad)':'var(--warn)',opacity:.18}));st=-1}if(i<n&&k&&st<0)st=i}}
 async function tick(){try{const s=await (await fetch('/state')).json();
 $('clock').textContent=s.time;$('banner').className=s.status;$('bicon').textContent=B[s.status][0];$('btext').textContent=B[s.status][1];
 const c=s.scada;
@@ -204,7 +204,7 @@ else $('cmp').innerHTML='<tr><td colspan="3" class="sub">서버가 아직 RTU �
 $('diffs').innerHTML=s.mismatch.map(m=>'<div class="err">'+m+'</div>').join('');
 const sev=d=>/UNAUTH|HONEYPOT|SPOOF|FDI|INTRUSION/i.test(d)?'hi':(/RECON|SCAN|PROBE|BRUTE/i.test(d)?'md':'lo');
 $('dets').innerHTML=s.detections.length?s.detections.map(d=>{const m=d.match(/^(\S+)\s+(\S+)\s*(.*)$/)||[0,'',d,''];return '<div class="det"><span class="sub">'+m[1]+'</span><span class="chip '+sev(m[2])+'">'+m[2]+'</span><span>'+m[3]+'</span></div>'}).join(''):'<div class="sub">최근 탐지 없음</div>';
-$('errs').textContent=s.errors.join(' · ')}catch(e){$('banner').className='offline';$('btext').textContent='화면 서버에 연결 못 함'}}
+$('errs').textContent=s.errors.join(' · ');$('errcard').style.display=s.errors.length?'block':'none'}catch(e){$('banner').className='offline';$('btext').textContent='화면 서버에 연결 못 함'}}
 tick();setInterval(tick,1000);
 </script></body></html>"""
 
