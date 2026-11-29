@@ -11,6 +11,7 @@
 # 이 파일은 asyncio 스트림을 쓴다 - 기다리는 동안 다른 작업(수위 제어 · 입력)이 돈다.
 # 한계: 핸드셰이크의 암호 계산(C 코드) 자체는 한 번에 끝까지 돈다. 그 시간 동안은 다른 작업도 멈춘다 (STAT 의 gap 으로 측정).
 import binascii
+import gc
 
 import config
 import sign
@@ -84,18 +85,26 @@ class HttpsTransport:
     # ── 연결 ──
     def _tls_context(self):
         import ssl
+        import sys
         import ca_roots
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         ctx.verify_mode = ssl.CERT_REQUIRED               # 서버 인증서를 반드시 확인한다 (가짜 서버에 사건을 못 보내게)
-        for b64 in ca_roots.CA_ROOTS_B64:                  # 신뢰 목록: 중간 인증서 + 루트 CA (공개 인증서)
+        for b64 in ca_roots.CA_ROOTS_B64:                  # 신뢰 목록 (공개 인증서, 기본은 중간 인증서 하나)
             ctx.load_verify_locations(cadata=binascii.a2b_base64(b64))
+        del ca_roots
+        sys.modules.pop("ca_roots", None)                  # 신뢰 목록 문자열을 메모리에서 내린다 (TLS 가 쓸 공간을 늘리려고)
         return ctx
 
     async def _connect(self):
+        # TLS 는 파이썬과 같은 메모리(힙)를 크게 쓴다. Wokwi 실측: 남은 메모리 65KB 에서 ENOMEM 으로 실패했다.
+        # 그래서 연결 전에 쓰레기를 치워 단편화를 줄이고, 연결 뒤에도 한 번 치운다.
+        gc.collect()
         ctx = self._tls_context() if self.tls else None
+        gc.collect()
         self.reader, self.writer = await asyncio.wait_for(
             asyncio.open_connection(self.host, self.port, ssl=ctx, server_hostname=self.host if self.tls else None), 30)
         self.stats.conn_new += 1
+        gc.collect()
 
     def _drop(self):
         """연결을 닫는다 - 오류 뒤에 반쯤 깨진 연결을 다시 쓰지 않게."""
@@ -105,6 +114,7 @@ class HttpsTransport:
         except Exception:
             pass
         self.reader = self.writer = None
+        gc.collect()                                       # 닫은 TLS 버퍼를 바로 돌려받는다 (다시 연결할 공간)
 
     # ── 요청 한 번 ──
     async def _request(self, method, path, body=None, headers=None):
