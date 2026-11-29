@@ -58,6 +58,8 @@ SYSTEM_PROMPT = """너는 상수도 시설(무인 배수지) 보안 관제 분�
 - INTERLOCK: 펌프 모터 과열로 펌프 강제 정지 / 해제
 - ENV_HOT / ENV_HUMID: 설비실 과열 · 결로/침수 의심
 - SENSOR_ERR / SENSOR_OK: 센서 고장 · 회복
+- METER: 발전 · 양수 계량 보고 (정상 값은 위험이 아니다)
+- SRV_POWER: 서버가 수위 · 밸브로 계산한 전력과 계량 보고가 어긋남을 탐지 (계량 위조 · 제어 변조 · 설비 고장 의심)
 
 판단 원칙: 여러 사건을 시간 순서로 엮어 하나의 이야기로 본다 (예: PIN 실패 여러 번 → 잠금 → 인증 없는 움직임이면
 무단 침입 시도). 정상 동작(CONTROL, PIN 뒤 MOTION)은 위험으로 부풀리지 않는다. 근거가 없는 추측은 "가능성"으로 표시한다.
@@ -96,7 +98,7 @@ def risk_floor(events: list[dict]) -> str:
     c = Counter(e["type"] for e in events)
     if c["INTRUSION"]:
         return "critical"
-    if c["SRV_BRUTE"] or c["LOCKOUT"]:
+    if c["SRV_BRUTE"] or c["SRV_POWER"] or c["LOCKOUT"]:
         return "high"
     if c["LEVEL_JUMP"] or c["ALARM"]:
         return "high"
@@ -118,6 +120,11 @@ def rules_report(events: list[dict]) -> dict:
         last = [e["detail"] for e in events if e["type"] == "SRV_BRUTE"][-1]
         cause = f"{last} — 장치 잠금 기준(60초 5회) 아래로 오래 시도하는 PIN 추측 가능성"
         actions = ["PIN 변경", "현장 출입 기록 · CCTV 확인", "조작반 원격 잠금 검토"]
+    elif c["SRV_POWER"]:
+        level, title, lcd = "high", "발전·양수 계량 불일치 (서버 탐지)", "METER MISMATCH"
+        last = [e["detail"] for e in events if e["type"] == "SRV_POWER"][-1]
+        cause = f"{last} — 계량값 위조(FDI) · 제어 명령 변조 · 터빈/펌프 실제 고장 가능성"
+        actions = ["계량기와 수위 · 밸브 상태를 현장에서 직접 대조", "원격 제어 명령 로그 확인", "수동 운전으로 전환 검토"]
     elif c["LOCKOUT"]:
         level, title, lcd = "high", "조작반 무차별 대입 시도", "PIN ATTACK?"
         cause = f"PIN 실패 {c['FAIL']}회 · 잠금 {c['LOCKOUT']}회 — 비밀번호 추측 시도 가능성"

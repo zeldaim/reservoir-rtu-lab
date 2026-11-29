@@ -23,7 +23,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import detect
+from . import detect, grid
 from . import report as reportmod
 from .security import AuthError, Device, verify
 from .store import Store
@@ -102,8 +102,12 @@ def create_app(store: Store | None = None, devices: dict | None = None, operator
         n = app.state.store.add_events(site_id, dev.device_id, seq, events)
         app.state.last_seq[dev.device_id] = seq          # 저장에 성공한 뒤에만 올린다
         now = time.time()                                # 4단계 a: 긴 창으로 느린 무차별 대입 탐지
-        for det in detect.slow_bruteforce(app.state.store.events(site_id, now - 24 * 3600, limit=5000), now):
+        recent = app.state.store.events(site_id, now - 24 * 3600, limit=5000)
+        for det in detect.slow_bruteforce(recent, now):
             if app.state.store.add_detection(site_id, det, detect.DEDUPE_S):
+                log.warning("detection site=%s %s", site_id, det["detail"])
+        for det in grid.power_mismatch(recent, now):     # 발전 · 양수 연결: 수위 · 밸브로 계산한 전력 ↔ 계량 보고값
+            if app.state.store.add_detection(site_id, det, grid.DEDUPE_S):
                 log.warning("detection site=%s %s", site_id, det["detail"])
         return {"stored": n, "seq": seq}
 
@@ -145,7 +149,8 @@ def create_app(store: Store | None = None, devices: dict | None = None, operator
         since = time.time() - max(1, min(minutes, 1440)) * 60
         events = app.state.store.events(site_id, since)
         # 서버 탐지도 사건처럼 넘긴다 — 규칙 · AI 보고서가 함께 판단 (장치 사건과 구분되게 SRV_ 접두어)
-        events += [{"device_t": int(d["created_at"]), "type": "SRV_BRUTE", "detail": d["detail"]}
+        events += [{"device_t": int(d["created_at"]), "detail": d["detail"],
+                    "type": "SRV_POWER" if d["kind"] == "POWER_MISMATCH" else "SRV_BRUTE"}
                    for d in app.state.store.detections(site_id, since)]
         engine, rep = reportmod.make_report(events, client=app.state.ai_client)
         app.state.store.save_report(site_id, engine, rep)

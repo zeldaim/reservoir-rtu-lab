@@ -334,3 +334,65 @@ def test_shadow_api_distinct_paths_both_recorded(client):
     client.get("/api/v1/sites/site-a/backup.zip", headers={"Authorization": "Bearer op-a"})   # 다른 경로 — 둘 다 남아야 함
     paths = {d["path"] for d in client.app.state.store.detections("site-a", time.time() - 10)}
     assert {"/api/v1/sites/site-a/export", "/api/v1/sites/site-a/backup.zip"} <= paths
+
+
+# ── 발전 · 양수 연결 (grid.py): 계산한 전력 ↔ 계량 보고 ──
+def _grid_events(*pairs, t0=None):
+    t0 = int(time.time()) - 30 if t0 is None else t0
+    return [{"device_t": t0 + i, "type": t, "detail": d} for i, (t, d) in enumerate(pairs)]
+
+
+def test_hydro_kw_formula():
+    from app.grid import hydro_kw, pump_kw
+    assert hydro_kw(172, valve_open=False) == 0.0
+    assert 13.0 < hydro_kw(172, valve_open=True) < 14.0          # 0.85 × 9.81 × 0.06 × 26.72 ≈ 13.4
+    assert hydro_kw(172, True) > hydro_kw(50, True)               # 수위(낙차)가 높을수록 출력이 크다
+    assert pump_kw(True, interlock=False) == 5.0 and pump_kw(True, interlock=True) == 0.0 and pump_kw(False, False) == 0.0
+
+
+def test_power_mismatch_normal_not_flagged():
+    from app.grid import power_mismatch
+    ev = _grid_events(("CONTROL", "L172 valve open pump off"), ("METER", "gen=13.4kW pump=0.0kW"))
+    assert power_mismatch(ev, time.time()) == []
+    ev = _grid_events(("CONTROL", "L172 valve open pump off"), ("METER", "gen=12.0kW pump=0.0kW"))   # 10% 오차는 정상
+    assert power_mismatch(ev, time.time()) == []
+
+
+def test_power_mismatch_fdi_flagged():
+    from app.grid import power_mismatch
+    ev = _grid_events(("CONTROL", "L172 valve open pump off"), ("METER", "gen=0.0kW pump=0.0kW"))   # 밸브 열렸는데 발전 0
+    det = power_mismatch(ev, time.time())
+    assert len(det) == 1 and det[0]["kind"] == "POWER_MISMATCH" and det[0]["expected_gen_kw"] == 13.4
+    ev = _grid_events(("CONTROL", "L40 valve shut pump on"), ("METER", "gen=0.0kW pump=0.0kW"))      # 펌프 켜졌는데 소비 0
+    assert power_mismatch(ev, time.time())[0]["expected_pump_kw"] == 5.0
+    ev = _grid_events(("CONTROL", "L40 valve shut pump off"), ("METER", "gen=9.0kW pump=0.0kW"))     # 밸브 닫혔는데 발전 9
+    assert power_mismatch(ev, time.time())[0]["expected_gen_kw"] == 0.0
+
+
+def test_power_mismatch_interlock_explains_zero_pump():
+    from app.grid import power_mismatch
+    ev = _grid_events(("CONTROL", "L40 valve shut pump on"), ("INTERLOCK", "motor 72C pump forced off"),
+                      ("METER", "gen=0.0kW pump=0.0kW"))
+    assert power_mismatch(ev, time.time()) == []                                                    # 인터록이면 소비 0 이 맞다
+
+
+def test_power_mismatch_needs_known_state_and_ignores_old_and_malformed():
+    from app.grid import power_mismatch
+    assert power_mismatch(_grid_events(("METER", "gen=0.0kW pump=0.0kW")), time.time()) == []        # 상태를 모르면 판단 안 함
+    old = _grid_events(("CONTROL", "L172 valve open pump off"), ("METER", "gen=0.0kW pump=0.0kW"), t0=int(time.time()) - 3600)
+    assert power_mismatch(old, time.time()) == []                                                   # 10분 밖 계량은 다시 탐지 안 함
+    bad = _grid_events(("CONTROL", "L172 valve open pump off"), ("METER", "gen=lots"))
+    assert power_mismatch(bad, time.time()) == []
+
+
+def test_power_mismatch_endpoint_report_and_lcd(client):
+    ev = [{"t": 1, "type": "CONTROL", "detail": "L172 valve open pump off"}, {"t": 2, "type": "METER", "detail": "gen=0.0kW pump=0.0kW"}]
+    assert post(client, DEV_A, "site-a", ev, seq=1).status_code == 200
+    dets = client.get("/api/v1/sites/site-a/detections", headers={"Authorization": "Bearer op-a"}).json()["detections"]
+    assert [d["kind"] for d in dets] == ["POWER_MISMATCH"]
+    rep = client.post("/api/v1/sites/site-a/report", headers={"Authorization": "Bearer op-a"}).json()["report"]
+    assert rep["risk_level"] == "high" and rep["lcd_line"] == "METER MISMATCH" and len(rep["lcd_line"]) <= 16
+    ok = [{"t": 3, "type": "METER", "detail": "gen=13.4kW pump=0.0kW"}]                          # 정상 계량은 추가 탐지 없음
+    assert post(client, DEV_A, "site-a", ok, seq=2).status_code == 200
+    dets = client.get("/api/v1/sites/site-a/detections", headers={"Authorization": "Bearer op-a"}).json()["detections"]
+    assert len(dets) == 1
