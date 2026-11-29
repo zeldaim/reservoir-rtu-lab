@@ -1,0 +1,43 @@
+# promtool test rules rules_test.yml - 합성 시계열로 경보가 켜지고(정상일 때는 조용한지) 확인한다.
+rule_files: [rules.yml]
+evaluation_interval: 15s
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'rtu_level_cm'
+        values: '120 120 195 195 195 195 195 195'        # 120 에서 195 로 올라 1분 이상 유지
+      - series: 'rtu_safe_mode'
+        values: '0 0 0 0 1 1 1 1'
+      - series: 'rtu_blocked_sources'
+        values: '0 0 0 0 0 0 0 0'
+      - series: 'rtu_modbus_denied_total{reason="unsafe:valve_close_at_overflow"}'
+        values: '0 0 0 0 0 1 1 1'
+      - series: 'rtu_modbus_denied_total{reason="rate"}'
+        values: '0 0 0 0 0 0 0 0'
+      - series: 'up{job="rtu-sidecar"}'
+        values: '1 1 1 1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 30s                                    # 아직 30초 유지 전: 넘침 경보 없음
+        alertname: RtuLevelOverflowRisk
+        exp_alerts: []
+      - eval_time: 105s                                   # 195cm 가 30초 이상 유지됨
+        alertname: RtuLevelOverflowRisk
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations: {summary: "수위 190cm 이상 (넘침 위험)"}
+      - eval_time: 105s
+        alertname: RtuSafeModeOn
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "안전 모드 활성 (모든 쓰기 거부 중)"}
+      - eval_time: 105s                                   # 안전 범위 위반 명령이 한 번 거부됨
+        alertname: RtuUnsafeCommandDenied
+        exp_alerts:
+          - exp_labels: {severity: warning, reason: "unsafe:valve_close_at_overflow"}
+            exp_annotations: {summary: "공정 안전 범위를 벗어나는 명령이 거부됨 (허용된 신원의 실수 또는 탈취 의심)"}
+      - eval_time: 105s                                   # 분당 쓰기 제한은 일어나지 않음: 조용해야 한다
+        alertname: RtuWriteRateLimited
+        exp_alerts: []
+      - eval_time: 105s
+        alertname: RtuLevelDryRisk
+        exp_alerts: []
