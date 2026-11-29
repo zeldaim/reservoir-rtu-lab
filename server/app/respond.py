@@ -1,0 +1,63 @@
+"""자동 대응 (7단계) — 탐지가 새로 생기면 정해 둔 대응(플레이북)을 실행하고 기록한다.
+
+  MODBUS_UNAUTH_WRITE  → 출발지 차단(BLOCK_SOURCE) + 현장 안전 모드(SAFE_MODE)
+  POWER_MISMATCH       → 현장 안전 모드 (계량을 못 믿는 동안 쓰기를 전부 막는다. 출발지가 없어 차단은 못 함)
+  SLOW_BRUTEFORCE      → 알림 기록만 (NOTIFY). PIN 시도는 장치 현장 입력이라 서버가 막을 수단이 없다
+
+의미:
+  차단     = 그 출발지 IP 의 Modbus 쓰기 요청을 게이트웨이가 거부한다 (읽기는 그대로).
+  안전 모드 = 출발지와 상관없이 Modbus 쓰기를 전부 거부한다. 장치 요약(summary)에도 safe_mode 로 알린다.
+  둘 다 TTL(기본 15분)이 지나면 저절로 풀린다. 운전원은 DELETE /blocklist/{ip} · /safe_mode 로 바로 풀 수 있다.
+
+안전장치 (자동 대응이 오히려 사고를 만들지 않게):
+  - TTL 이 있다 — 영구 차단 없음. 오탐으로 갇혀도 15분 뒤 풀린다.
+  - 차단하지 않을 출발지 목록 MODBUS_NEVER_BLOCK (쉼표 구분 IP, 예: 관제 PC). 목록에 있으면 차단 대신 기록만 남긴다.
+  - 사람이 풀 수 있다 (운전원 토큰).
+  - 대응은 읽기를 막지 않는다 — 수위 · 밸브 상태 감시는 계속 된다.
+
+한계: 출발지 IP 는 위조될 수 있다(같은 망 안). IP 차단은 그 위조에 약하다. 같은 이유로 차단만으로 충분하다고 보지 않고 안전 모드를 함께 쓴다.
+"""
+from __future__ import annotations
+
+import os
+
+BLOCK_TTL_S = 15 * 60
+SAFE_TTL_S = 15 * 60
+
+
+def never_block() -> set[str]:
+    return {ip.strip() for ip in os.environ.get("MODBUS_NEVER_BLOCK", "").split(",") if ip.strip()}
+
+
+def plan(det: dict) -> list[dict]:
+    """탐지 하나 → 실행할 대응 목록 (순수 함수 — 시험하기 쉽게 저장소를 건드리지 않는다)."""
+    kind = det.get("kind")
+    if kind == "MODBUS_UNAUTH_WRITE":
+        return [{"action": "BLOCK_SOURCE", "target": det.get("src_ip", "?"), "ttl": BLOCK_TTL_S,
+                 "detail": f"비인가 쓰기 {det.get('count', 1)}건 → {det.get('src_ip')} 쓰기 차단 {BLOCK_TTL_S // 60}분"},
+                {"action": "SAFE_MODE", "target": "site", "ttl": SAFE_TTL_S,
+                 "detail": f"비인가 Modbus 쓰기 탐지 → 안전 모드 {SAFE_TTL_S // 60}분 (모든 쓰기 거부)"}]
+    if kind == "POWER_MISMATCH":
+        return [{"action": "SAFE_MODE", "target": "site", "ttl": SAFE_TTL_S,
+                 "detail": f"계량 불일치 → 안전 모드 {SAFE_TTL_S // 60}분 (계량 · 상태를 믿을 수 없는 동안 쓰기 거부)"}]
+    if kind == "SLOW_BRUTEFORCE":
+        return [{"action": "NOTIFY", "target": "operator", "ttl": 0,
+                 "detail": "느린 무차별 대입 탐지 → 운전원 알림 (서버가 막을 수단 없음, 현장 확인 필요)"}]
+    return []
+
+
+def apply(store, site_id: str, det: dict, now: float, protected: set[str] | None = None) -> list[dict]:
+    """계획을 실행하고 대응 기록을 남긴다. 실행한 대응 목록을 돌려준다."""
+    protected = never_block() if protected is None else protected
+    done = []
+    for act in plan(det):
+        if act["action"] == "BLOCK_SOURCE":
+            if act["target"] in protected or act["target"] in ("?", "unknown"):
+                act = {**act, "action": "BLOCK_SKIPPED", "detail": f"{act['target']} 는 차단하지 않는 출발지(목록 밖이거나 알 수 없음) → 기록만"}
+            else:
+                store.add_block(site_id, act["target"], now + act["ttl"], det["kind"])
+        elif act["action"] == "SAFE_MODE":
+            store.set_safe_mode(site_id, now + act["ttl"], det["kind"])
+        store.add_response(site_id, act["action"], act["target"], act["detail"])
+        done.append(act)
+    return done

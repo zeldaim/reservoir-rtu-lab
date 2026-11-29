@@ -4,6 +4,7 @@
   GET  /api/v1/sites/{site}/summary   장치 ← 서버 (LCD 한 줄, 장치 토큰)
   GET  /api/v1/sites/{site}/events    운전원 조회 (운전원 토큰 — 자기 사이트만)
   POST /api/v1/sites/{site}/report    운전원이 보고서 만들기 (최근 N분 사건 → AI)
+  GET  /api/v1/sites/{site}/blocklist · DELETE …/blocklist/{ip} · DELETE …/safe_mode · GET …/responses   7단계 자동 대응
   GET  /healthz
 
 설정 (.env — git 에 안 올림):
@@ -23,7 +24,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import detect, grid, modbus_detect
+from . import detect, grid, modbus_detect, respond
 from . import report as reportmod
 from .security import AuthError, Device, verify
 from .store import Store
@@ -103,15 +104,14 @@ def create_app(store: Store | None = None, devices: dict | None = None, operator
         app.state.last_seq[dev.device_id] = seq          # 저장에 성공한 뒤에만 올린다
         now = time.time()                                # 4단계 a: 긴 창으로 느린 무차별 대입 탐지
         recent = app.state.store.events(site_id, now - 24 * 3600, limit=5000)
-        for det in detect.slow_bruteforce(recent, now):
-            if app.state.store.add_detection(site_id, det, detect.DEDUPE_S):
+        found = [(d, detect.DEDUPE_S) for d in detect.slow_bruteforce(recent, now)]                  # 4단계 a: 느린 무차별 대입
+        found += [(d, grid.DEDUPE_S) for d in grid.power_mismatch(recent, now)]                    # 발전 · 양수: 계산 전력 ↔ 계량 보고
+        found += [(d, modbus_detect.DEDUPE_S) for d in modbus_detect.unauthorized_writes(recent, now)]   # Modbus 비인가 쓰기
+        for det, dedupe in found:
+            if app.state.store.add_detection(site_id, det, dedupe):          # 새 탐지일 때만 기록 + 자동 대응 (7단계)
                 log.warning("detection site=%s %s", site_id, det["detail"])
-        for det in grid.power_mismatch(recent, now):     # 발전 · 양수 연결: 수위 · 밸브로 계산한 전력 ↔ 계량 보고값
-            if app.state.store.add_detection(site_id, det, grid.DEDUPE_S):
-                log.warning("detection site=%s %s", site_id, det["detail"])
-        for det in modbus_detect.unauthorized_writes(recent, now):   # Modbus: 읽기 전용 구간의 비인가 쓰기
-            if app.state.store.add_detection(site_id, det, modbus_detect.DEDUPE_S):
-                log.warning("detection site=%s %s", site_id, det["detail"])
+                for act in respond.apply(app.state.store, site_id, det, now):
+                    log.warning("response site=%s %s %s", site_id, act["action"], act["detail"])
         return {"stored": n, "seq": seq}
 
     @app.get("/api/v1/sites/{site_id}/summary")
@@ -121,7 +121,8 @@ def create_app(store: Store | None = None, devices: dict | None = None, operator
         if dev is None or dev.site_id != site_id:
             raise HTTPException(401, "unauthorized")
         r = app.state.store.latest_report(site_id)
-        return {"lcd_line": r["lcd_line"] if r else "NO REPORT YET", "risk_level": r["risk_level"] if r else None}
+        return {"lcd_line": r["lcd_line"] if r else "NO REPORT YET", "risk_level": r["risk_level"] if r else None,
+                "safe_mode": app.state.store.safe_mode(site_id) is not None}
 
     @app.get("/api/v1/sites/{site_id}/events")
     def get_events(site_id: str, request: Request, minutes: int = 60):
@@ -141,6 +142,32 @@ def create_app(store: Store | None = None, devices: dict | None = None, operator
                 record_cross_site(op, site_id, allowed=True, path=request.url.path)
             return {"events": app.state.store.events(site_id, time.time() - max(1, min(minutes, 1440)) * 60)}
 
+    @app.get("/api/v1/sites/{site_id}/blocklist")
+    def get_blocklist(site_id: str, request: Request):
+        """7단계: 지금 유효한 차단 목록 · 안전 모드 (게이트웨이가 이걸 보고 쓰기를 거부한다)."""
+        operator_for(request, site_id)
+        return {"blocked": app.state.store.active_blocks(site_id), "safe_mode": app.state.store.safe_mode(site_id)}
+
+    @app.delete("/api/v1/sites/{site_id}/blocklist/{ip}")
+    def delete_block(site_id: str, ip: str, request: Request):
+        """운전원이 차단을 즉시 푼다 (오탐으로 갇혔을 때)."""
+        op = operator_for(request, site_id)
+        removed = app.state.store.remove_block(site_id, ip)
+        app.state.store.add_response(site_id, "UNBLOCK", ip, f"운전원 {op.get('name')} 이 차단 해제 ({'있었음' if removed else '없었음'})")
+        return {"removed": removed}
+
+    @app.delete("/api/v1/sites/{site_id}/safe_mode")
+    def delete_safe_mode(site_id: str, request: Request):
+        op = operator_for(request, site_id)
+        cleared = app.state.store.clear_safe_mode(site_id)
+        app.state.store.add_response(site_id, "SAFE_MODE_OFF", "site", f"운전원 {op.get('name')} 이 안전 모드 해제 ({'있었음' if cleared else '없었음'})")
+        return {"cleared": cleared}
+
+    @app.get("/api/v1/sites/{site_id}/responses")
+    def get_responses(site_id: str, request: Request, minutes: int = 1440):
+        operator_for(request, site_id)
+        return {"responses": app.state.store.responses(site_id, time.time() - max(1, min(minutes, 10080)) * 60)}
+
     @app.get("/api/v1/sites/{site_id}/detections")
     def get_detections(site_id: str, request: Request, minutes: int = 1440):
         operator_for(request, site_id)
@@ -155,6 +182,8 @@ def create_app(store: Store | None = None, devices: dict | None = None, operator
         srv_type = {"POWER_MISMATCH": "SRV_POWER", "MODBUS_UNAUTH_WRITE": "SRV_MODBUS"}   # 그 밖의 서버 탐지는 SRV_BRUTE
         events += [{"device_t": int(d["created_at"]), "detail": d["detail"], "type": srv_type.get(d["kind"], "SRV_BRUTE")}
                    for d in app.state.store.detections(site_id, since)]
+        events += [{"device_t": int(r["created_at"]), "type": "SRV_RESP", "detail": f"{r['action']} {r['detail']}"}
+                   for r in app.state.store.responses(site_id, since)]
         engine, rep = reportmod.make_report(events, client=app.state.ai_client)
         app.state.store.save_report(site_id, engine, rep)
         return {"engine": engine, "events": len(events), "report": rep}

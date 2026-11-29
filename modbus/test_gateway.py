@@ -81,3 +81,31 @@ def test_multiple_write_function_codes_reported(gw):
     time.sleep(0.3)
     fcs = sorted(e["detail"].split()[0] for e in seen)
     assert fcs == ["fc15", "fc6"]
+
+
+def test_blocked_source_write_rejected_reads_still_work(gw):
+    g, c, seen = gw
+    g.publish(derive_state(EV))
+    g.update_policy({"127.0.0.1"}, False)                            # 서버가 이 출발지를 차단했다
+    r = c.write_coil(1, True, slave=1)
+    assert r.isError()                                               # 거부 (Modbus 예외 응답)
+    assert list(c.read_coils(0, 2, slave=1).bits[:2]) == [True, False]   # 값은 안 바뀌었다 · 읽기는 된다
+    time.sleep(0.2)
+    assert [e["type"] for e in seen] == ["MB_BLOCK"] and seen[0]["detail"] == "fc5 a1 v1 ip=127.0.0.1"
+
+
+def test_safe_mode_rejects_all_writes_even_unlisted_source(gw):
+    g, c, seen = gw
+    g.publish(derive_state(EV))
+    g.update_policy(set(), True)                                     # 차단 목록은 비었지만 안전 모드
+    assert c.write_coil(1, True, slave=1).isError()
+    assert not c.read_input_registers(0, 3, slave=1).isError()
+
+
+def test_unblock_restores_writes(gw):
+    g, c, seen = gw
+    g.update_policy({"127.0.0.1"}, False)
+    assert c.write_coil(1, True, slave=1).isError()
+    g.update_policy(set(), False)                                    # 운전원이 풀었다 / TTL 만료
+    assert not c.write_coil(1, True, slave=1).isError()
+    assert list(c.read_coils(0, 2, slave=1).bits[:2])[1] is True

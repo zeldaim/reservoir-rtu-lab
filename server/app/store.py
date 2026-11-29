@@ -23,6 +23,18 @@ CREATE TABLE IF NOT EXISTS reports (
   id INTEGER PRIMARY KEY AUTOINCREMENT, site_id TEXT NOT NULL, created_at REAL NOT NULL,
   engine TEXT NOT NULL, report_json TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS blocks (
+  site_id TEXT NOT NULL, ip TEXT NOT NULL, until REAL NOT NULL, reason TEXT NOT NULL, created_at REAL NOT NULL,
+  PRIMARY KEY (site_id, ip)
+);
+CREATE TABLE IF NOT EXISTS safe_mode (
+  site_id TEXT PRIMARY KEY, until REAL NOT NULL, reason TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS responses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, site_id TEXT NOT NULL, created_at REAL NOT NULL,
+  action TEXT NOT NULL, target TEXT NOT NULL, detail TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_resp_site_time ON responses(site_id, created_at);
 """
 
 MAX_TYPE, MAX_DETAIL = 16, 64        # 장치 펌웨어의 Event 구조와 같은 크기 (넘치면 잘라서 저장)
@@ -80,3 +92,44 @@ class Store:
         r = self.db.execute("SELECT created_at, engine, report_json FROM reports WHERE site_id=? "
                             "ORDER BY id DESC LIMIT 1", (site_id,)).fetchone()
         return None if r is None else {"created_at": r[0], "engine": r[1], **json.loads(r[2])}
+
+    # ── 7단계 자동 대응: 차단 목록 · 안전 모드 · 대응 기록 ──
+    def add_block(self, site_id: str, ip: str, until: float, reason: str) -> None:
+        with self.db:
+            self.db.execute("INSERT INTO blocks(site_id, ip, until, reason, created_at) VALUES (?,?,?,?,?) "
+                            "ON CONFLICT(site_id, ip) DO UPDATE SET until=MAX(until, excluded.until), reason=excluded.reason",
+                            (site_id, ip, until, reason, time.time()))
+
+    def active_blocks(self, site_id: str, now: float | None = None) -> list[dict]:
+        now = time.time() if now is None else now
+        cur = self.db.execute("SELECT ip, until, reason FROM blocks WHERE site_id=? AND until>? ORDER BY ip", (site_id, now))
+        return [{"ip": r[0], "until": r[1], "reason": r[2]} for r in cur]
+
+    def remove_block(self, site_id: str, ip: str) -> bool:
+        with self.db:
+            return self.db.execute("DELETE FROM blocks WHERE site_id=? AND ip=?", (site_id, ip)).rowcount > 0
+
+    def set_safe_mode(self, site_id: str, until: float, reason: str) -> None:
+        with self.db:
+            self.db.execute("INSERT INTO safe_mode(site_id, until, reason) VALUES (?,?,?) "
+                            "ON CONFLICT(site_id) DO UPDATE SET until=MAX(until, excluded.until), reason=excluded.reason",
+                            (site_id, until, reason))
+
+    def safe_mode(self, site_id: str, now: float | None = None) -> dict | None:
+        now = time.time() if now is None else now
+        r = self.db.execute("SELECT until, reason FROM safe_mode WHERE site_id=? AND until>?", (site_id, now)).fetchone()
+        return None if r is None else {"until": r[0], "reason": r[1]}
+
+    def clear_safe_mode(self, site_id: str) -> bool:
+        with self.db:
+            return self.db.execute("DELETE FROM safe_mode WHERE site_id=?", (site_id,)).rowcount > 0
+
+    def add_response(self, site_id: str, action: str, target: str, detail: str) -> None:
+        with self.db:
+            self.db.execute("INSERT INTO responses(site_id, created_at, action, target, detail) VALUES (?,?,?,?,?)",
+                            (site_id, time.time(), action, target, detail))
+
+    def responses(self, site_id: str, since: float) -> list[dict]:
+        cur = self.db.execute("SELECT created_at, action, target, detail FROM responses WHERE site_id=? AND created_at>=? "
+                              "ORDER BY id", (site_id, since))
+        return [{"created_at": r[0], "action": r[1], "target": r[2], "detail": r[3]} for r in cur]

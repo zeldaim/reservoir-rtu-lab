@@ -98,7 +98,7 @@ def test_rules_report_and_lcd_summary(client, monkeypatch):
     body = r.json()
     assert body["engine"] == "rules" and body["report"]["risk_level"] == "critical"
     s = client.get("/api/v1/sites/site-a/summary", headers={"Authorization": "Bearer tok-a1"}).json()
-    assert s == {"lcd_line": "INTRUSION ALERT", "risk_level": "critical"}
+    assert s == {"lcd_line": "INTRUSION ALERT", "risk_level": "critical", "safe_mode": False}
     assert client.get("/api/v1/sites/site-a/summary", headers={"Authorization": "Bearer tok-b1"}).status_code == 401
 
 
@@ -442,3 +442,89 @@ def test_modbus_write_then_meter_mismatch_both_detected(client):
     assert post(client, DEV_A, "site-a", evs, seq=1).status_code == 200
     dets = client.get("/api/v1/sites/site-a/detections", headers={"Authorization": "Bearer op-a"}).json()["detections"]
     assert sorted(d["kind"] for d in dets) == ["MODBUS_UNAUTH_WRITE", "POWER_MISMATCH"]
+
+
+# ── 7단계 자동 대응 (respond.py): 탐지 → 차단 · 안전 모드, 운전원이 해제 ──
+OP = {"Authorization": "Bearer op-a"}
+MBW = [{"t": 1, "type": "MB_WRITE", "detail": "fc5 a1 v0 ip=10.0.0.9"}]
+
+
+def test_respond_plan_is_pure_and_per_kind():
+    from app.respond import plan
+    assert [a["action"] for a in plan({"kind": "MODBUS_UNAUTH_WRITE", "src_ip": "10.0.0.9", "count": 2})] == ["BLOCK_SOURCE", "SAFE_MODE"]
+    assert [a["action"] for a in plan({"kind": "POWER_MISMATCH"})] == ["SAFE_MODE"]
+    assert [a["action"] for a in plan({"kind": "SLOW_BRUTEFORCE"})] == ["NOTIFY"]
+    assert plan({"kind": "SHADOW_API_PROBE"}) == []                                          # 대응 없는 탐지
+
+
+def test_modbus_write_triggers_block_and_safe_mode(client):
+    assert post(client, DEV_A, "site-a", MBW, seq=1).status_code == 200
+    bl = client.get("/api/v1/sites/site-a/blocklist", headers=OP).json()
+    assert [b["ip"] for b in bl["blocked"]] == ["10.0.0.9"] and bl["safe_mode"] is not None
+    assert bl["blocked"][0]["until"] > time.time() + 800                                       # 약 15분 TTL
+    acts = [r["action"] for r in client.get("/api/v1/sites/site-a/responses", headers=OP).json()["responses"]]
+    assert acts == ["BLOCK_SOURCE", "SAFE_MODE"]
+    s = client.get("/api/v1/sites/site-a/summary", headers={"Authorization": "Bearer tok-a1"}).json()
+    assert s["safe_mode"] is True                                                              # 장치 요약에도 알림
+
+
+def test_response_is_not_repeated_for_same_detection(client):
+    post(client, DEV_A, "site-a", MBW, seq=1)
+    post(client, DEV_A, "site-a", [{"t": 2, "type": "MB_WRITE", "detail": "fc5 a1 v1 ip=10.0.0.9"}], seq=2)   # 같은 출발지 — 탐지 중복 제거
+    acts = client.get("/api/v1/sites/site-a/responses", headers=OP).json()["responses"]
+    assert len(acts) == 2
+
+
+def test_operator_can_unblock_and_clear_safe_mode(client):
+    post(client, DEV_A, "site-a", MBW, seq=1)
+    assert client.delete("/api/v1/sites/site-a/blocklist/10.0.0.9", headers=OP).json() == {"removed": True}
+    assert client.delete("/api/v1/sites/site-a/safe_mode", headers=OP).json() == {"cleared": True}
+    bl = client.get("/api/v1/sites/site-a/blocklist", headers=OP).json()
+    assert bl == {"blocked": [], "safe_mode": None}
+    acts = [r["action"] for r in client.get("/api/v1/sites/site-a/responses", headers=OP).json()["responses"]]
+    assert acts[-2:] == ["UNBLOCK", "SAFE_MODE_OFF"]                                           # 해제도 기록에 남는다
+    assert client.delete("/api/v1/sites/site-a/blocklist/10.0.0.9", headers=OP).json() == {"removed": False}
+
+
+def test_never_block_list_skips_block_but_keeps_safe_mode(client, monkeypatch):
+    monkeypatch.setenv("MODBUS_NEVER_BLOCK", "10.0.0.9")
+    post(client, DEV_A, "site-a", MBW, seq=1)
+    bl = client.get("/api/v1/sites/site-a/blocklist", headers=OP).json()
+    assert bl["blocked"] == [] and bl["safe_mode"] is not None
+    acts = [r["action"] for r in client.get("/api/v1/sites/site-a/responses", headers=OP).json()["responses"]]
+    assert acts == ["BLOCK_SKIPPED", "SAFE_MODE"]
+
+
+def test_power_mismatch_triggers_safe_mode_only(client):
+    evs = [{"t": 1, "type": "CONTROL", "detail": "L172 valve open pump off"}, {"t": 2, "type": "METER", "detail": "gen=0.0kW pump=0.0kW"}]
+    post(client, DEV_A, "site-a", evs, seq=1)
+    bl = client.get("/api/v1/sites/site-a/blocklist", headers=OP).json()
+    assert bl["blocked"] == [] and bl["safe_mode"] is not None
+
+
+def test_slow_bruteforce_only_notifies(client):
+    post(client, DEV_A, "site-a", slow_events(12, 15), seq=1)
+    bl = client.get("/api/v1/sites/site-a/blocklist", headers=OP).json()
+    assert bl == {"blocked": [], "safe_mode": None}
+    assert [r["action"] for r in client.get("/api/v1/sites/site-a/responses", headers=OP).json()["responses"]] == ["NOTIFY"]
+
+
+def test_response_endpoints_are_per_site_and_need_operator(client):
+    assert client.get("/api/v1/sites/site-a/blocklist").status_code == 401
+    assert client.get("/api/v1/sites/site-b/blocklist", headers=OP).status_code == 403          # 남의 사이트
+    assert client.delete("/api/v1/sites/site-b/blocklist/1.2.3.4", headers=OP).status_code == 403
+    assert client.delete("/api/v1/sites/site-a/safe_mode", headers={"Authorization": "Bearer tok-a1"}).status_code == 401   # 장치 토큰으론 못 풂
+
+
+def test_expired_block_and_safe_mode_are_inactive(tmp_path):
+    st = Store(tmp_path / "e.db")
+    now = time.time()
+    st.add_block("site-a", "10.0.0.9", now - 1, "x")
+    st.set_safe_mode("site-a", now - 1, "x")
+    assert st.active_blocks("site-a") == [] and st.safe_mode("site-a") is None                 # TTL 이 지나면 저절로 풀린다
+
+
+def test_report_includes_response_log(client):
+    post(client, DEV_A, "site-a", MBW, seq=1)
+    rep = client.post("/api/v1/sites/site-a/report", headers=OP).json()["report"]
+    assert any("BLOCK_SOURCE" in t["what"] for t in rep["timeline"])

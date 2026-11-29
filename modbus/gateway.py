@@ -14,9 +14,13 @@
   코일          FC01 (읽기)   0 밸브 열림 · 1 펌프 켜짐
   코일 쓰기     FC05/FC15    프로토콜상 가능하다 — Modbus 에는 인증이 없기 때문. 이 구간의 핵심 취약점.
 
-이 게이트웨이는 쓰기를 **막지 않는다**(시연용, 일부러). 값은 바뀌지만 실제 장치(RTU)로 전달되지는 않는다 —
-RTU 는 서버와 HTTPS 로만 연결돼 있고 서버는 장치에 명령을 보내는 경로가 없다. 대신 쓰기를 서버에 보고하고,
-서버가 허용 목록(modbus_detect.py)과 비교해 탐지한다. 막기(차단)까지 가려면 7단계(자동 대응)가 필요하다.
+처음에는 쓰기가 그냥 통과한다 (Modbus 에 인증이 없으므로 — 시연의 요점). 값은 바뀌지만 실제 장치(RTU)로 전달되지는 않는다 —
+RTU 는 서버와 HTTPS 로만 연결돼 있고 서버는 장치에 명령을 보내는 경로가 없다.
+쓰기를 서버에 보고하면 서버가 허용 목록(modbus_detect.py)과 비교해 탐지하고, 7단계 자동 대응(respond.py)이
+그 출발지를 차단하고 현장을 안전 모드로 바꾼다. 게이트웨이는 서버의 차단 목록(GET …/blocklist)을 주기적으로 받아서
+  - 차단된 출발지의 쓰기 → 거부 (Modbus 예외 응답 ILLEGAL_FUNCTION) · MB_BLOCK 으로 보고
+  - 안전 모드 → 출발지와 상관없이 모든 쓰기 거부
+읽기는 어느 경우에도 막지 않는다. 차단은 15분 뒤 저절로 풀리고, 운전원이 바로 풀 수도 있다.
 
 실행:  python modbus/gateway.py --server http://127.0.0.1:8090 --port 5020
   (502 는 관리자 권한이 필요한 포트라 시연은 5020 을 쓴다)
@@ -41,6 +45,7 @@ from pathlib import Path
 
 from pymodbus.datastore import ModbusSequentialDataBlock, ModbusServerContext, ModbusSlaveContext
 from pymodbus.server import ModbusTcpServer
+from pymodbus.pdu import ModbusExceptions
 from pymodbus.server.async_io import ModbusServerRequestHandler
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -73,10 +78,17 @@ def derive_state(events: list[dict]) -> dict:
 
 class _Handler(ModbusServerRequestHandler):
     """pymodbus 의 TCP 요청 처리기는 추적 콜백에 클라이언트 주소를 넘기지 않는다(None).
-    그래서 execute 를 다시 써서 소켓의 상대 주소(peername)를 직접 넘긴다. 나머지 동작은 원래와 같다."""
+    그래서 execute 를 다시 써서 (1) 소켓의 상대 주소(peername)를 직접 넘기고 (2) 차단 대상이면 실행 전에 거부한다."""
 
     def execute(self, request, *addr):
         peer = self.transport.get_extra_info("peername") if getattr(self, "transport", None) else None
+        gate = getattr(self.server, "gate", None)
+        if gate and gate(request, peer):                           # 차단 · 안전 모드: 데이터 저장소를 건드리지 않고 거부
+            response = request.doException(ModbusExceptions.IllegalFunction)
+            response.transaction_id = request.transaction_id
+            response.slave_id = request.slave_id
+            self.server_send(response, *addr)
+            return
         if self.server.request_tracer:
             self.server.request_tracer(request, peer)
         asyncio.run_coroutine_threadsafe(self._async_execute(request, *addr), self.loop)
@@ -87,7 +99,7 @@ class _Server(ModbusTcpServer):
         return _Handler(self)
 
 
-def describe_request(request, peer) -> dict | None:
+def describe_request(request, peer, etype: str = "MB_WRITE") -> dict | None:
     """읽기 밖 요청이면 서버에 보낼 사건을 만든다. 읽기(1~4)는 None. peer = (IP, 포트) 또는 None."""
     fc = int(request.function_code)
     if fc in READ_FCS:
@@ -97,7 +109,7 @@ def describe_request(request, peer) -> dict | None:
     if value is None:
         value = ",".join(str(v) for v in getattr(request, "values", [])[:4])
     detail = f"fc{fc} a{getattr(request, 'address', 0)} v{int(value) if isinstance(value, (bool, int)) else value} ip={ip}"
-    return {"type": "MB_WRITE", "detail": detail[:DETAIL_MAX]}
+    return {"type": etype, "detail": detail[:DETAIL_MAX]}
 
 
 class Gateway:
@@ -108,6 +120,23 @@ class Gateway:
                                    zero_mode=True)
         self.context = ModbusServerContext(slaves=store, single=True)
         self.server: ModbusTcpServer | None = None
+        self.blocked: set[str] = set()       # 서버가 차단한 출발지 IP (7단계)
+        self.safe_mode = False               # 안전 모드: 출발지와 상관없이 쓰기 전부 거부
+
+    def update_policy(self, blocked: set[str], safe_mode: bool) -> None:
+        self.blocked, self.safe_mode = set(blocked), bool(safe_mode)
+
+    def gate(self, request, peer) -> bool:
+        """True 면 이 요청을 거부한다. 읽기는 거부하지 않는다. 거부하면 MB_BLOCK 으로 서버에 보고."""
+        if int(request.function_code) in READ_FCS:
+            return False
+        ip = peer[0] if isinstance(peer, (tuple, list)) and peer else "unknown"
+        if not (self.safe_mode or ip in self.blocked):
+            return False
+        ev = describe_request(request, peer, "MB_BLOCK")
+        if ev:
+            self.on_event(ev)
+        return True
 
     def publish(self, st: dict) -> None:
         """서버에서 읽은 상태를 레지스터에 반영 (SCADA 가 읽는 값)."""
@@ -122,6 +151,7 @@ class Gateway:
 
     async def serve(self, host: str, port: int) -> None:
         self.server = _Server(self.context, address=(host, port), request_tracer=self.trace)
+        self.server.gate = self.gate
         await self.server.serve_forever()
 
 
@@ -145,12 +175,18 @@ def fetch_events(server: str, site: str, token: str) -> list[dict]:
     return json.loads(urllib.request.urlopen(req, timeout=10).read())["events"]
 
 
+def fetch_policy(server: str, site: str, token: str) -> tuple[set[str], bool]:
+    req = urllib.request.Request(f"{server}/api/v1/sites/{site}/blocklist", headers={"Authorization": f"Bearer {token}"})
+    d = json.loads(urllib.request.urlopen(req, timeout=10).read())
+    return {b["ip"] for b in d["blocked"]}, d["safe_mode"] is not None
+
+
 async def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--server", default="http://127.0.0.1:8090")
     ap.add_argument("--host", default="127.0.0.1", help="기본은 이 PC 에서만 접속 가능 (시연용 취약 서비스를 망에 열지 않는다)")
     ap.add_argument("--port", type=int, default=5020)
-    ap.add_argument("--poll", type=float, default=2.0)
+    ap.add_argument("--poll", type=float, default=1.0)
     a = ap.parse_args()
     secrets, token = read_secrets(), os.environ.get("OPERATOR_TOKEN", "")
     outq: queue.SimpleQueue = queue.SimpleQueue()
@@ -172,6 +208,10 @@ async def main() -> None:
             try:
                 events = await loop.run_in_executor(None, fetch_events, a.server, secrets["SITE_ID"], token)
                 gw.publish(derive_state(events))
+                blocked, safe = await loop.run_in_executor(None, fetch_policy, a.server, secrets["SITE_ID"], token)
+                if (blocked, safe) != (gw.blocked, gw.safe_mode):
+                    print(f"정책 변경: 차단 {sorted(blocked) or '없음'} · 안전 모드 {'켜짐' if safe else '꺼짐'}", flush=True)
+                gw.update_policy(blocked, safe)
             except (urllib.error.URLError, OSError, KeyError, ValueError) as e:
                 print("서버 조회 실패:", e, flush=True)
             await asyncio.sleep(a.poll)
