@@ -123,7 +123,7 @@ try {
 
     # ── 장면 9: 서버 탐지 · 사고 보고서 ──
     Say '장면 9. 장치 잠금 기준 아래로 천천히 하는 PIN 무차별 대입'
-    Note '15초마다 1번씩 40번 틀린 PIN: 1분에 4번이라 장치는 한 번도 잠기지 않는다'
+    Note '16초마다 1번씩 40번 틀린 PIN: 60초 안에 4번이라 장치는 한 번도 잠기지 않는다'
     Send-Fake 'slow'
     Show-NewDetections
     Show-NewResponses

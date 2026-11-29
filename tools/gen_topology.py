@@ -51,7 +51,7 @@ zone(1070, 70, 410, 360, "④ SCADA 구간 (이 PC 127.0.0.1)")
 zone(590, 730, 890, 190, "⑤ 스마트그리드 스택 (Docker Hub: siuj/smartgrid-flask 등 — 인증 없음)", right=True)
 
 # ① ESP32
-box(45, 110, 280, 130, "ESP32 RTU", ["FreeRTOS 작업 6개 (우선순위로 분리)", "process 4 · input 3 · sound 3", "sensor 2 · env 1(코어0) · net 1 · console 1", "사건 기록 · HMAC 서명 · TLS 전송"])
+box(45, 110, 280, 130, "ESP32 RTU (MicroPython)", ["asyncio 작업 7개: process · input · sound", "sensor · env · net · console", "사건 기록 · HMAC 서명 · TLS 전송", "(Arduino C++ FreeRTOS 원형도 유지)"])
 box(45, 270, 280, 100, "입력 (센서)", ["초음파=수위 · PIR=침입", "DHT22=설비실 온습도", "LM35(가변저항)=모터 온도 · 버튼 4개"])
 box(45, 400, 280, 100, "출력 (장치)", ["서보 2개=출입문 · 유출 밸브", "LED=유입 펌프 · 부저", "LCD 2줄 · 모터 과열 인터록"])
 box(45, 530, 280, 150, "현장 방어 (장치 안)", ["PIN 레이트 리밋 (60초 5회 → 30초 잠금,", "반복 시 2배, 최대 16배)", "수위 급변 · 넘침 · 고갈 경보", "인증 없는 움직임 = INTRUSION", "서명된 업데이트 적용은 미구현"])
