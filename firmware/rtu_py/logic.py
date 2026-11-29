@@ -1,0 +1,343 @@
+# logic.py - 장치의 판단 로직 (하드웨어를 직접 만지지 않는다)
+#
+# 출입통제 · 공정 제어 · 설비실 환경 · 침입 감지 · 사고 기록.
+# 핀을 읽고 쓰는 일은 main.py/hal.py 가 하고, 여기서는 "값을 받아서 무엇을 할지 정하는" 것만 한다.
+# 그래서 이 파일은 PC 의 일반 파이썬에서도 그대로 돌고, tests/ 에서 시험으로 검증한다.
+#
+# 시간은 전부 now(부팅 뒤 밀리초)를 인자로 받는다. 이 파일은 시계를 직접 읽지 않는다 - 시험에서 시간을 마음대로 돌릴 수 있게.
+#
+# 바깥 세상(화면 · 소리 · 문 · 밸브 · 사건 기록)에 일을 시키는 통로가 Effects 다.
+import config
+
+
+class Effects:
+    """로직이 바깥에 일을 시키는 통로. main.py 의 Rtu 가 진짜 하드웨어에 연결해서 쓰고, 시험에서는 기록만 하는 가짜를 쓴다."""
+
+    def log(self, etype, detail):
+        pass
+
+    def sound(self, freq, ms, count):
+        pass
+
+    def door(self, is_open):
+        pass
+
+    def valve(self, is_open):
+        pass
+
+    def pump(self, on):
+        pass
+
+    def led_ok(self, on):
+        pass
+
+    def led_ng(self, on):
+        pass
+
+    def line(self, row, text):
+        pass
+
+
+# ── 사고 기록 ──────────────────────────────────────────
+MAX_TYPE, MAX_DETAIL = 11, 31      # 서버 저장 크기에 맞춰 자른다 (rtu.ino 의 Event 구조와 같은 크기)
+
+
+class EventLog:
+    """사고 기록 - 가장 최근 size 건만 남기는 링 버퍼. 한 건 = (부팅 뒤 ms, 종류, 상세)."""
+
+    def __init__(self, size=50, out=print):
+        self.size, self.out = size, out
+        self.items = []
+
+    def add(self, now_ms, etype, detail):
+        ev = (now_ms, str(etype)[:MAX_TYPE], str(detail)[:MAX_DETAIL])
+        self.items.append(ev)
+        if len(self.items) > self.size:
+            del self.items[0]                       # 가장 오래된 것부터 버린다
+        # 시리얼에도 한 줄 JSON 으로 남긴다 (영상 · 디버깅에서 바로 보이게)
+        self.out('EVENT {"t":%d,"type":"%s","detail":"%s"}' % (now_ms // 1000, ev[1], ev[2]))
+        return ev
+
+    def dump_lines(self):
+        """콘솔 명령 `log` 의 출력 - 가장 오래된 것부터 T+분:초 순서로."""
+        lines = ["=== 사고 기록 %d건 ===" % len(self.items)]
+        for ms, etype, detail in self.items:
+            lines.append("T+%02d:%02d  %-10s %s" % (ms // 60000, (ms // 1000) % 60, etype, detail))
+        return lines
+
+
+# ── 출입통제 ────────────────────────────────────────────
+class AccessControl:
+    """조작반 PIN 으로 문을 여는 상태 기계.
+
+    LOCKED(잠김) --PIN 맞음--> OPEN(열림, OPEN_MS 뒤 자동 잠김)
+    LOCKED --60초 안에 5번 틀림--> LOCKOUT(잠금: 30초, 반복하면 2배씩 최대 16배) --시간 끝--> LOCKED
+    """
+
+    LOCKED, OPEN, LOCKOUT = 0, 1, 2
+
+    def __init__(self, fx, cfg=config):
+        self.fx, self.c = fx, cfg
+        self.state = self.LOCKED
+        self.state_until = 0
+        self.msg_until = None            # "DENIED" 같은 짧은 메시지를 지울 시각 (없으면 None)
+        self.entered = ""                # 지금까지 누른 숫자
+        self.fail_times = [0] * cfg.FAIL_LIMIT   # 최근 실패 시각 (원형 버퍼)
+        self.fail_idx = 0
+        self.fail_count = 0
+        self.lockout_count = 0           # 지금까지 잠긴 횟수 (잠금 시간을 늘리는 데 쓴다)
+        self.last_auth_at = None         # 마지막으로 PIN 이 맞은 시각 (침입 감지가 읽는다)
+        self.door_open = False
+        self._last_draw = 0
+
+    def start(self):
+        self.show_input()
+
+    def show_input(self):
+        """LCD 1줄에 입력한 자릿수만큼 * 를 보여 준다 (PIN 값 자체는 화면에 안 보인다)."""
+        stars = "".join("*" if i < len(self.entered) else "_" for i in range(self.c.PW_LEN))
+        self.fx.line(0, "PIN " + stars)
+
+    def _check_password(self):
+        # 끝까지 비교한다 - 처음 틀린 자리에서 멈추면 응답 시간으로 몇 번째 자리까지 맞았는지 추측할 수 있다
+        diff = 0
+        for a, b in zip(self.entered, self.c.PASSWORD):
+            diff |= ord(a) ^ ord(b)
+        return diff == 0 and len(self.entered) == len(self.c.PASSWORD)
+
+    def recent_failures(self, now):
+        """최근 FAIL_WINDOW(60초) 안의 PIN 실패 횟수 - 오래된 실패는 세지 않는다."""
+        return sum(1 for i in range(self.fail_count) if now - self.fail_times[i] <= self.c.FAIL_WINDOW)
+
+    def _wrong(self, now):
+        """PIN 이 틀렸을 때: 실패 시각을 적고 FAIL 을 기록한다. 60초 안에 FAIL_LIMIT 번이면 LOCKOUT 으로 간다."""
+        c = self.c
+        self.fail_times[self.fail_idx] = now
+        self.fail_idx = (self.fail_idx + 1) % c.FAIL_LIMIT
+        if self.fail_count < c.FAIL_LIMIT:
+            self.fail_count += 1
+        n = self.recent_failures(now)
+        self.fx.log("FAIL", "%d/%d in 60s" % (n, c.FAIL_LIMIT))
+        self.fx.led_ng(True)
+        if n >= c.FAIL_LIMIT:
+            dur = c.LOCKOUT_BASE << min(self.lockout_count, 4)    # 30초 -> 60 -> 120 -> 240 -> 480초
+            self.lockout_count += 1
+            self.state = self.LOCKOUT
+            self.state_until = now + dur
+            self.fail_count = 0
+            self.fail_idx = 0
+            self.fx.log("LOCKOUT", "#%d %ds" % (self.lockout_count, dur // 1000))
+            self.fx.sound(1000, 150, 3)
+        else:
+            self.fx.sound(300, 300, 1)
+            self.fx.line(0, "DENIED %d/%d" % (n, c.FAIL_LIMIT))
+            self.msg_until = now + c.MSG_MS
+
+    def key(self, key, now):
+        """버튼 하나(1~4)가 눌렸을 때."""
+        c = self.c
+        if self.state == self.LOCKOUT:                       # 잠금 중에는 입력을 무시하고 기록만 남긴다
+            self.fx.log("KEY_LOCKED", "input during lockout")
+            self.fx.sound(200, 80, 1)
+            return
+        if self.state == self.OPEN:
+            return
+        if self.msg_until is not None:                       # 메시지가 떠 있으면 지우고 새 입력을 받는다
+            self.msg_until = None
+            self.fx.led_ng(False)
+        self.fx.sound(1500, 30, 1)
+        self.entered += str(key)
+        self.show_input()
+        if len(self.entered) < c.PW_LEN:
+            return
+        if self._check_password():
+            self.state = self.OPEN
+            self.state_until = now + c.OPEN_MS
+            self.fail_count = 0
+            self.fail_idx = 0
+            self.last_auth_at = now
+            self.door_open = True
+            self.fx.log("OPEN", "pin ok")
+            self.fx.door(True)
+            self.fx.led_ok(True)
+            self.fx.sound(2000, 100, 1)
+            self.fx.line(0, "DOOR OPEN")
+        else:
+            self._wrong(now)
+        self.entered = ""
+
+    def tick(self, now):
+        """시간이 지나서 일어나는 일: 메시지 지우기 · 문 자동 잠김 · 잠금 해제와 남은 시간 표시."""
+        c = self.c
+        if self.msg_until is not None and now >= self.msg_until:
+            self.msg_until = None
+            self.fx.led_ng(False)
+            self.show_input()
+        if self.state == self.OPEN and now >= self.state_until:
+            self.state = self.LOCKED
+            self.door_open = False
+            self.fx.door(False)
+            self.fx.led_ok(False)
+            self.fx.log("CLOSE", "auto lock")
+            self.show_input()
+        if self.state == self.LOCKOUT:
+            if now >= self.state_until:
+                self.state = self.LOCKED
+                self.fx.led_ng(False)
+                self.fx.log("UNLOCK", "lockout ended")
+                self.show_input()
+            elif now - self._last_draw > 1000:               # 1초마다 남은 시간을 갱신
+                self._last_draw = now
+                self.fx.line(0, "LOCKED %ds" % ((self.state_until - now) // 1000 + 1))
+
+
+# ── 공정 제어 ───────────────────────────────────────────
+class Process:
+    """수위 -> 밸브 · 펌프 자동 제어, 경보, 급변 감지, 모터 과열 인터록. 공정 작업이 200ms 마다 step() 을 부른다."""
+
+    def __init__(self, fx, cfg=config):
+        self.fx, self.c = fx, cfg
+        self.valve_open = False
+        self.pump_on = False
+        self.interlock = False           # 모터 과열로 펌프 강제 정지 중
+        self.hh_active = False           # 넘침 경보가 켜져 있는가
+        self.ll_active = False           # 고갈 경보
+        self.sensor_err = False
+        self.last_level = -1
+        self.last_level_at = 0
+        self.jump_start = None           # 급변 묶음이 시작된 시각 (없으면 None)
+        self.jump_count = 0
+        self.jump_max = 0
+        self.last_line = ""              # LCD 2줄 - 바뀔 때만 다시 쓴다
+        self.level_now = -1
+        self.motor_now = None
+
+    def step(self, dist_cm, motor_c, now):
+        """dist_cm: 초음파 거리(echo 없음이면 음수), motor_c: 모터 온도."""
+        c, fx = self.c, self.fx
+        if dist_cm < 0:                                      # 센서가 응답이 없다
+            if not self.sensor_err:                          # 들어갈 때 한 번만 기록
+                fx.log("SENSOR_ERR", "level sensor no echo")
+                fx.line(1, "LEVEL SENSOR ERR")
+                self.last_line = ""                          # 회복하면 2줄을 다시 쓰게
+            self.sensor_err = True
+            fx.pump(False)                                   # 안전 쪽으로: 수위를 모르면 펌프를 끈다 (넘침 방지)
+            return
+
+        self.sensor_err = False
+        level = max(0, min(c.TANK_CM - int(dist_cm), c.TANK_CM))   # 센서는 위에 있어서 수위 = 깊이 - 거리
+        self.level_now = level
+
+        # 변화 속도 - 물리적으로 불가능하게 빠르면 센서 조작이나 누수를 의심한다.
+        # 슬라이더를 끌면 몇 초에 급변이 수십 건 나와 전송 큐가 찼던 경험이 있어서, 첫 급변만 바로 기록하고
+        # 이후 JUMP_WINDOW_MS 동안은 세기만 하다가 한 줄로 묶는다.
+        if self.last_level >= 0 and now > self.last_level_at:
+            rate = abs(level - self.last_level) * 1000 // (now - self.last_level_at)
+            if rate > c.JUMP_CM_PER_S:
+                if self.jump_start is None:
+                    fx.log("LEVEL_JUMP", "%d->%dcm %dcm/s" % (self.last_level, level, rate))
+                    self.jump_start, self.jump_count, self.jump_max = now, 0, 0
+                else:
+                    self.jump_count += 1
+                    self.jump_max = max(self.jump_max, rate)
+        if self.jump_start is not None and now - self.jump_start >= c.JUMP_WINDOW_MS:
+            if self.jump_count > 0:
+                fx.log("LEVEL_JUMP", "+%d in 10s max %dcm/s" % (self.jump_count, self.jump_max))
+            self.jump_start = None
+        self.last_level, self.last_level_at = level, now
+
+        # 자동 제어 (히스테리시스: HIGH 와 LOW 사이에서는 지금 상태를 유지한다)
+        if level >= c.LEVEL_HIGH and (not self.valve_open or self.pump_on):
+            self.valve_open, self.pump_on = True, False
+            fx.log("CONTROL", "L%d valve open pump off" % level)
+        elif level <= c.LEVEL_LOW and (self.valve_open or not self.pump_on):
+            self.valve_open, self.pump_on = False, True
+            fx.log("CONTROL", "L%d valve shut pump on" % level)
+
+        # 인터록: 모터가 뜨거우면 제어 판단과 상관없이 펌프를 끈다 (식을 때까지)
+        self.motor_now = motor_c
+        if not self.interlock and motor_c >= c.MOTOR_HOT_C:
+            self.interlock = True
+            fx.log("INTERLOCK", "motor %.0fC pump forced off" % motor_c)
+            fx.sound(1500, 400, 3)
+        elif self.interlock and motor_c <= c.MOTOR_RESET_C:
+            self.interlock = False
+            fx.log("INTERLOCK", "motor %.0fC pump allowed" % motor_c)
+
+        fx.valve(self.valve_open)
+        fx.pump(self.pump_on and not self.interlock)
+
+        # 공정 경보 - 들어갈 때 한 번, ALARM_DEADBAND 만큼 되돌아와야 해제 (경계에서 같은 경보가 거듭 울리는 것을 막는다)
+        if level >= c.LEVEL_HH and not self.hh_active:
+            fx.log("ALARM", "HH %dcm overflow risk" % level)
+            fx.sound(1800, 300, 2)
+            self.hh_active = True
+        elif self.hh_active and level < c.LEVEL_HH - c.ALARM_DEADBAND:
+            self.hh_active = False
+        if level <= c.LEVEL_LL and not self.ll_active:
+            fx.log("ALARM", "LL %dcm tank low" % level)
+            fx.sound(500, 300, 2)
+            self.ll_active = True
+        elif self.ll_active and level > c.LEVEL_LL + c.ALARM_DEADBAND:
+            self.ll_active = False
+
+        # LCD 는 I2C 라 느리다 - 매번 다시 쓰지 않고 내용이 바뀔 때만 쓴다 (공정 주기가 늘어나지 않게)
+        pump_txt = "IL" if self.interlock else ("ON" if self.pump_on else "OF")     # IL = 인터록으로 정지
+        line2 = "L%3d V%s P%s" % (level, "OPN" if self.valve_open else "SHT", pump_txt)
+        if line2 != self.last_line:
+            fx.line(1, line2)
+            self.last_line = line2
+
+
+# ── 설비실 환경 ─────────────────────────────────────────
+class Environment:
+    """설비실 온습도(DHT22) 판정: 과열 · 결로. 읽기 실패는 연속 DHT_FAIL_LOG_AFTER 번일 때만 기록한다."""
+
+    def __init__(self, fx, cfg=config):
+        self.fx, self.c = fx, cfg
+        self.fails = 0
+        self.err_active = self.hot_active = self.humid_active = False
+        self.temp_now = None
+        self.hum_now = None
+
+    def read_failed(self):
+        self.fails += 1
+        if self.fails == self.c.DHT_FAIL_LOG_AFTER:
+            self.fx.log("SENSOR_ERR", "dht %d reads failed" % self.fails)
+            self.err_active = True
+
+    def read_ok(self, t, h):
+        fx, c = self.fx, self.c
+        if self.err_active:
+            fx.log("SENSOR_OK", "dht recovered")
+        self.fails = 0
+        self.err_active = False
+        self.temp_now, self.hum_now = t, h
+        hot, humid = t >= c.ENV_HOT_C, h >= c.ENV_HUMID_PCT
+        if hot and not self.hot_active:
+            fx.log("ENV_HOT", "room %.1fC overheat" % t)
+            fx.sound(1200, 200, 2)
+        if humid and not self.humid_active:
+            fx.log("ENV_HUMID", "room %.0f%% humid" % h)
+            fx.sound(900, 200, 2)
+        self.hot_active, self.humid_active = hot, humid
+
+
+# ── 침입 감지 ───────────────────────────────────────────
+class Intrusion:
+    """PIR 로 움직임을 본다. 문이 열려 있거나 PIN 인증 직후(AUTH_GRACE_MS)면 정상 출입, 아니면 침입."""
+
+    def __init__(self, fx, access, cfg=config):
+        self.fx, self.access, self.c = fx, access, cfg
+        self.last_motion = False
+
+    def poll(self, motion, now):
+        if motion and not self.last_motion:                  # 움직임이 새로 시작될 때 한 번만 판단
+            auth = self.access.last_auth_at
+            authorized = self.access.door_open or (auth is not None and now - auth <= self.c.AUTH_GRACE_MS)
+            if authorized:
+                self.fx.log("MOTION", "after pin auth")
+            else:
+                self.fx.log("INTRUSION", "motion without pin auth")
+                self.fx.sound(2500, 200, 5)
+        self.last_motion = motion

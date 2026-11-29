@@ -3,6 +3,7 @@
 *.env
 secrets/
 firmware/**/secrets.h
+firmware/**/rtu_secrets.py
 
 # 빌드 산출물
 build/
@@ -12,3 +13,6 @@ firmware/**/build/
 
 __pycache__/
 *.pyc
+
+# 작업 도구의 실행 상태 (커밋 대상 아님)
+.omc/

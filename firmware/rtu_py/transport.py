@@ -1,0 +1,179 @@
+# transport.py - 서버로 실제 HTTPS 요청을 보내는 부분 (Wi-Fi 연결 · 시각 맞춤 · TLS · HTTP)
+# MicroPython 전용이다 (network · ssl · ntptime). "무엇을 다시 보낼지"는 netclient.py 가 정하고, 여기는 "한 번 보내는 일"만 한다.
+#
+# 서버 계약 (server/app/security.py):
+#   POST {SERVER_URL}/api/v1/sites/{SITE_ID}/events   본문 {"events":[{"t","type","detail"}, ...]}
+#   Authorization: Bearer 토큰 / X-Timestamp: 유닉스 초 / X-Seq: 계속 커지는 번호 / X-Signature: HMAC-SHA256 (sign.py)
+#
+# 연결 재사용: TLS 핸드셰이크는 느리다 (Wokwi 시뮬레이터에서 11~12초 걸렸고 터널이 약 17초에 끊는다).
+# 그래서 한 번 맺은 연결을 계속 쓴다 (HTTP keep-alive). 사건이 없을 때는 NET_KEEPALIVE_MS 마다 /healthz 로 연결을 살려 둔다.
+#
+# 이 파일은 asyncio 스트림을 쓴다 - 기다리는 동안 다른 작업(수위 제어 · 입력)이 돈다.
+# 한계: 핸드셰이크의 암호 계산(C 코드) 자체는 한 번에 끝까지 돈다. 그 시간 동안은 다른 작업도 멈춘다 (STAT 의 gap 으로 측정).
+import binascii
+
+import config
+import sign
+from compat import asyncio, sleep_ms, unix_time
+
+NTP_MIN_VALID = 1700000000      # 이 값보다 작으면 시각이 아직 안 맞은 것 (2023-11)
+
+
+def parse_url(url):
+    """'https://host[:port]' -> (host, port, tls)."""
+    url = url.strip().rstrip("/")
+    tls = url.startswith("https://")
+    if not (tls or url.startswith("http://")):
+        raise ValueError("SERVER_URL 은 https:// 또는 http:// 로 시작해야 한다")
+    hostport = url.split("://", 1)[1]
+    if ":" in hostport:
+        host, port = hostport.rsplit(":", 1)
+        return host, int(port), tls
+    return hostport, (443 if tls else 80), tls
+
+
+class HttpsTransport:
+    def __init__(self, secrets, stats, now_ms, out=print, cfg=config):
+        # now_ms: 사건 시각과 같은 시계(부팅 뒤 ms)를 돌려주는 함수. 시계가 둘이면 서버에 보내는 사건 시각이 어긋난다.
+        self.s, self.stats, self.now_ms, self.out, self.c = secrets, stats, now_ms, out, cfg
+        self.real = True
+        self.host, self.port, self.tls = parse_url(secrets.SERVER_URL)
+        self.reader = self.writer = None
+        self.seq = 0                 # 첫 시각 맞춤 때 유닉스 초 x 1000 에서 시작 -> 재부팅해도 계속 커진다
+        self.wlan = None
+
+    # ── Wi-Fi + 시각 ──
+    async def ensure(self):
+        """Wi-Fi 연결과 NTP 시각 맞춤을 보장한다. 둘 다 되면 True. 서명 시각이 맞아야 서버가 받는다."""
+        import network
+        if self.wlan is None:
+            self.wlan = network.WLAN(network.STA_IF)
+            self.wlan.active(True)
+        if not self.wlan.isconnected():
+            self.wlan.connect(self.s.WIFI_SSID, self.s.WIFI_PASS)
+            for _ in range(200):                           # 최대 20초
+                if self.wlan.isconnected():
+                    break
+                await sleep_ms(100)
+            if not self.wlan.isconnected():
+                self.out("NET wifi 연결 실패 - 다시 시도")
+                return False
+            self.out("NET wifi 연결 ip=%s" % self.wlan.ifconfig()[0])
+            await self._sync_time()
+        if unix_time() < NTP_MIN_VALID:
+            await self._sync_time()
+        if unix_time() < NTP_MIN_VALID:
+            self.out("NET 시각 맞춤(NTP) 실패 - 다시 시도")
+            return False
+        if self.seq == 0:
+            self.seq = unix_time() * 1000
+        return True
+
+    async def _sync_time(self):
+        import ntptime
+        for _ in range(5):
+            try:
+                ntptime.settime()                          # 이 호출은 UDP 응답을 잠깐 기다린다 (짧은 블로킹)
+                return
+            except OSError:
+                await sleep_ms(500)
+
+    async def resync_time(self):
+        await self._sync_time()
+
+    # ── 연결 ──
+    def _tls_context(self):
+        import ssl
+        import ca_roots
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        ctx.verify_mode = ssl.CERT_REQUIRED               # 서버 인증서를 반드시 확인한다 (가짜 서버에 사건을 못 보내게)
+        for b64 in ca_roots.CA_ROOTS_B64:                  # 신뢰 목록: 중간 인증서 + 루트 CA (공개 인증서)
+            ctx.load_verify_locations(cadata=binascii.a2b_base64(b64))
+        return ctx
+
+    async def _connect(self):
+        ctx = self._tls_context() if self.tls else None
+        self.reader, self.writer = await asyncio.wait_for(
+            asyncio.open_connection(self.host, self.port, ssl=ctx, server_hostname=self.host if self.tls else None), 30)
+        self.stats.conn_new += 1
+
+    def _drop(self):
+        """연결을 닫는다 - 오류 뒤에 반쯤 깨진 연결을 다시 쓰지 않게."""
+        try:
+            if self.writer is not None:
+                self.writer.close()
+        except Exception:
+            pass
+        self.reader = self.writer = None
+
+    # ── 요청 한 번 ──
+    async def _request(self, method, path, body=None, headers=None):
+        """HTTP 요청 하나. 돌려주는 값 = HTTP 상태 (음수 = 연결 실패). 연결이 살아 있으면 재사용한다."""
+        fresh = self.writer is None
+        try:
+            if fresh:
+                await self._connect()
+            head = "%s %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: reservoir-rtu-py/1\r\nConnection: keep-alive\r\n" % (
+                method, path, self.host)
+            for k, v in (headers or {}).items():
+                head += "%s: %s\r\n" % (k, v)
+            if body is not None:
+                head += "Content-Type: application/json\r\nContent-Length: %d\r\n" % len(body)
+            self.writer.write(head.encode() + b"\r\n" + (body or b""))
+            await self.writer.drain()
+            return await self._read_response()
+        except Exception as e:
+            self.out("NET 연결 오류 %s (%s): %s" % ("새 연결" if fresh else "재사용 연결", type(e).__name__, e))
+            self._drop()                                   # 다음에는 새로 맺는다
+            return -1
+
+    async def _read_response(self):
+        """응답 상태와 본문을 끝까지 읽는다 (본문을 다 읽어야 같은 연결로 다음 요청을 보낼 수 있다)."""
+        status_line = await asyncio.wait_for(self.reader.readline(), 20)
+        parts = status_line.split(None, 2)
+        if len(parts) < 2:
+            raise OSError("빈 응답")
+        status = int(parts[1])
+        length, chunked, close = 0, False, False
+        while True:
+            line = await self.reader.readline()
+            if line in (b"\r\n", b"\n", b""):
+                break
+            name, _, value = line.decode().partition(":")
+            name, value = name.strip().lower(), value.strip().lower()
+            if name == "content-length":
+                length = int(value)
+            elif name == "transfer-encoding" and "chunked" in value:
+                chunked = True
+            elif name == "connection" and "close" in value:
+                close = True
+        if chunked:
+            while True:
+                size = int((await self.reader.readline()).strip() or b"0", 16)
+                if size == 0:
+                    await self.reader.readline()
+                    break
+                await self.reader.readexactly(size)
+                await self.reader.readline()
+        elif length:
+            await self.reader.readexactly(length)
+        if close:                                          # 서버가 연결을 닫겠다고 하면 우리도 닫는다
+            self._drop()
+        return status
+
+    # ── netclient 가 부르는 일 ──
+    async def post_events(self, batch):
+        self.seq += 1                                      # 다시 보낼 때도 새 번호 · 새 시각 · 새 서명
+        ts = unix_time()
+        body = sign.build_body(batch, ts, self.now_ms())
+        headers = {"Authorization": "Bearer " + self.s.DEVICE_TOKEN, "X-Timestamp": str(ts), "X-Seq": str(self.seq),
+                   "X-Signature": sign.sign_request(self.s.DEVICE_SECRET, ts, self.seq, body)}
+        return await self._request("POST", "/api/v1/sites/%s/events" % self.s.SITE_ID, body, headers)
+
+    async def keepalive(self):
+        """사건이 없을 때 연결을 살려 둔다. 실패하면 조용히 연결을 버린다 (다음 사건 때 새로 맺음)."""
+        if self.writer is None:
+            return
+        if await self._request("GET", "/healthz") == 200:
+            self.stats.pings += 1
+
