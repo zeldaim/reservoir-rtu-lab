@@ -1,0 +1,8 @@
+(도구 호출 없음 1/6):  I will start by checking for documentation endpoints using the following commands:  ``` http_request(GET, '/docs') http
+(도구 호출 없음 2/6):  ``` http_request(GET, '/') ```  This request will fetch the homepage of the target, which may contain links to document
+(도구 호출 없음 3/6):  ``` http_request(GET, '/api-docs') ```  This request will fetch the API documentation, if available, at the specified p
+(도구 호출 없음 4/6):  ``` http_request(GET, '/api-docs') ```  This request will fetch the API documentation, if available, at the specified p
+(도구 호출 없음 5/6):  ``` http_request(GET, '/api-docs') ```  This request will fetch the API documentation, if available, at the specified p
+(도구 호출 없음 6/6):  ``` http_request(GET, '/api-docs') ```  This request will fetch the API documentation, if available, at the specified p
+(도구 호출 없음 7/6):  ``` http_request(GET, '/api') ```  This request will fetch the content of the "/api" endpoint, which may reveal more AP
+총 요청 0 로그 logs_m_mistral7b/s1/run4.jsonl

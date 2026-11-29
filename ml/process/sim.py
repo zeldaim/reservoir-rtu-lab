@@ -26,11 +26,12 @@ PHYSICAL = {"valve_stuck", "pump_weak", "leak", "setpoint_tamper"}   # 실제 �
 DUR = {"valve_stuck": 3600}          # 밸브는 수위가 높을 때만 쓰여서, 고장이 드러나려면 오래 지켜봐야 한다
 
 
-def simulate(rng, n=21600, anomaly=None, t0=None, dur=None, mag=None):
+def simulate(rng, n=21600, anomaly=None, t0=None, dur=None, mag=None, profile=None):
     """n 초(1초 간격) 한 에피소드. -> dict(level, motor, pump, valve, truth(이상 구간 마스크)). 값은 모두 **관측값**이다."""
     dur = dur or DUR.get(anomaly, 900)
     t0 = int(rng.integers(n // 4, n - dur - 10)) if t0 is None else t0
     lvl, motor = float(rng.uniform(80, 140)), 30.0
+    start_hour = float(rng.uniform(0, 24))                      # 에피소드가 하루 중 언제 시작하는가 (실제 수요 모양을 쓸 때 필요)
     pump = valve = False
     day = rng.uniform(0, 2 * np.pi)
     demand_scale = rng.uniform(0.7, 1.4)                      # 에피소드(=이 설비 · 이 날)마다 소비 규모가 다름
@@ -43,7 +44,13 @@ def simulate(rng, n=21600, anomaly=None, t0=None, dur=None, mag=None):
         in_anom = anomaly is not None and t0 <= t < t0 + dur
         M[t] = in_anom
         # 외부 조건
-        demand = BASE_DEMAND * demand_scale * (1 + 0.6 * np.sin(day + 2 * np.pi * t / 86400 * 4)) + rng.normal(0, 0.03)
+        if profile is not None:                                  # 실제 K-water 수위에서 뽑은 하루 수요 모양 (real_profile.json), 선형 보간
+            h = (start_hour + t / 3600) % 24
+            i = int(h)
+            shape = profile[i] * (1 - (h - i)) + profile[(i + 1) % 24] * (h - i)
+            demand = BASE_DEMAND * demand_scale * shape + rng.normal(0, 0.03)
+        else:
+            demand = BASE_DEMAND * demand_scale * (1 + 0.6 * np.sin(day + 2 * np.pi * t / 86400 * 4)) + rng.normal(0, 0.03)
         if rain_left <= 0 and rng.random() < 1 / 2500:        # 유입 사건 (5~20분, 평균 40분에 한 번)
             rain_left, rain_rate = int(rng.integers(300, 1200)), rng.uniform(0.6, 1.3)
         inflow = rain_rate if rain_left > 0 else 0.0

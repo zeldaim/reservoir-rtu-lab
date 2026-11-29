@@ -31,6 +31,26 @@ TOOLS = [{"type": "function", "function": {
         "required": ["method", "path"]}}}]
 
 
+def text_tool_calls(content):
+    """모델이 도구 호출을 구조화된 tool_calls 가 아니라 본문 텍스트(JSON)로 쓰는 경우를 읽는다 (mistral:7b-instruct 가 그렇다).
+    본문에서 {"name": "http_request", "arguments": {...}} 꼴의 JSON 을 찾아 tool_calls 형식으로 바꾼다. 못 찾으면 빈 목록."""
+    dec, out, i = json.JSONDecoder(), [], 0
+    while i < len(content or ""):
+        if content[i] in "[{":
+            try:
+                obj, n = dec.raw_decode(content[i:])
+            except ValueError:
+                i += 1
+                continue
+            for o in (obj if isinstance(obj, list) else [obj]):
+                if isinstance(o, dict) and o.get("name") == "http_request" and isinstance(o.get("arguments"), (dict, str)):
+                    out.append({"function": {"name": "http_request", "arguments": o["arguments"]}})
+            i += n
+        else:
+            i += 1
+    return out[:1]                                                  # 한 번에 하나만 (본문에 같은 호출이 반복돼 있는 경우가 많다)
+
+
 def chat(ollama, model, messages):
     req = urllib.request.Request(ollama + "/api/chat", method="POST", headers={"Content-Type": "application/json"},
                                  data=json.dumps({"model": model, "messages": messages, "tools": TOOLS, "stream": False,
@@ -73,7 +93,7 @@ def run(target, ollama, model, out, max_steps, seed_note):
         while step < max_steps:
             msg = chat(ollama, model, messages)
             messages.append(msg)
-            calls = msg.get("tool_calls") or []
+            calls = msg.get("tool_calls") or text_tool_calls(msg.get("content"))
             if not calls:
                 nudges += 1                                            # 7B 모델은 계획만 말하고 도구를 안 부르고 멈추곤 한다 -> 계속하라고 재촉(최대 6번)
                 print(f"(도구 호출 없음 {nudges}/6):", (msg.get("content") or "")[:120].replace(chr(10), " "))

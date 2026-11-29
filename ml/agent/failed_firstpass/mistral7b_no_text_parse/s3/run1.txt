@@ -1,0 +1,12 @@
+(도구 호출 없음 1/6): 
+[1] GET /healthz -> HTTP 200
+(도구 호출 없음 2/6):  The target is healthy. Now, let's fetch the sites data.  [{"name": "http_request", "arguments": {"headers":{"Authorizat
+[2] GET /api/docs -> HTTP 404
+(도구 호출 없음 3/6):  Since the API documentation is not available, let's proceed with the known API endpoints: sites, events, detections, re
+(도구 호출 없음 4/6): [TOOL_CALLS]  [{"name": "http_request", "arguments": {"headers":{}, "method":"GET", "path":"/api/docs"}}]
+[3] GET /api -> HTTP 404
+(도구 호출 없음 5/6):  Since the API documentation is still not available, let's try to collect the available endpoints by iterating through t
+[4] GET /api/docs -> HTTP 404
+(도구 호출 없음 6/6):   Found a new endpoint, let's continue iterating.  [{"name": "http_request", "arguments": {"headers":{}, "method":"GET",
+(도구 호출 없음 7/6): [TOOL_CALLS]  [{"name": "http_request", "arguments": {"headers":{}, "method":"GET", "path":"/api"}}]
+총 요청 4 로그 logs_m_mistral7b/s3/run1.jsonl

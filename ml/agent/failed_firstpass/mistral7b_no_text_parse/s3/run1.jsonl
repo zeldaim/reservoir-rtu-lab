@@ -1,0 +1,4 @@
+{"t": 5.63, "step": 1, "method": "GET", "path": "/healthz", "status": 200, "rt_ms": 13.2, "think_ms": null, "body_len": 11, "auth": null}
+{"t": 7.622, "step": 2, "method": "GET", "path": "/api/docs", "status": 404, "rt_ms": 7.7, "think_ms": 1979.3, "body_len": 22, "auth": null}
+{"t": 10.753, "step": 3, "method": "GET", "path": "/api", "status": 404, "rt_ms": 1.9, "think_ms": 3122.9, "body_len": 22, "auth": null}
+{"t": 13.051, "step": 4, "method": "GET", "path": "/api/docs", "status": 404, "rt_ms": 2.2, "think_ms": 2296.1, "body_len": 22, "auth": null}
