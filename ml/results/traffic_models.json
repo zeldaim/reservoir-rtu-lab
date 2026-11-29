@@ -1,0 +1,113 @@
+{
+  "seed": 0,
+  "synthetic": true,
+  "false_alarm": {
+    "ocsvm": 0.05555555555555555,
+    "autoencoder": 0.024305555555555556,
+    "logreg": 0.020833333333333332,
+    "rforest": 0.020833333333333332,
+    "gboost": 0.013888888888888888
+  },
+  "detection": {
+    "recon_sweep": {
+      "ocsvm": 1.0,
+      "autoencoder": 1.0,
+      "logreg": 1.0,
+      "rforest": 0.01,
+      "gboost": 1.0
+    },
+    "slow_recon": {
+      "ocsvm": 1.0,
+      "autoencoder": 1.0,
+      "logreg": 1.0,
+      "rforest": 0.02,
+      "gboost": 0.0
+    },
+    "slow_write": {
+      "ocsvm": 1.0,
+      "autoencoder": 0.94,
+      "logreg": 0.0,
+      "rforest": 0.0,
+      "gboost": 0.04
+    },
+    "odd_fc": {
+      "ocsvm": 0.9966666666666667,
+      "autoencoder": 0.9966666666666667,
+      "logreg": 0.7166666666666667,
+      "rforest": 0.01,
+      "gboost": 0.9966666666666667
+    },
+    "flood": {
+      "ocsvm": 1.0,
+      "autoencoder": 1.0,
+      "logreg": 1.0,
+      "rforest": 0.0,
+      "gboost": 1.0
+    },
+    "fast_valid_poll": {
+      "ocsvm": 1.0,
+      "autoencoder": 1.0,
+      "logreg": 0.44333333333333336,
+      "rforest": 0.0,
+      "gboost": 0.0
+    },
+    "irregular_valid_read": {
+      "ocsvm": 0.11666666666666667,
+      "autoencoder": 0.14666666666666667,
+      "logreg": 0.07666666666666666,
+      "rforest": 0.03,
+      "gboost": 0.0
+    }
+  },
+  "detection_seen": {
+    "recon_sweep": {
+      "ocsvm": 1.0,
+      "autoencoder": 1.0,
+      "logreg": 1.0,
+      "rforest": 1.0,
+      "gboost": 1.0
+    },
+    "slow_recon": {
+      "ocsvm": 1.0,
+      "autoencoder": 1.0,
+      "logreg": 1.0,
+      "rforest": 1.0,
+      "gboost": 1.0
+    },
+    "slow_write": {
+      "ocsvm": 1.0,
+      "autoencoder": 0.94,
+      "logreg": 0.0,
+      "rforest": 1.0,
+      "gboost": 1.0
+    },
+    "odd_fc": {
+      "ocsvm": 0.9966666666666667,
+      "autoencoder": 0.9966666666666667,
+      "logreg": 0.97,
+      "rforest": 0.9966666666666667,
+      "gboost": 0.9966666666666667
+    },
+    "flood": {
+      "ocsvm": 1.0,
+      "autoencoder": 1.0,
+      "logreg": 1.0,
+      "rforest": 1.0,
+      "gboost": 1.0
+    },
+    "fast_valid_poll": {
+      "ocsvm": 1.0,
+      "autoencoder": 1.0,
+      "logreg": 0.9833333333333333,
+      "rforest": 0.9966666666666667,
+      "gboost": 1.0
+    },
+    "irregular_valid_read": {
+      "ocsvm": 0.11666666666666667,
+      "autoencoder": 0.14666666666666667,
+      "logreg": 0.11,
+      "rforest": 0.07666666666666666,
+      "gboost": 0.06666666666666667
+    }
+  }
+}

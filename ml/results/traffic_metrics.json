@@ -1,0 +1,108 @@
+{
+  "seed": 0,
+  "synthetic": true,
+  "normal_test_windows": 288,
+  "window_s": 60.0,
+  "features": [
+    "n_req",
+    "frac_write",
+    "n_fc",
+    "n_addr",
+    "max_addr",
+    "frac_oob",
+    "iat_mean",
+    "iat_cv",
+    "frac_exc",
+    "qty_mean"
+  ],
+  "alert_quantile": 0.99,
+  "false_alarm": {
+    "ml_iforest": 0.020833333333333332,
+    "ml_lof": 0.052083333333333336,
+    "ml_ensemble": 0.027777777777777776,
+    "rule_write": 0.0,
+    "rule_addr": 0.0,
+    "rule_rate": 0.03125,
+    "rule_all": 0.03125,
+    "rule_all+ensemble": 0.059027777777777776
+  },
+  "detection": {
+    "recon_sweep": {
+      "ml_iforest": 1.0,
+      "ml_lof": 1.0,
+      "ml_ensemble": 1.0,
+      "rule_write": 0.0,
+      "rule_addr": 1.0,
+      "rule_rate": 1.0,
+      "rule_all": 1.0,
+      "rule_all+ensemble": 1.0,
+      "n": 300
+    },
+    "slow_recon": {
+      "ml_iforest": 0.09333333333333334,
+      "ml_lof": 1.0,
+      "ml_ensemble": 1.0,
+      "rule_write": 0.0,
+      "rule_addr": 1.0,
+      "rule_rate": 0.0,
+      "rule_all": 1.0,
+      "rule_all+ensemble": 1.0,
+      "n": 300
+    },
+    "slow_write": {
+      "ml_iforest": 0.7866666666666666,
+      "ml_lof": 1.0,
+      "ml_ensemble": 0.9466666666666667,
+      "rule_write": 1.0,
+      "rule_addr": 0.0,
+      "rule_rate": 0.0,
+      "rule_all": 1.0,
+      "rule_all+ensemble": 1.0,
+      "n": 300
+    },
+    "odd_fc": {
+      "ml_iforest": 0.0,
+      "ml_lof": 1.0,
+      "ml_ensemble": 0.0,
+      "rule_write": 1.0,
+      "rule_addr": 0.0,
+      "rule_rate": 0.0,
+      "rule_all": 1.0,
+      "rule_all+ensemble": 1.0,
+      "n": 300
+    },
+    "flood": {
+      "ml_iforest": 1.0,
+      "ml_lof": 1.0,
+      "ml_ensemble": 1.0,
+      "rule_write": 0.0,
+      "rule_addr": 0.0,
+      "rule_rate": 1.0,
+      "rule_all": 1.0,
+      "rule_all+ensemble": 1.0,
+      "n": 300
+    },
+    "fast_valid_poll": {
+      "ml_iforest": 1.0,
+      "ml_lof": 1.0,
+      "ml_ensemble": 1.0,
+      "rule_write": 0.0,
+      "rule_addr": 0.0,
+      "rule_rate": 1.0,
+      "rule_all": 1.0,
+      "rule_all+ensemble": 1.0,
+      "n": 300
+    },
+    "irregular_valid_read": {
+      "ml_iforest": 0.13666666666666666,
+      "ml_lof": 0.14,
+      "ml_ensemble": 0.15666666666666668,
+      "rule_write": 0.0,
+      "rule_addr": 0.0,
+      "rule_rate": 0.0,
+      "rule_all": 0.0,
+      "rule_all+ensemble": 0.15666666666666668,
+      "n": 300
+    }
+  }
+}

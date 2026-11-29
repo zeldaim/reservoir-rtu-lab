@@ -1,0 +1,60 @@
+"""Modbus 트래픽 ML 시험 - 합성 데이터만 쓴다."""
+import numpy as np
+
+from traffic import evaluate, sim
+from traffic.features import FEATURE_NAMES, window_features
+
+FI = {n: i for i, n in enumerate(FEATURE_NAMES)}
+
+
+def feats(reqs):
+    return window_features(sim.as_array(reqs))
+
+
+def test_empty_window_is_zero_vector():
+    assert not window_features(np.empty((0, 5))).any()
+
+
+def test_polling_is_regular_and_in_map():
+    f = feats(sim._poll_stream(np.random.default_rng(0), 2.0, 0.0, [(4, 0, 3)]))
+    assert f[FI["frac_write"]] == 0 and f[FI["frac_oob"]] == 0
+    assert f[FI["iat_cv"]] < 0.05 and abs(f[FI["iat_mean"]] - 2.0) < 0.1       # 흔들림 0 이면 간격이 일정
+
+
+def test_sweep_reaches_out_of_map_addresses_and_errors():
+    f = feats(sim.recon_sweep(np.random.default_rng(1)))
+    assert f[FI["frac_oob"]] > 0.9 and f[FI["frac_exc"]] > 0.9 and f[FI["n_addr"]] > 50
+
+
+def test_write_and_odd_fc_show_up_as_non_read():
+    rng = np.random.default_rng(2)
+    assert feats(sim.slow_write(rng))[FI["frac_write"]] > 0
+    assert feats(sim.odd_fc(rng))[FI["n_fc"]] >= 2
+
+
+def test_normal_clients_never_touch_out_of_map_addresses_or_writes():
+    rng = np.random.default_rng(3)
+    X = np.array([feats(sim.normal_window(rng)) for _ in range(200)])
+    assert X[:, FI["frac_write"]].max() == 0 and X[:, FI["frac_oob"]].max() == 0
+
+
+def test_eval_runs_and_matches_documented_structure():
+    res = evaluate.run_eval(seed=0, n_clients=60, per_client=4, n_attack=40)
+    assert set(res["detection"]) == set(sim.ATTACKS) and set(res["false_alarm"]) == set(evaluate.METHODS)
+    assert res["detection"]["slow_write"]["rule_write"] == 1.0                   # 기존 쓰기 규칙은 쓰기를 항상 잡는다
+    assert res["detection"]["recon_sweep"]["rule_addr"] == 1.0
+    assert res["false_alarm"]["rule_write"] == 0.0 and res["false_alarm"]["rule_addr"] == 0.0
+    assert res["detection"]["irregular_valid_read"]["rule_all"] == 0.0           # 흉내 낸 공격은 규칙으로 못 잡는다 (한계)
+
+
+def test_other_models_structure_and_unseen_gap():
+    from traffic import models
+    res = models.run(seed=0)                                   # 전체 규모 (작게 줄이면 결과가 불안정하다)
+    cols = models.UNSUP + models.SUP
+    assert set(res["false_alarm"]) == set(cols)
+    for n in sim.ATTACKS:
+        assert set(res["detection"][n]) == set(cols) == set(res["detection_seen"][n])
+    mean = lambda k, c: float(np.mean([res[k][n][c] for n in sim.ATTACKS]))
+    # 지도 학습의 한계: 본 공격은 잘 잡고(평균 높음), 그 유형을 빼면 크게 떨어진다. 비지도는 처음 보는 공격도 잡는다.
+    assert mean("detection_seen", "rforest") - mean("detection", "rforest") > 0.3
+    assert mean("detection", "autoencoder") > 0.6

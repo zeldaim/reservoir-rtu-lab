@@ -21,6 +21,8 @@ from __future__ import annotations
 
 import os
 
+from . import recon
+
 BLOCK_TTL_S = 15 * 60
 SAFE_TTL_S = 15 * 60
 
@@ -46,7 +48,7 @@ def plan(det: dict) -> list[dict]:
     return []
 
 
-def apply(store, site_id: str, det: dict, now: float, protected: set[str] | None = None) -> list[dict]:
+def apply(store, site_id: str, det: dict, now: float, protected: set[str] | None = None, probe=None) -> list[dict]:
     """계획을 실행하고 대응 기록을 남긴다. 실행한 대응 목록을 돌려준다."""
     protected = never_block() if protected is None else protected
     done = []
@@ -60,4 +62,9 @@ def apply(store, site_id: str, det: dict, now: float, protected: set[str] | None
             store.set_safe_mode(site_id, now + act["ttl"], det["kind"])
         store.add_response(site_id, act["action"], act["target"], act["detail"])
         done.append(act)
+    # 정찰(선택): 차단 뒤 그 출발지가 열어 둔 서비스를 허용 범위 안에서만 확인 (recon.py - 기본 꺼짐, 범위 밖이면 스캔 안 함)
+    if det.get("kind") == "MODBUS_UNAUTH_WRITE" and recon.enabled() and det.get("src_ip") not in (None, "?", "unknown"):
+        r = recon.run(det["src_ip"], probe=probe or recon._probe)
+        store.add_response(site_id, r["action"], r["target"], r["detail"])
+        done.append(r)
     return done
