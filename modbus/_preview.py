@@ -22,6 +22,10 @@ def state():
     st = {"time": time.strftime("%H:%M:%S"), "errors": [], "scada": {"level": lvl, "motor": 40 + 25 * math.sin(t / 20) + 15, "valve": lvl > 120, "pump": lvl < 80, "manual": t % 60 > 45, "interlock": False, "suspect": False, "rtu_safe": False, "gen": None, "pump_kw": None},
           "rtu": {"known": True, "level": lvl, "valve": lvl > 120, "pump": lvl < 80, "gen": 0}, "blocked": ["192.168.30.10"] if t % 60 > 30 else [], "safe_mode": t % 60 > 30,
           "detections": ["12:01:07  MODBUS_UNAUTH_WRITE  비인가 Modbus 쓰기 1건: 192.168.30.10 → fc5 주소 1 값 0", "12:00:41  RECON_SCAN  열린 포트 2/10: 502/modbus", "11:58:12  HONEYPOT_HIT  허니팟 접촉", "11:55:03  MB_RATE  분당 300건 초과"]}
+    if os.environ.get('PREVIEW_SIDECAR', '1') == '1':             # 사이드카 지표 카드 (요청은 계속 늘고, 안전 범위 위반 거부가 가끔 생긴다)
+        n = int(t)
+        st['sidecar'] = {'requests': {'4': 120 + 5 * n, '5': 2 + n // 20}, 'denied': {'unsafe:valve_close_at_overflow': 1 + n // 25, 'rate': n // 40, 'no_role': 2 if n > 20 else 0}, 'level': 100, 'safe_mode': 0, 'blocked': 0}
+        st['sidecar']['denied'] = {k: v for k, v in st['sidecar']['denied'].items() if v}
     if MAP == "gateway":
         st["scada"].update({"gen": 13.4, "pump_kw": 0.0 if not st["scada"]["pump"] else 5.2, "motor": None, "manual": False})
         st["rtu"].update({"gen": 13.4})
