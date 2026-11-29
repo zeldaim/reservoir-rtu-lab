@@ -23,6 +23,7 @@ LOOKBACK_S = 600
 DEDUPE_S = 600
 MB_RE = re.compile(r"fc(\d+) a(\d+) v(\S*) ip=(\S+)")
 READ_RE = re.compile(r"(?:oob|rate) n=(\d+) ip=(\S+)")
+HP_RE = re.compile(r"port=(\d+) ip=(\S+)")
 
 
 def allowed_writers() -> set[str]:
@@ -69,3 +70,20 @@ def recon_reads(events: list[dict], now: float) -> list[dict]:
 def flood(events: list[dict], now: float) -> list[dict]:
     """1분에 RATE_MAX(게이트웨이 기본 300)건을 넘게 요청한 출발지 - 폭주 · 서비스 방해 의심. 게이트웨이의 MB_RATE 사건."""
     return _read_alerts(events, now, "MB_RATE", "MODBUS_FLOOD", "Modbus 요청 폭주 의심: 분당 요청 과다")
+
+
+def honeypot_hits(events: list[dict], now: float) -> list[dict]:
+    """허니팟(decoy, honeypot.py) 포트에 접속한 출발지 - 실제 서비스가 없는 포트라 오탐이 거의 없다 (3.20).
+    게이트웨이의 HP_HIT 사건. 접속만으로 탐지되므로 쓰기 탐지보다 앞 단계(스캐닝)에서 잡는다."""
+    latest: dict[str, set[int]] = {}
+    for e in events:
+        if e.get("type") != "HP_HIT" or now - event_time(e) > LOOKBACK_S:
+            continue
+        m = HP_RE.search(str(e.get("detail", "")))
+        if not m:
+            continue
+        port, ip = m.groups()
+        latest.setdefault(ip, set()).add(int(port))
+    return [{"kind": "HONEYPOT_HIT", "window": f"ip {ip}", "src_ip": ip, "count": len(ports),
+             "detail": f"허니팟 접속: {ip} → 포트 {sorted(ports)} (실제 서비스 없음 - 정찰/공격 의심)"}
+            for ip, ports in latest.items()]

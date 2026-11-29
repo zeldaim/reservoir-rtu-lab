@@ -42,6 +42,11 @@ def plan(det: dict) -> list[dict]:
     if kind == "POWER_MISMATCH":
         return [{"action": "SAFE_MODE", "target": "site", "ttl": SAFE_TTL_S,
                  "detail": f"계량 불일치 → 안전 모드 {SAFE_TTL_S // 60}분 (계량 · 상태를 믿을 수 없는 동안 쓰기 거부)"}]
+    if kind == "HONEYPOT_HIT":            # 3.20 — 실제 서비스가 없는 포트라 쓰기를 기다리지 않고 바로 차단 + 안전 모드
+        return [{"action": "BLOCK_SOURCE", "target": det.get("src_ip", "?"), "ttl": BLOCK_TTL_S,
+                 "detail": f"허니팟 접속 {det.get('count', 1)}개 포트 → {det.get('src_ip')} 쓰기 차단 {BLOCK_TTL_S // 60}분 (공격 전 선제 차단)"},
+                {"action": "SAFE_MODE", "target": "site", "ttl": SAFE_TTL_S,
+                 "detail": f"허니팟 접속 탐지 → 안전 모드 {SAFE_TTL_S // 60}분 (스캐닝 단계에서 선제 대응)"}]
     if kind in ("MODBUS_RECON", "MODBUS_FLOOD"):
         return [{"action": "NOTIFY", "target": "operator", "ttl": 0,
                  "detail": f"{det.get('detail', kind)} → 운전원 알림 (읽기는 막지 않는다 - 감시 계속)"}]

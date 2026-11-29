@@ -94,3 +94,24 @@ def test_new_detections_only_notify_never_block():
     from app.respond import plan
     for kind in ("MODBUS_RECON", "MODBUS_FLOOD"):
         assert [a["action"] for a in plan({"kind": kind, "src_ip": "10.0.0.7"})] == ["NOTIFY"]          # 읽기는 막지 않는다
+
+
+# ── 허니팟(decoy) — 스캐닝 단계에서 공격 전에 선제 차단 (3.20) ──
+def test_honeypot_hits_detected_from_gateway_events_and_ports_deduplicated():
+    import time
+    from app import modbus_detect as md
+    now = time.time()
+    evs = [{"type": "HP_HIT", "device_t": now - 5, "detail": "port=2323 ip=10.0.0.9"},
+           {"type": "HP_HIT", "device_t": now - 2, "detail": "port=2404 ip=10.0.0.9"},    # 같은 출발지, 다른 허니팟 포트
+           {"type": "HP_HIT", "device_t": now - 5000, "detail": "port=23 ip=10.0.0.5"}]   # 오래된 사건은 제외
+    r = md.honeypot_hits(evs, now)
+    assert [(d["kind"], d["src_ip"], d["count"]) for d in r] == [("HONEYPOT_HIT", "10.0.0.9", 2)]
+    assert md.honeypot_hits([{"type": "HP_HIT", "device_t": now, "detail": "형식 틀림"}], now) == []
+
+
+def test_honeypot_hit_blocks_source_and_sets_safe_mode_before_any_write():
+    """쓰기 탐지(MODBUS_UNAUTH_WRITE)와 같은 대응이지만, 실제로는 Modbus 쓰기가 한 번도 없었어도 바로 걸린다."""
+    from app.respond import plan
+    acts = plan({"kind": "HONEYPOT_HIT", "src_ip": "10.0.0.9", "count": 2})
+    assert [a["action"] for a in acts] == ["BLOCK_SOURCE", "SAFE_MODE"]
+    assert acts[0]["target"] == "10.0.0.9"

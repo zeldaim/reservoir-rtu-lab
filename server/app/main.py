@@ -24,7 +24,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import detect, grid, modbus_detect, respond
+from . import detect, grid, modbus_detect, ratelimit, respond
 from . import report as reportmod
 from .security import AuthError, Device, verify
 from .store import Store
@@ -54,6 +54,7 @@ def create_app(store: Store | None = None, devices: dict | None = None, operator
     app.state.devices = devices if devices is not None else load_devices()
     app.state.operators = operators if operators is not None else load_operators()
     app.state.last_seq = app.state.store.last_seq()
+    app.state.events_hits: dict[str, list[float]] = {}   # 레이트 리밋 (ratelimit.py) — 출발지별 최근 요청 시각
     app.state.ai_client = ai_client
     # 5단계 시연용 취약 경로 — 기본 꺼짐. 터널(인터넷)을 연 채로 켜지 말 것
     app.state.vuln_bola = vuln_bola if vuln_bola is not None else os.environ.get("LAB_VULN_BOLA") == "1"
@@ -83,10 +84,14 @@ def create_app(store: Store | None = None, devices: dict | None = None, operator
 
     @app.post("/api/v1/sites/{site_id}/events")
     async def post_events(site_id: str, request: Request):
+        headers = {k.lower(): v for k, v in request.headers.items()}
+        ip = headers.get("x-client-ip") or (request.client.host if request.client else "unknown")
+        if ratelimit.hit(app.state.events_hits, ip, time.time()):          # 서명 검사(비용) 전에 먼저 거른다
+            log.warning("rate-limited events site=%s ip=%s", site_id, ip)
+            return JSONResponse({"error": "rate_limited"}, status_code=429)
         body = await request.body()
         if len(body) > MAX_BODY:
             raise HTTPException(413, "too large")
-        headers = {k.lower(): v for k, v in request.headers.items()}
         try:
             dev = verify(app.state.devices, app.state.last_seq, site_id, headers, body)
         except AuthError as e:
@@ -109,6 +114,7 @@ def create_app(store: Store | None = None, devices: dict | None = None, operator
         found += [(d, modbus_detect.DEDUPE_S) for d in modbus_detect.unauthorized_writes(recent, now)]   # Modbus 비인가 쓰기
         found += [(d, modbus_detect.DEDUPE_S) for d in modbus_detect.recon_reads(recent, now)]            # 읽기 정찰 (지도 밖 주소)
         found += [(d, modbus_detect.DEDUPE_S) for d in modbus_detect.flood(recent, now)]                  # 요청 폭주
+        found += [(d, modbus_detect.DEDUPE_S) for d in modbus_detect.honeypot_hits(recent, now)]          # 허니팟 접속 (3.20)
         for det, dedupe in found:
             if app.state.store.add_detection(site_id, det, dedupe):          # 새 탐지일 때만 기록 + 자동 대응 (7단계)
                 log.warning("detection site=%s %s", site_id, det["detail"])
@@ -181,7 +187,8 @@ def create_app(store: Store | None = None, devices: dict | None = None, operator
         since = time.time() - max(1, min(minutes, 1440)) * 60
         events = app.state.store.events(site_id, since)
         # 서버 탐지도 사건처럼 넘긴다 — 규칙 · AI 보고서가 함께 판단 (장치 사건과 구분되게 SRV_ 접두어)
-        srv_type = {"POWER_MISMATCH": "SRV_POWER", "MODBUS_UNAUTH_WRITE": "SRV_MODBUS", "MODBUS_RECON": "SRV_MODBUS", "MODBUS_FLOOD": "SRV_MODBUS"}   # 그 밖의 서버 탐지는 SRV_BRUTE
+        srv_type = {"POWER_MISMATCH": "SRV_POWER", "MODBUS_UNAUTH_WRITE": "SRV_MODBUS", "MODBUS_RECON": "SRV_MODBUS",
+                    "MODBUS_FLOOD": "SRV_MODBUS", "HONEYPOT_HIT": "SRV_HONEY"}   # 그 밖의 서버 탐지는 SRV_BRUTE
         events += [{"device_t": int(d["created_at"]), "detail": d["detail"], "type": srv_type.get(d["kind"], "SRV_BRUTE")}
                    for d in app.state.store.detections(site_id, since)]
         events += [{"device_t": int(r["created_at"]), "type": "SRV_RESP", "detail": f"{r['action']} {r['detail']}"}

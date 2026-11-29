@@ -133,3 +133,25 @@ def test_gateway_reports_oob_read_event_over_real_socket(gw):
             break
         time.sleep(0.1)
     assert any(e["type"] == "MB_OOB" and "ip=127.0.0.1" in e["detail"] for e in seen)
+
+
+# ── 레드팀 관점: IP 차단은 출발지를 바꾸면(스푸핑) 그냥 통과된다 — 그래서 안전 모드를 같이 쓴다 ──
+def test_ip_block_alone_is_spoofable_but_safe_mode_still_stops_the_write(gw):
+    """respond.py 문서의 한계("출발지 IP 는 위조될 수 있다")를 실제 소켓으로 증명한다.
+    1) 127.0.0.1 을 차단해도 127.0.0.2(루프백 별칭 - 같은 공격자가 IP 만 바꾼 상황)로는 쓰기가 그냥 통과된다.
+    2) 서버가 플레이북대로 안전 모드까지 걸면, 출발지가 뭐든 상관없이 막힌다 - 2중 방어가 실제로 작동한다."""
+    g, c, seen = gw
+    g.publish(derive_state(EV))
+    g.update_policy({"127.0.0.1"}, False)                                       # 서버가 127.0.0.1 "만" 차단 (안전 모드 아직 없음)
+    spoof = ModbusTcpClient("127.0.0.1", port=c.comm_params.port, source_address=("127.0.0.2", 0))
+    assert spoof.connect()
+    try:
+        r = spoof.write_coil(1, True, slave=1)
+        assert not r.isError()                                                   # 차단 우회 성공 - IP 만 바꾸면 통과 (알려진 한계)
+        assert list(c.read_coils(0, 2, slave=1).bits[:2])[1] is True             # 실제로 펌프가 켜졌다
+        g.update_policy({"127.0.0.1"}, True)                                     # 서버가 안전 모드까지 걸었다 (실제 플레이북 2단계)
+        r2 = spoof.write_coil(1, False, slave=1)
+        assert r2.isError()                                                      # 이번엔 출발지와 상관없이 막힌다
+    finally:
+        spoof.close()
+    assert any(e["type"] == "MB_BLOCK" and "ip=127.0.0.2" in e["detail"] for e in seen)  # 안전 모드 적용 뒤 거부는 기록된다

@@ -127,6 +127,15 @@ try {
     Start-Sleep -Seconds 3
     Show-NewDetections
     Show-NewResponses
+    Hold $Pause
+    Note '7) 허니팟: 공격자가 실제로 하는 순서(스캔 -> 공격)를 재현한다. 스캔에 허니팟 포트가 걸리면 쓰기 전에 이미 차단된다'
+    & python modbus\scada_demo.py killchain --wait 3
+    Start-Sleep -Seconds 1
+    Show-NewDetections
+    Show-NewResponses
+    Invoke-RestMethod -Method Delete "$Api/blocklist/127.0.0.1" -Headers $Hdr | Out-Null
+    Invoke-RestMethod -Method Delete "$Api/safe_mode" -Headers $Hdr | Out-Null
+    Write-Host '  차단 · 안전 모드 해제됨' -ForegroundColor Green
 
     # ── 장면 9: 서버 탐지 · 사고 보고서 ──
     Say '장면 9. 장치 잠금 기준 아래로 천천히 하는 PIN 무차별 대입'

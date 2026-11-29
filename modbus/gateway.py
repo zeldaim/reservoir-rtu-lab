@@ -49,6 +49,8 @@ from pymodbus.server import ModbusTcpServer
 from pymodbus.pdu import ModbusExceptions
 from pymodbus.server.async_io import ModbusServerRequestHandler
 
+from honeypot import Honeypot
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "server"))
 from app import grid  # noqa: E402  (발전 · 양수 계산식을 서버와 똑같이 쓴다)
@@ -218,10 +220,14 @@ async def main() -> None:
     ap.add_argument("--host", default="127.0.0.1", help="기본은 이 PC 에서만 접속 가능 (시연용 취약 서비스를 망에 열지 않는다)")
     ap.add_argument("--port", type=int, default=5020)
     ap.add_argument("--poll", type=float, default=1.0)
+    ap.add_argument("--honeypot-ports", default=os.environ.get("HONEYPOT_PORTS", "2323,2404,44818"),
+                     help="쉼표 구분 포트 목록 (honeypot.py). 빈 문자열이면 허니팟을 띄우지 않는다")
     a = ap.parse_args()
     secrets, token = read_secrets(), os.environ.get("OPERATOR_TOKEN", "")
     outq: queue.SimpleQueue = queue.SimpleQueue()
     gw = Gateway(on_event=outq.put)
+    hp_ports = [int(p) for p in a.honeypot_ports.split(",") if p.strip()]
+    hp = Honeypot(on_event=outq.put) if hp_ports else None
 
     def sender():                                               # 보고는 별도 스레드 — 요청 처리를 막지 않는다
         while True:
@@ -247,8 +253,12 @@ async def main() -> None:
                 print("서버 조회 실패:", e, flush=True)
             await asyncio.sleep(a.poll)
 
-    print(f"Modbus TCP 게이트웨이 {a.host}:{a.port} · 서버 {a.server}", flush=True)
-    await asyncio.gather(gw.serve(a.host, a.port), poller())
+    print(f"Modbus TCP 게이트웨이 {a.host}:{a.port} · 서버 {a.server}"
+          + (f" · 허니팟 {a.host}:{hp_ports}" if hp else " · 허니팟 꺼짐"), flush=True)
+    tasks = [gw.serve(a.host, a.port), poller()]
+    if hp:
+        tasks.append(hp.serve(a.host, hp_ports))
+    await asyncio.gather(*tasks)
 
 
 if __name__ == "__main__":

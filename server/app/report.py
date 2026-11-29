@@ -65,6 +65,7 @@ SYSTEM_PROMPT = """너는 상수도 시설(무인 배수지) 보안 관제 분�
 - SRV_MODBUS: 서버가 허용 목록 밖 출발지의 Modbus 쓰기를 탐지 (인증 없는 지령 변조 시도 의심)
 - SRV_RESP: 서버가 탐지에 대응해 실행한 자동 대응 기록 (출발지 차단 · 안전 모드 · 알림 · 운전원의 해제). 위험이 아니라 조치 내역이다
 - SRV_POWER: 서버가 수위 · 밸브로 계산한 전력과 계량 보고가 어긋남을 탐지 (계량 위조 · 제어 변조 · 설비 고장 의심)
+- SRV_HONEY: 실제 서비스가 없는 허니팟(decoy) 포트에 접속함을 탐지 (정상 운영은 올 이유가 없는 포트 - 정찰/공격 의심이 거의 확실)
 
 판단 원칙: 여러 사건을 시간 순서로 엮어 하나의 이야기로 본다 (예: PIN 실패 여러 번 → 잠금 → 인증 없는 움직임이면
 무단 침입 시도). 정상 동작(CONTROL, PIN 뒤 MOTION)은 위험으로 부풀리지 않는다. 근거가 없는 추측은 "가능성"으로 표시한다.
@@ -103,7 +104,7 @@ def risk_floor(events: list[dict]) -> str:
     c = Counter(e["type"] for e in events)
     if c["INTRUSION"]:
         return "critical"
-    if c["SRV_BRUTE"] or c["SRV_POWER"] or c["SRV_MODBUS"] or c["LOCKOUT"]:
+    if c["SRV_BRUTE"] or c["SRV_POWER"] or c["SRV_MODBUS"] or c["SRV_HONEY"] or c["LOCKOUT"]:
         return "high"
     if c["LEVEL_JUMP"] or c["ALARM"]:
         return "high"
@@ -135,6 +136,11 @@ def rules_report(events: list[dict]) -> dict:
         last = [e["detail"] for e in events if e["type"] == "SRV_POWER"][-1]
         cause = f"{last} — 계량값 위조(FDI) · 제어 명령 변조 · 터빈/펌프 실제 고장 가능성"
         actions = ["계량기와 수위 · 밸브 상태를 현장에서 직접 대조", "원격 제어 명령 로그 확인", "수동 운전으로 전환 검토"]
+    elif c["SRV_HONEY"]:
+        level, title, lcd = "high", "허니팟 접속 탐지 (정찰 · 공격 선제 차단)", "HONEYPOT HIT"
+        last = [e["detail"] for e in events if e["type"] == "SRV_HONEY"][-1]
+        cause = f"{last} — 실제 서비스가 없는 포트라 공격 의도가 거의 확실, 아직 Modbus 공격 전에 선제 차단됨"
+        actions = ["출발지 IP 확인 · 영구 차단 검토", "같은 망의 다른 장비도 스캔 당했는지 확인", "접속 시각 전후 다른 탐지와 대조"]
     elif c["LOCKOUT"]:
         level, title, lcd = "high", "조작반 무차별 대입 시도", "PIN ATTACK?"
         cause = f"PIN 실패 {c['FAIL']}회 · 잠금 {c['LOCKOUT']}회 — 비밀번호 추측 시도 가능성"

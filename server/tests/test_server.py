@@ -70,6 +70,21 @@ def test_wrong_secret_rejected(client):
     assert post(client, DEV_A, "site-a", EV, seq=1, secret=b"guess").status_code == 401
 
 
+# ── 레드팀 관점: 서버 자체에 대한 DoS (인증 전 검증 비용 소모) ──
+def test_flood_of_bad_signatures_from_one_ip_is_rate_limited(client):
+    """토큰 · 서명이 전부 틀린 요청을 같은 출발지에서 아주 많이 보내도, 서명 검사(비용)는 처음 몇십 번만 돈다.
+    MAX_HITS 를 넘기면 401(서명 불일치) 대신 429 로 즉시 거부한다 - ratelimit.py."""
+    headers = {"Authorization": "Bearer guess", "X-Timestamp": "1", "X-Seq": "1", "X-Signature": "00",
+               "X-Client-IP": "9.9.9.9"}
+    codes = [client.post("/api/v1/sites/site-a/events", content=b'{"events":[]}', headers=headers).status_code
+             for _ in range(40)]
+    assert codes[:30] == [401] * 30                                       # 한도까지는 평소대로 서명 검사를 한다
+    assert all(c == 429 for c in codes[30:])                               # 그 뒤로는 검사 없이 바로 거부
+    other = client.post("/api/v1/sites/site-a/events", content=b'{"events":[]}', headers={**headers, "X-Client-IP": "1.2.3.4"})
+    assert other.status_code == 401                                       # 다른 출발지는 영향받지 않는다
+    assert post(client, DEV_A, "site-a", EV, seq=1).status_code == 200    # 정상 장치(다른 IP)는 그대로 된다
+
+
 def test_device_cannot_post_to_other_site(client):
     assert post(client, DEV_A, "site-b", EV, seq=1).status_code == 403
 
@@ -507,6 +522,18 @@ def test_slow_bruteforce_only_notifies(client):
     bl = client.get("/api/v1/sites/site-a/blocklist", headers=OP).json()
     assert bl == {"blocked": [], "safe_mode": None}
     assert [r["action"] for r in client.get("/api/v1/sites/site-a/responses", headers=OP).json()["responses"]] == ["NOTIFY"]
+
+
+def test_honeypot_hit_blocks_before_any_modbus_write(client):
+    """허니팟 접속(HP_HIT) 하나만으로 Modbus 쓰기를 한 번도 안 받고 차단 + 안전 모드가 걸린다 (3.20 killchain)."""
+    hp = [{"t": 1, "type": "HP_HIT", "detail": "port=2323 ip=10.0.0.9"}]
+    assert post(client, DEV_A, "site-a", hp, seq=1).status_code == 200
+    bl = client.get("/api/v1/sites/site-a/blocklist", headers=OP).json()
+    assert [b["ip"] for b in bl["blocked"]] == ["10.0.0.9"] and bl["safe_mode"] is not None
+    acts = [r["action"] for r in client.get("/api/v1/sites/site-a/responses", headers=OP).json()["responses"]]
+    assert acts == ["BLOCK_SOURCE", "SAFE_MODE"]
+    dets = client.get("/api/v1/sites/site-a/detections", headers=OP).json()["detections"]
+    assert [d["kind"] for d in dets] == ["HONEYPOT_HIT"]
 
 
 def test_response_endpoints_are_per_site_and_need_operator(client):
