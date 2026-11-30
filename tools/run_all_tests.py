@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""모든 시험을 한 번에 돌리고 한 표로 보여 준다 (README 의 "시험 N개" 숫자의 출처).
+
+  pip install -r requirements-dev.txt
+  python tools/run_all_tests.py            # 전체
+  python tools/run_all_tests.py plant ml   # 일부만
+
+묶음마다 따로 프로세스로 돌린다 (펌웨어의 config.py 와 다른 곳의 같은 이름 모듈이 섞이지 않게).
+필요한 패키지가 없어서 시험을 불러오지 못하면 실패가 아니라 SKIP 으로 표시하고 이유를 보여 준다 (조용히 통과한 척하지 않는다).
+"""
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+# (이름, pytest 대상, 설명)
+SUITES = [
+    ("firmware", "firmware/rtu_py/tests", "장치 펌웨어(MicroPython) 판단 로직 · 서명 · 업데이트 · 안전성"),
+    ("server", "server/tests", "관제 서버 API · 탐지 규칙 · 대응 플레이북"),
+    ("modbus", "modbus", "Modbus 게이트웨이 · 보안 사이드카 · 허니팟 · SCADA 화면"),
+    ("plant", "plant", "정수장 공정 모델 · 센서 조작 · 관계 탐지 · 관제 모니터"),
+    ("ml", "ml", "ML 평가 (요청 통계 · 에이전트 · 공정 관계)"),
+    ("network", "network", "구역 분리 정책"),
+    ("supply-chain", "supply-chain", "공급망 (SBOM · 서명)"),
+    ("smartgrid", "smartgrid", "스마트그리드 브리지"),
+    ("testbed", "testbed", "Virtual OT 테스트베드 규칙 · 시나리오"),
+]
+
+
+def run(name: str, target: str) -> tuple[str, int, int, str, float]:
+    t0 = time.time()
+    p = subprocess.run([sys.executable, "-m", "pytest", target, "-q", "-p", "no:cacheprovider"], cwd=ROOT, capture_output=True, text=True)
+    out = p.stdout + p.stderr
+    passed = int((re.search(r"(\d+) passed", out) or [0, 0])[1])
+    failed = int((re.search(r"(\d+) failed", out) or [0, 0])[1])
+    if passed == 0 and failed == 0 and re.search(r"ModuleNotFoundError|ImportError", out):
+        miss = re.search(r"No module named '([^']+)'", out)
+        return "SKIP", 0, 0, f"필요한 패키지 없음: {miss.group(1) if miss else '?'}", time.time() - t0
+    errors = int((re.search(r"(\d+) error", out) or [0, 0])[1])
+    status = "OK" if p.returncode == 0 else "FAIL"
+    return status, passed, failed + errors, "", time.time() - t0
+
+
+def main() -> int:
+    want = set(sys.argv[1:])
+    rows, bad = [], False
+    for name, target, desc in SUITES:
+        if want and name not in want:
+            continue
+        status, passed, failed, note, secs = run(name, target)
+        rows.append((name, status, passed, failed, secs, note or desc))
+        bad |= status == "FAIL"
+        print(f"{name:13s} {status:5s} 통과 {passed:3d} 실패 {failed:2d} ({secs:5.1f}s) {note}", flush=True)
+    total = sum(r[2] for r in rows)
+    skipped = [r[0] for r in rows if r[1] == "SKIP"]
+    print(f"\n합계: 통과 {total}개" + (f" · 건너뜀: {', '.join(skipped)} (패키지 설치 필요)" if skipped else "") + (" · 실패 있음" if bad else ""))
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
