@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import math
+import os
 import random
 import sys
 import threading
@@ -43,6 +44,7 @@ class PlantEmulator:
         self.lock = threading.Lock()
         self.faults: dict[str, tuple[str, float]] = {}      # 센서 조작: {태그: ("freeze"|"bias", 값)} - 물리 공정은 그대로고 보고되는 값만 속인다
         self._frozen: dict[str, float] = {}
+        self.external: dict[str, float] = {}               # RTU(ESP32) 가 잰 값 - 이 태그는 시뮬레이션 대신 이 값을 보고한다 (rtu_feed.py)
         self.store = None
         if ModbusTcpServer is not None:
             self.store = ModbusSlaveContext(ir=ModbusSequentialDataBlock(0, [0] * 32),
@@ -72,6 +74,10 @@ class PlantEmulator:
         self.faults[tag] = (kind, value)
         self._frozen.pop(tag, None)
 
+    def set_external(self, values: dict[str, float]) -> None:
+        """RTU 가 보낸 센서 값으로 해당 태그를 대체한다. 빈 딕셔너리면 전부 시뮬레이션으로 되돌린다."""
+        self.external = dict(values)
+
     def clear_faults(self) -> None:
         self.faults.clear()
         self._frozen.clear()
@@ -87,7 +93,9 @@ class PlantEmulator:
     def sync_out(self) -> None:
         p = self.plant
         status = (1 if p.pump_a_run else 0) | (2 if p.pump_b_run else 0) | (4 if any(x is not None for x in (p.sp.lime_override, p.sp.alum_override, p.sp.cl_override)) else 0)
-        self.ir = regmap.encode_inputs(self._apply_faults(p.sensors(noise=True)), status)
+        sensors = self._apply_faults(p.sensors(noise=True))
+        sensors.update(self.external)
+        self.ir = regmap.encode_inputs(sensors, status)
         if self.store is not None:
             self.store.setValues(4, 0, self.ir)
             self.store.setValues(1, 0, [int(p.pump_a_run)])
@@ -123,8 +131,25 @@ def main():
     ap.add_argument("--port", type=int, default=5030)
     ap.add_argument("--scale", type=float, default=10.0)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--rtu-url", help="RTU 서버 주소. 주면 ESP32 가 보낸 pH · 탁도 · 염소를 센서 값으로 쓴다 (rtu_feed.py)")
+    ap.add_argument("--rtu-site", default="reservoir-1")
+    ap.add_argument("--rtu-token", default=os.environ.get("RTU_OPERATOR_TOKEN", ""), help="운전원 토큰 (환경변수 RTU_OPERATOR_TOKEN 권장)")
     a = ap.parse_args()
-    PlantEmulator(a.seed).run(a.host, a.port, a.scale)
+    em = PlantEmulator(a.seed)
+    if a.rtu_url:
+        from plant import rtu_feed
+
+        def poll():
+            while True:
+                try:
+                    got = rtu_feed.sync(em, rtu_feed.fetch_events(a.rtu_url, a.rtu_site, a.rtu_token), time.time())
+                    print("RTU 값 사용:", got or "없음(시뮬레이션)", flush=True)
+                except Exception as e:                   # 서버가 안 보여도 에뮬레이터는 계속 돈다
+                    em.set_external({})
+                    print("RTU 서버 읽기 실패:", type(e).__name__, flush=True)
+                time.sleep(5)
+        threading.Thread(target=poll, daemon=True).start()
+    em.run(a.host, a.port, a.scale)
 
 
 if __name__ == "__main__":

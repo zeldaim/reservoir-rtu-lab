@@ -101,3 +101,29 @@ def test_plant_task_runs_in_device_loop_and_console_command():
     run(rtu, scn, 0.4)
     assert "PSENS_ERR" in types(rtu)
     assert any(line.startswith("PLANT ph=nan") and "65535" in line for line in out)
+
+
+def test_telemetry_line_fits_event_detail_and_marks_bad_sensor():
+    ps, _ = mk()
+    assert ps.telemetry() is None
+    run(ps, NORMAL, 4)
+    assert ps.telemetry() == "ph=7.20 ntu=0.400 cl=0.80" and len(ps.telemetry()) <= logic.MAX_DETAIL
+    run(ps, (0, 328, 655), 6, t0=4000)
+    assert ps.telemetry().startswith("ph=- ")
+
+
+def test_plant_task_sends_telemetry_event():
+    import asyncio
+    import main
+    from test_main_smoke import Cfg, FakeHal, run as run_rtu, types
+
+    class C(Cfg):
+        PLANT_MS = 50
+        PLANT_TEL_MS = 100
+    rtu = main.Rtu(FakeHal(), cfg=C, out=lambda *_: None)
+
+    async def scn():
+        await asyncio.sleep(0.1)
+    run_rtu(rtu, scn, 0.6)
+    tel = [e for e in rtu.elog.items if e[1] == "PLANT_TEL"]
+    assert tel and tel[0][2] == "ph=7.00 ntu=0.366 cl=0.59"     # FakeHal 기본 원시값 (2048, 300, 480)
