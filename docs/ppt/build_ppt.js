@@ -174,8 +174,9 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
   });
   T(s, [
     { text: "10단계 공정 모델: 석회 과투입 → 정수 pH 9.0 (올즈마형 시나리오)", options: { bullet: true, breakLine: true } },
+    { text: "확인: Wokwi C++ 장치 → 서버 → 화면 (MicroPython 장치는 서버 전송을 TLS 메모리 한계로 확인하지 못함)", options: { bullet: true, breakLine: true } },
     { text: "한계: 선형 근사, 센서 교정 없음, 모든 값 시뮬레이션", options: { bullet: true } },
-  ], { x: 0.5, y: 4.4, w: 9.0, h: 0.8, fontSize: 13, color: HEX.gray, paraSpaceAfter: 4 });
+  ], { x: 0.5, y: 4.3, w: 9.0, h: 0.95, fontSize: 12, color: HEX.gray, paraSpaceAfter: 3 });
 }
 
 // ---- 7e. 정수장 보안 관제 ----

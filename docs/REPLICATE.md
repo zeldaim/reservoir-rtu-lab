@@ -53,6 +53,16 @@ python server/tools/fake_device.py --scenario plant_ph_spoof  # pH 만 속인 �
 
 장치: Wokwi 에서 `firmware/rtu`(C++) 또는 `firmware/rtu_py`(MicroPython) — 자세한 순서는 `firmware/rtu_py/README.md`. **현재 Wokwi → 서버 전송이 확인된 것은 C++ 쪽**이고, MicroPython 쪽은 TLS 메모리 한계로 확인하지 못했다 (개발 문서 3.38).
 
+## 6. 실제 공공데이터(K-water 정수장 수질)로 재생 · 평가
+
+데이터는 레포에 없다 (원본 저장소가 비공개). aquaflow-pipeline 이 모은 ORC 에서 CSV 를 만든다 (Docker, `plant/export_kwater_csv.py` 맨 위 명령). 그다음:
+```
+python plant/real_eval.py --data <CSV>          # 앞 70% 학습 · 뒤 30% 평가, 규칙 · 기준선 · 관계 비교 표와 민감도
+python plant/plant_emulator.py ... --replay <CSV> --replay-plant 성남정수장 --monitor-real      # 실제 값 재생 + 기준선 모니터 (PLANT_MON_* 환경변수 필요)
+python server/tools/fake_device.py --scenario plant_ph_subtle    # 규정 범위 안의 pH 위조 (7.3)
+```
+`--replay` 에서는 모델용 `--monitor`(관계 탐지)를 같이 쓸 수 없다 (재생값과 모델의 다른 센서가 맞지 않아 항상 울린다).
+
 ## 5. Grafana 대시보드
 
 ```

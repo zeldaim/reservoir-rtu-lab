@@ -66,6 +66,10 @@ def plan(det: dict) -> list[dict]:
         return [{"action": "SAFE_MODE", "target": "site", "ttl": SAFE_TTL_S,
                  "detail": f"센서 관계 깨짐 → 안전 모드 {SAFE_TTL_S // 60}분 (측정을 믿을 수 없는 동안 쓰기 거부)"},
                 {"action": "NOTIFY", "target": "operator", "ttl": 0, "detail": f"{det.get('detail', kind)} → 센서 점검 필요"}]
+    if kind == "PLANT_BASELINE_DEVIATION":  # 3.44 - 실제 수질이 평소와 크게 다르면 측정을 못 믿는 동안 쓰기를 막고 사람이 본다
+        return [{"action": "SAFE_MODE", "target": "site", "ttl": SAFE_TTL_S,
+                 "detail": f"평소 범위 이탈 → 안전 모드 {SAFE_TTL_S // 60}분 (측정을 믿을 수 없는 동안 쓰기 거부)"},
+                {"action": "NOTIFY", "target": "operator", "ttl": 0, "detail": f"{det.get('detail', kind)} → 센서 점검 필요"}]
     if kind == "PLANT_SENSOR_TAMPER":     # 3.39 - 고장과 구분이 안 되어 사람이 본다
         return [{"action": "NOTIFY", "target": "operator", "ttl": 0,
                  "detail": f"{det.get('detail', kind)} → 운전원 확인 필요 (고장일 수도 있어 자동으로 막지 않음)"}]
