@@ -3,7 +3,9 @@
 한 이야기로 이어지는 라이브 시연 대본. 기존 `시연영상_대본.md`(제출 영상 9:30, 장면별 분리 촬영)와 달리 **한 번에 이어서** 보여 주는 구성이다.
 시연 대상은 Virtual OT 테스트베드(한 PC 의 Docker)이고 실제 시설이 아니다.
 
-> **리허설 상태:** 아래 명령은 모두 시나리오 실행기(`testbed/scenarios/run_scenarios.py`, `run_sidecar.py`)가 쓰는 것과 같은 명령이고 도구에 실제로 있는 것을 확인했다. 그러나 **이 순서대로 처음부터 끝까지 이어서 돌려 본 적은 없다.** 특히 5막의 구성 교체 시간은 재 본 적이 없으니 본 시연 전에 한 번 리허설해서 시간을 적어 둘 것.
+> **리허설 상태 (2026-11-30, 실제로 실행해서 확인):** 1~4막(기본 구성)과 5~6막(사이드카 구성)의 명령을 이 문서의 순서대로 돌려 모두 대본과 같은 결과가 나왔다. 구성 교체(`down -v` + 사이드카 `up -d --build`)는 약 11초(내리기 8초 + 올리기 3초, 이미지 빌드 캐시가 있을 때)이고, 컨테이너가 준비되기까지 20초쯤 더 기다려야 한다. 한 번씩 돌린 결과이며 반복 측정이 아니다.
+>
+> **셸 주의:** Git Bash 에서 `docker exec ... /repo/...` 를 쓰면 `/repo` 가 Windows 경로로 바뀌어 실패한다. `export MSYS_NO_PATHCONV=1` 을 먼저 하거나 PowerShell 을 쓴다. 각 막은 **시작 전에 테스트베드를 새로 올려야** 한다 (탐지 기록이 남아 있으면 1막이 비어 보이지 않는다).
 
 ## 시간표
 
@@ -83,7 +85,7 @@ docker exec otlab-router-1 python /repo/testbed/router/fw.py unexpose 192.168.30
 
 ## 5막. 같은 공격을 사이드카가 막는다 (2:30)
 
-구성을 교체한다. **교체 시간은 재 본 적 없다.**
+구성을 교체한다 (약 11초 + 준비 대기 20초, 위 리허설 상태 참고).
 
 ```
 docker compose -f testbed/docker-compose.yml down -v --remove-orphans
@@ -98,7 +100,7 @@ python testbed/scenarios/run_sidecar.py --no-fresh        # 약 20초, SC1~SC6 �
   docker exec -e MODBUS_PORT=5021 otlab-attacker-1 python /repo/testbed/scenarios/attack.py write-coil 192.168.10.11 2 1
   ```
   → `ok: false`. (3막과 같은 공격이 이번에는 거부된다.)
-  `fw.py expose` 가 사이드카 구성의 `exposed` 집합에도 같은 이름으로 들어가는지는 **직접 확인하지 못했다**(실행기 `run_sidecar.py` 는 같은 집합을 `fw_set` 으로 조작한다). 리허설에서 안 되면 `run_sidecar.py` 출력(SC4)으로 대신한다.
+  `fw.py expose` 는 사이드카 구성에서도 동작하는 것을 확인했다. 수동 모드 코일 쓰기와 설정값 쓰기는 모두 `IllegalFunction` 으로 거부되고 읽기만 된다. 거부된 쓰기는 서버 탐지로 올라오지 않는다(탐지 0건) — 거부 이유는 사이드카 `/metrics` 와 화면 카드에 쌓인다.
 - 말: "RTU 는 그대로 두고 앞에 프록시를 세웠습니다. 같은 오설정, 같은 공격인데 이번에는 RTU 에 닿기 전에 정책이 거부했습니다."
 - **시간이 모자라거나 교체가 느리면:** 구성 교체를 건너뛰고 이미 저장된 결과(`docs/data/testbed_sidecar.json`)와 화면 캡처(`docs/img/scada3_defense.png`)를 보여 준다. 그 경우 "미리 실행해 둔 결과"라고 말한다.
 
@@ -106,7 +108,7 @@ python testbed/scenarios/run_sidecar.py --no-fresh        # 약 20초, SC1~SC6 �
 
 SC6: 방화벽이 RTU 를 직접 열면 사이드카를 건너뛴다.
 
-- 화면: `run_sidecar.py` 의 SC6 줄(`수동모드_코일: [false, false, true]`) → 배너가 방어 동작으로 바뀌고 `MODBUS_UNAUTH_WRITE` 탐지. SC6 는 5막의 `run_sidecar.py` 가 마지막에 이미 실행한다(순서를 SC6 마지막에 둔 이유: 우회 쓰기가 안전 모드를 켜서 뒤의 정상 쓰기를 막기 때문). 직접 보이려면 라우터의 `exposed_direct` 집합에 공격자를 넣고(`fw.py` 는 이 집합을 다루지 않으므로 `nft add element inet fw exposed_direct { 192.168.30.10 }` 를 쓰는데 **이 명령은 확인하지 못했다**) `attack.py write-coil 192.168.10.10 2 1` 을 쏜다. 확신이 없으면 SC6 출력과 캡처를 쓴다.
+- 화면: `run_sidecar.py` 의 SC6 줄(`수동모드_코일: [false, false, true]`) → 배너가 방어 동작으로 바뀌고 `MODBUS_UNAUTH_WRITE` 탐지. SC6 는 5막의 `run_sidecar.py` 가 마지막에 이미 실행한다(순서를 SC6 마지막에 둔 이유: 우회 쓰기가 안전 모드를 켜서 뒤의 정상 쓰기를 막기 때문). 직접 보이려면 라우터의 `exposed_direct` 집합에 공격자를 넣고(`fw.py` 는 이 집합을 다루지 않아 `docker exec otlab-router-1 nft add element inet fw exposed_direct '{ 192.168.30.10 }'` 를 쓴다, 실행 확인함) `attack.py write-coil 192.168.10.10 2 1` 을 쏜다. 쓰기가 수락(`WriteCoilResponse(2) => True`)되고 서버가 `MODBUS_UNAUTH_WRITE` 를 탐지해 출발지 차단 + 안전 모드로 대응하는 것까지 확인했다.
 - 정수장 판: PL6 에서 석회 과투입으로 정수 pH 8.87 경보(`docs/data/testbed_plant.json`).
 - 말: "사이드카는 RTU 로 가는 **유일한 경로일 때만** 보호합니다. 직접 열어 주면 우회되고, 이때는 서버의 탐지가 뒤늦게 막습니다. 허용된 출발지의 명령 변조나 정상 운전원을 흉내 내는 공격은 요청 통계로는 구분하지 못합니다. 이 한계를 검증 보고서 7장에 모두 적었습니다."
 - 마무리 한 줄: 막은 것 · 못 막은 것 · 다음 개선(장치 구간 위조의 탐지 기록, mTLS 실적용, 독립 센서 교차 확인).
