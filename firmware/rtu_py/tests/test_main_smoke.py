@@ -35,6 +35,7 @@ class FakeHal:
     def pir(self): return self.motion
     def distance_cm(self): return self.dist
     def motor_c(self): return self.motor
+    def plant_raw(self): return getattr(self, 'plant', (2048, 300, 480))
 
     def dht_read(self):
         if self.dht_fail:

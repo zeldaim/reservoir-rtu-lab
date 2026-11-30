@@ -12,6 +12,9 @@ PIN_ECHO = 17
 PIN_PIR = 33                  # 침입 감지
 PIN_DHT = 16                  # 설비실 온습도
 PIN_LM35 = 34                 # 펌프 모터 온도 (Wokwi 에서는 가변저항). ADC1 핀 - ADC2 는 Wi-Fi 와 충돌
+PIN_PH = 35                   # 정수장 센서 3종 (3.36). ESP32 ADC1 에서 남은 핀 - ADC2 는 Wi-Fi 와 충돌해서 못 쓴다
+PIN_TURB = 36                 # (보드 표기 VP)
+PIN_CL = 39                   # (보드 표기 VN)
 PIN_LED_OK = 25
 PIN_LED_NG = 26
 PIN_SDA = 21                  # LCD (I2C)
@@ -60,6 +63,24 @@ ALARM_CONFIRM_N = 1           # HH · LL 경보는 이 횟수만큼 연속으로
 PROCESS_MS = 200              # 공정 주기
 MOTOR_HOT_C = 70.0            # 인터록: 모터가 이 위면 펌프 강제 정지
 MOTOR_RESET_C = 60.0          #   이 아래로 식어야 다시 돌 수 있음 (히스테리시스)
+
+# ── 정수장 센서 (3.36, 시뮬레이션: Wokwi 가변저항이 센서 모듈의 아날로그 출력 0~3.3V 를 대신한다) ──
+PLANT_SENSORS = True          # False 면 이 작업을 만들지 않는다
+PLANT_MS = 1000               # 읽기 주기 (수질은 천천히 변한다)
+ADC_MAX = 4095                # ESP32 12비트
+PLANT_AVG_N = 4               # 최근 N번 읽은 값의 평균 (ADC 잡음 제거)
+# 채널별 (0V 일 때 값, 3.3V 일 때 값) - 선형 센서 가정. 레지스터 배율은 plant/regmap.py 와 같다 (pH x100 · 탁도 x1000 · 염소 x100)
+PH_RANGE = (0.0, 14.0)
+TURB_RANGE = (0.0, 5.0)       # NTU
+CL_RANGE = (0.0, 5.0)         # mg/L
+# 경보 기준은 plant/plant_hmi.py 의 시험용 값과 같다 (법정 기준 아님)
+PH_LIMITS = (5.8, 8.5)
+TURB_LIMITS = (0.0, 1.0)
+CL_LIMITS = (0.1, 4.0)
+PLANT_CONFIRM_N = 3           # 경보는 이 횟수 연속으로 기준 밖일 때만 (튀는 값 한 번으로 울리지 않게)
+ADC_RAIL_RAW = 15             # 평균이 0 ~ 이 값, 또는 ADC_MAX - 이 값 ~ ADC_MAX 이면 단선 · 단락으로 본다 (센서 모듈의 정상 범위는 레일에 닿지 않는다)
+PLANT_JUMP_PER_S = (2.0, 2.0, 2.0)   # (pH, 탁도, 염소) 1초에 이만큼 넘게 변하면 물리적으로 불가능 - 위조 · 접촉 불량 의심 (큰 수조의 수질은 이렇게 빨리 안 변한다)
+PLANT_STUCK_MS = 0            # ADC 평균이 이 시간 동안 한 번도 안 변하면 고착 의심. 0 = 끔 (Wokwi 가변저항은 고정되어 있어서 켜면 오탐)
 
 # ── 설비실 환경 ──
 ENV_HOT_C = 40.0

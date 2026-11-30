@@ -35,6 +35,11 @@ class RealHal:
         self.dht = dht.DHT22(Pin(C.PIN_DHT))
         self.adc = ADC(Pin(C.PIN_LM35))
         self.adc.atten(ADC.ATTN_11DB)                       # 0~3.3V 범위로 읽기
+        self.plant_adc = []                                 # 정수장 센서 3종 (pH · 탁도 · 염소), ADC1 핀
+        for p in (C.PIN_PH, C.PIN_TURB, C.PIN_CL):
+            a = ADC(Pin(p))
+            a.atten(ADC.ATTN_11DB)
+            self.plant_adc.append(a)
         # 출력
         self.pump_pin = Pin(C.PIN_PUMP, Pin.OUT, value=0)
         self.led_ok_pin = Pin(C.PIN_LED_OK, Pin.OUT, value=0)
@@ -71,6 +76,10 @@ class RealHal:
         self.trig.value(0)
         us = time_pulse_us(self.echo, 1, 30000)             # echo 핀이 HIGH 인 시간 (30ms 넘으면 포기)
         return -1 if us < 0 else us // 58
+
+    def plant_raw(self):
+        """pH · 탁도 · 염소의 ADC 원시값(0~4095) 3개. 한 번에 8번 읽어 평균한다."""
+        return tuple(sum(a.read() for _ in range(8)) // 8 for a in self.plant_adc)
 
     def motor_c(self):
         """펌프 모터 온도(도). LM35 는 1도당 10mV. read_uv 는 ESP32 가 보정한 마이크로볼트."""
