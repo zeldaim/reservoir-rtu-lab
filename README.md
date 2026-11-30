@@ -29,10 +29,10 @@ ESP32 원격감시 장치(Wokwi 시뮬레이터)와, 그 장치를 지키는 관
 
 ```
 pip install -r requirements-dev.txt
-python tools/run_all_tests.py        # 시험 349개 (묶음별 통과 수 · 필요한 패키지 없으면 SKIP 으로 표시)
+python tools/run_all_tests.py        # 시험 354개 (묶음별 통과 수 · 필요한 패키지 없으면 SKIP 으로 표시)
 ```
 
-**정직하게:** 모든 값은 시뮬레이터(Wokwi)와 합성 데이터이며 실제 시설이 아니다. MicroPython 장치의 Wokwi → 서버 TLS 전송은 확인하지 못했다(C++ 로 확인, 개발 문서 3.38). GitHub Actions 에서 시험 349개가 통과한다 (2026-11-30).
+**정직하게:** 모든 값은 시뮬레이터(Wokwi)와 합성 데이터이며 실제 시설이 아니다. MicroPython 장치의 Wokwi → 서버 TLS 전송은 확인하지 못했다(C++ 로 확인, 개발 문서 3.38). GitHub Actions 에서 시험 354개가 통과한다 (2026-11-30).
 
 ## 관련 저장소
 
