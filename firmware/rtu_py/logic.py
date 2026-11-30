@@ -218,6 +218,68 @@ class Process:
         self.motor_last = None           # 직전 모터 온도 (급냉 판정용)
         self.freeze_ref = None           # 수위 고정 판정: 기준 수위와 그 값이 시작된 시각
         self.freeze_since = 0
+        self.pump_out = False            # 가드를 거친 실제 펌프 출력
+        self.pump_at = None              # 출력이 마지막으로 바뀐 시각
+        self.starts = []                 # 최근 시작 시각들 (시간당 시작 횟수 가드)
+        self.block_until = 0             # 이 시각까지는 펌프를 켜지 않는다 (최소 off · 최대 가동 뒤 휴식 · 건식 운전 뒤 휴식)
+        self.guard = None                # 지금 가드가 펌프를 막고 있는 이유 (없으면 None) - 들어갈 때 한 번만 기록
+        self.dry_ref = None              # 건식 운전 판정: 기준 수위와 그 값이 시작된 시각
+        self.dry_since = 0
+        self.dist_buf = []               # 중앙값 필터용 최근 거리값
+        self.hh_n = 0                    # 경보 디바운스: 기준을 연속으로 넘은 횟수
+        self.ll_n = 0
+
+    def _guard_note(self, why, detail):
+        if self.guard != why:
+            self.guard = why
+            self.fx.log("PUMP_GUARD", detail)
+
+    def _pump_guard(self, want, forced_off, level, now):
+        """펌프 출력을 정한다. want = 제어가 원하는 상태, forced_off = 안전 사유(과열 · 위조 · 넘침)로 꺼야 하는 상태.
+        가드는 켜는 쪽 · 오래 켜 둔 쪽만 막는다. 안전 사유로 끄는 것은 어떤 가드도 늦추지 못한다."""
+        c = self.c
+        out = self.pump_out
+        if forced_off:
+            want = False
+        if out:
+            if not want:
+                if not forced_off and c.PUMP_MIN_ON_MS and now - self.pump_at < c.PUMP_MIN_ON_MS:
+                    want = True                              # 최소 가동 시간 - 아직 못 끈다
+                    self._guard_note("min_on", "min on %dms" % c.PUMP_MIN_ON_MS)
+            elif c.PUMP_MAX_RUN_MS and now - self.pump_at >= c.PUMP_MAX_RUN_MS:
+                want = False
+                self.block_until = now + c.PUMP_MIN_OFF_MS
+                self._guard_note("max_run", "max run %ds" % (c.PUMP_MAX_RUN_MS // 1000))
+            if want and c.PUMP_DRY_MS:                       # 건식 운전: 켜 뒀는데 수위가 안 오른다
+                if self.dry_ref is None or level > self.dry_ref:
+                    self.dry_ref, self.dry_since = level, now
+                elif now - self.dry_since >= c.PUMP_DRY_MS:
+                    want = False
+                    self.block_until = now + max(c.PUMP_MIN_OFF_MS, c.PUMP_DRY_MS)
+                    self._guard_note("dry", "dry run L%d no rise" % level)
+        else:
+            self.dry_ref = None
+            if want:
+                if now < self.block_until:
+                    want = False
+                    self._guard_note("rest", "rest %ds left" % ((self.block_until - now) // 1000 + 1))
+                elif c.PUMP_MAX_STARTS_PER_H:
+                    self.starts = [t for t in self.starts if now - t < 3600000]
+                    if len(self.starts) >= c.PUMP_MAX_STARTS_PER_H:
+                        want = False
+                        self._guard_note("starts", "starts %d/h limit" % c.PUMP_MAX_STARTS_PER_H)
+        if want != out:
+            if want:
+                self.starts.append(now)
+                self.guard = None
+            else:
+                if c.PUMP_MIN_OFF_MS and self.block_until < now + c.PUMP_MIN_OFF_MS:
+                    self.block_until = now + c.PUMP_MIN_OFF_MS
+                self.dry_ref = None
+            self.pump_out, self.pump_at = want, now
+        if want == self.pump_on and not forced_off:
+            self.guard = None                                # 가드가 붙잡고 있는 것이 없다
+        return want
 
     def _set_suspect(self, why, detail, now):
         """위조 · 고장 의심을 래치한다. 이 상태에서 펌프는 꺼진다 (수위를 믿을 수 없을 때 안전한 쪽 = 유입을 멈춘다)."""
@@ -250,6 +312,11 @@ class Process:
             return
 
         self.sensor_err = False
+        n = c.LEVEL_MEDIAN_N
+        if n > 1:                                            # 튀는 에코 한 개를 지운다 (중앙값)
+            self.dist_buf.append(dist_cm)
+            del self.dist_buf[:-n]
+            dist_cm = sorted(self.dist_buf)[len(self.dist_buf) // 2]
         level = max(0, min(c.TANK_CM - int(dist_cm), c.TANK_CM))   # 센서는 위에 있어서 수위 = 깊이 - 거리
         self.level_now = level
 
@@ -309,16 +376,19 @@ class Process:
             fx.log("INTERLOCK", "motor %.0fC pump allowed" % motor_c)
 
         fx.valve(self.valve_open)
-        fx.pump(self.pump_on and not self.interlock and self.suspect is None)
+        forced_off = self.interlock or self.suspect is not None or level >= c.LEVEL_HH
+        fx.pump(self._pump_guard(self.pump_on, forced_off, level, now))
 
         # 공정 경보 - 들어갈 때 한 번, ALARM_DEADBAND 만큼 되돌아와야 해제 (경계에서 같은 경보가 거듭 울리는 것을 막는다)
-        if level >= c.LEVEL_HH and not self.hh_active:
+        self.hh_n = self.hh_n + 1 if level >= c.LEVEL_HH else 0
+        self.ll_n = self.ll_n + 1 if level <= c.LEVEL_LL else 0
+        if self.hh_n >= c.ALARM_CONFIRM_N and not self.hh_active:
             fx.log("ALARM", "HH %dcm overflow risk" % level)
             fx.sound(1800, 300, 2)
             self.hh_active = True
         elif self.hh_active and level < c.LEVEL_HH - c.ALARM_DEADBAND:
             self.hh_active = False
-        if level <= c.LEVEL_LL and not self.ll_active:
+        if self.ll_n >= c.ALARM_CONFIRM_N and not self.ll_active:
             fx.log("ALARM", "LL %dcm tank low" % level)
             fx.sound(500, 300, 2)
             self.ll_active = True

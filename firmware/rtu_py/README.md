@@ -37,7 +37,7 @@ C++ 버전은 그대로 남겨 두었다 (측정값과 비교 · 원형으로). 
 ## 시험 (PC)
 ```
 cd firmware/rtu_py
-python -m pytest tests -q          # 33개: 로직 27 + 가짜 하드웨어 통합 6
+python -m pytest tests -q          # 65개: 로직 · 통합 56 + 펌프 가드 9 (test_updater 는 cryptography 필요)
 ```
 - 로직 시험은 `now`(ms)를 직접 넣어서 돌린다. 통합 시험은 가짜 하드웨어로 작업 7개를 실제로 돌린다.
 - **서명은 서버의 진짜 `verify()` 가 받아 주는지** 시험한다 (`tests/test_sign.py`).
