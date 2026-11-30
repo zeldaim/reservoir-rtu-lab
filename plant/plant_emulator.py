@@ -101,6 +101,21 @@ class PlantEmulator:
             self.store.setValues(4, 0, self.ir)
             self.store.setValues(1, 0, [int(p.pump_a_run)])
 
+    def metrics_text(self, mon=None) -> str:
+        """Prometheus 텍스트 형식 - 센서 값(RTU 가 잰 값인지 포함)과 관제 모니터 점수. Grafana 대시보드(monitoring/)가 이걸 본다."""
+        with self.lock:
+            d = regmap.decode_inputs(list(self.ir))
+            ext = set(self.external)
+        out = ["# TYPE plant_sensor_value gauge", "# TYPE plant_sensor_from_rtu gauge"]
+        for tag, desc, unit, _ in regmap.INPUTS:
+            out.append(f'plant_sensor_value{{tag="{tag}",desc="{desc}",unit="{unit}"}} {d[tag]}')
+            out.append(f'plant_sensor_from_rtu{{tag="{tag}"}} {1 if tag in ext else 0}')
+        if mon is not None:
+            out += ["# TYPE plant_monitor_score gauge", f"plant_monitor_score {mon.last_score}",
+                    "# TYPE plant_monitor_threshold gauge", f"plant_monitor_threshold {mon.thr}",
+                    "# TYPE plant_monitor_reports_total counter", f"plant_monitor_reports_total {mon.reports}"]
+        return "\n".join(out) + "\n"
+
     def advance(self, seconds: float) -> None:
         """공정 시간을 seconds 만큼 진행 (1초 걸음). 시험에서는 이걸 직접 부른다."""
         with self.lock:
@@ -136,10 +151,12 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--rtu-url", help="RTU 서버 주소. 주면 ESP32 가 보낸 pH · 탁도 · 염소를 센서 값으로 쓴다 (rtu_feed.py)")
     ap.add_argument("--rtu-site", default="reservoir-1")
+    ap.add_argument("--metrics-port", type=int, default=0, help="Prometheus 지표를 이 포트로 내보낸다 (0 = 안 함). Grafana 대시보드용")
     ap.add_argument("--monitor", action="store_true", help="센서 관계 탐지를 실시간으로 돌려 깨지면 서버에 PLANT_REL 로 보고 (--rtu-url 필요, PLANT_MON_* 환경변수)")
     ap.add_argument("--rtu-token", default=os.environ.get("RTU_OPERATOR_TOKEN", ""), help="운전원 토큰 (환경변수 RTU_OPERATOR_TOKEN 권장)")
     a = ap.parse_args()
     em = PlantEmulator(a.seed)
+    mon = None
     if a.monitor:
         if not a.rtu_url:
             raise SystemExit("--monitor 는 --rtu-url 이 필요하다")
@@ -167,6 +184,22 @@ def main():
                     print("RTU 서버 읽기 실패:", type(e).__name__, flush=True)
                 time.sleep(5)
         threading.Thread(target=poll, daemon=True).start()
+    if a.metrics_port:
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+        class H(BaseHTTPRequestHandler):
+            def do_GET(self):
+                body = em.metrics_text(mon).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain; version=0.0.4")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *a):
+                pass
+        threading.Thread(target=ThreadingHTTPServer((a.host, a.metrics_port), H).serve_forever, daemon=True).start()
+        print(f"지표 http://{a.host}:{a.metrics_port}/metrics", flush=True)
     em.run(a.host, a.port, a.scale)
 
 

@@ -9,3 +9,7 @@ scrape_configs:
   - job_name: rtu-sidecar
     static_configs:
       - targets: ["host.docker.internal:9102"]
+  - job_name: plant-emulator
+    # python plant/plant_emulator.py ... --metrics-port 9103 (센서 값 · 관제 모니터 점수)
+    static_configs:
+      - targets: ["host.docker.internal:9103"]

@@ -38,6 +38,7 @@ class PlantMonitor:
         self.recent: deque = deque(maxlen=window)
         self.last_post = -1e12
         self.last_score = 0.0
+        self.reports = 0
 
     def observe(self, ir: list[int]) -> bool:
         """입력 레지스터 한 벌을 받는다. 관계가 깨진 상태면 (쿨다운이 지났을 때) 서버에 보고하고 True."""
@@ -52,6 +53,7 @@ class PlantMonitor:
         if self.last_score <= self.thr or now - self.last_post < self.cooldown_s:
             return False
         self.last_post = now
+        self.reports += 1
         self.post({"type": "PLANT_REL", "detail": self.det.explain(rows[-1])[:31]})
         return True
 
