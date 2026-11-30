@@ -42,3 +42,15 @@ def test_playbook_relation_break_enters_safe_mode_and_notifies():
 def test_playbook_sensor_tamper_only_notifies_because_it_may_be_a_fault():
     acts = respond.plan({"kind": "PLANT_SENSOR_TAMPER", "detail": "x"})
     assert [a["action"] for a in acts] == ["NOTIFY"]
+
+
+def test_baseline_deviation_event_becomes_a_detection_and_expires():
+    out = plant_detect.baseline_deviation([ev("PLANT_BASE", "pH 기준선 z=-7.1", 10)], NOW)
+    assert len(out) == 1 and out[0]["kind"] == "PLANT_BASELINE_DEVIATION" and "평소 범위" in out[0]["detail"]
+    assert plant_detect.baseline_deviation([ev("PLANT_BASE", "x", 3600)], NOW) == []
+
+
+def test_playbook_baseline_deviation_enters_safe_mode_and_notifies():
+    acts = respond.plan({"kind": "PLANT_BASELINE_DEVIATION", "detail": "pH 기준선 z=-7"})
+    assert [a["action"] for a in acts] == ["SAFE_MODE", "NOTIFY"]
+

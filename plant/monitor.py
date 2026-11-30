@@ -32,9 +32,17 @@ def build(normal_seeds=(0, 1), quantile: float = 0.999) -> tuple[RelationDetecto
     return det, thr
 
 
+def build_real(series, train_frac: float = 0.7):
+    """실제 공공데이터 시설 하나의 앞 train_frac 로 평소 값(기준선)을 배운다 (plant/real_detect.py). 문턱은 6σ 고정."""
+    from plant.real_detect import BaselineDetector
+    return BaselineDetector().fit(series.rows(0, int(len(series) * train_frac))), 6.0
+
+
 class PlantMonitor:
-    def __init__(self, post, detector: RelationDetector, threshold: float, window: int = 6, cooldown_s: float = 60.0, clock=time.time):
+    def __init__(self, post, detector: RelationDetector, threshold: float, window: int = 6, cooldown_s: float = 60.0, clock=time.time,
+                 event_type: str = "PLANT_REL"):
         self.post, self.det, self.thr, self.window, self.cooldown_s, self.clock = post, detector, threshold, window, cooldown_s, clock
+        self.event_type = event_type
         self.recent: deque = deque(maxlen=window)
         self.last_post = -1e12
         self.last_score = 0.0
@@ -54,7 +62,7 @@ class PlantMonitor:
             return False
         self.last_post = now
         self.reports += 1
-        self.post({"type": "PLANT_REL", "detail": self.det.explain(rows[-1])[:31]})
+        self.post({"type": self.event_type, "detail": self.det.explain(rows[-1])[:31]})
         return True
 
 

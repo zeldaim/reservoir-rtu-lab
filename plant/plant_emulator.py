@@ -45,6 +45,8 @@ class PlantEmulator:
         self.faults: dict[str, tuple[str, float]] = {}      # 센서 조작: {태그: ("freeze"|"bias", 값)} - 물리 공정은 그대로고 보고되는 값만 속인다
         self._frozen: dict[str, float] = {}
         self.on_tick = None                                # 공정을 진행할 때마다 입력 레지스터 한 벌을 받는 콜백 (plant/monitor.py)
+        self.replay = None                                 # plant/real_data.Replay - 실제 공공데이터를 pH · 탁도 · 염소 태그에 재생 (모델 < 재생 < RTU)
+        self.replay_values: dict[str, float] = {}
         self.external: dict[str, float] = {}               # RTU(ESP32) 가 잰 값 - 이 태그는 시뮬레이션 대신 이 값을 보고한다 (rtu_feed.py)
         self.store = None
         if ModbusTcpServer is not None:
@@ -95,6 +97,7 @@ class PlantEmulator:
         p = self.plant
         status = (1 if p.pump_a_run else 0) | (2 if p.pump_b_run else 0) | (4 if any(x is not None for x in (p.sp.lime_override, p.sp.alum_override, p.sp.cl_override)) else 0)
         sensors = self._apply_faults(p.sensors(noise=True))
+        sensors.update(self.replay_values)
         sensors.update(self.external)
         self.ir = regmap.encode_inputs(sensors, status)
         if self.store is not None:
@@ -122,6 +125,8 @@ class PlantEmulator:
             for _ in range(int(seconds)):
                 self.sync_in()
                 self.plant.step(1.0, raw_turb=raw_turbidity(self.plant.t))
+                if self.replay is not None:
+                    self.replay_values = self.replay.at(self.plant.t)
             self.sync_out()
             if self.on_tick is not None:
                 self.on_tick(list(self.ir))
@@ -152,24 +157,49 @@ def main():
     ap.add_argument("--rtu-url", help="RTU 서버 주소. 주면 ESP32 가 보낸 pH · 탁도 · 염소를 센서 값으로 쓴다 (rtu_feed.py)")
     ap.add_argument("--rtu-site", default="reservoir-1")
     ap.add_argument("--metrics-port", type=int, default=0, help="Prometheus 지표를 이 포트로 내보낸다 (0 = 안 함). Grafana 대시보드용")
+    ap.add_argument("--replay", help="실제 공공데이터 CSV (docs/REPLICATE.md 6). pH · 탁도 · 염소를 모델 대신 이 시설의 실제 값으로 재생한다 (RTU 값은 그 위에 덮어쓴다)")
+    ap.add_argument("--replay-plant", default="성남정수장")
+    ap.add_argument("--replay-use", default="생활정수")
+    ap.add_argument("--replay-start-frac", type=float, default=0.7, help="재생을 시작할 위치 (기준선은 그 앞 구간으로만 배운다)")
+    ap.add_argument("--replay-hour-s", type=float, default=120.0, help="데이터 1시간을 공정 몇 초로 재생할까 (기본 120 = 시간 배율 20 에서 실제 6초)")
+    ap.add_argument("--monitor-real", action="store_true", help="--replay 한 시설의 평소 값(기준선)에서 벗어나면 PLANT_BASE 로 서버에 보고 (--rtu-url · PLANT_MON_* 필요)")
     ap.add_argument("--monitor", action="store_true", help="센서 관계 탐지를 실시간으로 돌려 깨지면 서버에 PLANT_REL 로 보고 (--rtu-url 필요, PLANT_MON_* 환경변수)")
     ap.add_argument("--rtu-token", default=os.environ.get("RTU_OPERATOR_TOKEN", ""), help="운전원 토큰 (환경변수 RTU_OPERATOR_TOKEN 권장)")
     a = ap.parse_args()
     em = PlantEmulator(a.seed)
     mon = None
+    label, det, thr, etype = "PLANT_REL", None, None, "PLANT_REL"
+    if a.replay:
+        from plant import real_data
+        sm = real_data.load(a.replay)
+        key = (a.replay_plant, a.replay_use)
+        if key not in sm:
+            raise SystemExit(f"데이터에 {key} 가 없다. 있는 시설 예: {sorted(sm)[:5]}")
+        em.replay = real_data.Replay(sm[key], a.replay_start_frac, a.replay_hour_s)
+        print(f"재생: {key[0]} {key[1]} {len(sm[key])}시간 (기준선은 앞 {a.replay_start_frac:.0%}, 재생은 그 뒤부터, 1시간 = 공정 {a.replay_hour_s:.0f}초)", flush=True)
+        if a.monitor_real:
+            from plant import monitor
+            det, thr = monitor.build_real(sm[key], a.replay_start_frac)
+            label, etype = "PLANT_BASE", "PLANT_BASE"
+    if a.monitor and a.replay:
+        raise SystemExit("--replay 와 --monitor 는 같이 쓸 수 없다 (모델 관계 탐지는 재생값과 맞지 않아 항상 울린다). --monitor-real 을 쓴다")
+    if a.monitor_real and not a.replay:
+        raise SystemExit("--monitor-real 은 --replay 가 필요하다")
     if a.monitor:
-        if not a.rtu_url:
-            raise SystemExit("--monitor 는 --rtu-url 이 필요하다")
         from plant import monitor
         det, thr = monitor.build()
-        mon = monitor.PlantMonitor(monitor.poster_from_env(a.rtu_url, a.rtu_site), det, thr)
+    if det is not None:
+        if not a.rtu_url:
+            raise SystemExit("모니터는 --rtu-url 이 필요하다")
+        from plant import monitor
+        mon = monitor.PlantMonitor(monitor.poster_from_env(a.rtu_url, a.rtu_site), det, thr, event_type=etype)
 
         def tick(ir):
             try:
                 if mon.observe(ir):
-                    print(f"PLANT_REL 보고 (점수 {mon.last_score:.1f} > 문턱 {thr:.1f})", flush=True)
+                    print(f"{label} 보고 (점수 {mon.last_score:.1f} > 문턱 {thr:.1f})", flush=True)
             except Exception as e:                       # 보고 실패가 공정 시뮬레이션을 멈추면 안 된다
-                print("PLANT_REL 보고 실패:", type(e).__name__, flush=True)
+                print(f"{label} 보고 실패:", type(e).__name__, flush=True)
         em.on_tick = tick
     if a.rtu_url:
         from plant import rtu_feed

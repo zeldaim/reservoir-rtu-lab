@@ -28,7 +28,7 @@ import urllib.request
 
 SENSOR_TOPIC = "plant/sensors"
 ALERT_TOPIC = "plant/alerts"
-PLANT_KINDS = {"PLANT_SENSOR_TAMPER", "PLANT_RELATION_BREAK"}
+PLANT_KINDS = {"PLANT_SENSOR_TAMPER", "PLANT_RELATION_BREAK", "PLANT_BASELINE_DEVIATION"}
 _TEL = re.compile(r"(ph|ntu|cl)=(-|[0-9.]+)")
 
 

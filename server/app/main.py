@@ -120,6 +120,7 @@ def create_app(store: Store | None = None, devices: dict | None = None, operator
         found += [(d, modbus_detect.DEDUPE_S) for d in modbus_detect.lateral_moves(recent, now)]          # IT -> OT 이동 시도 (3.26)
         found += [(d, plant_detect.DEDUPE_S) for d in plant_detect.sensor_tamper(recent, now)]            # 정수장 센서 단선 · 급변 반복 (3.39)
         found += [(d, plant_detect.DEDUPE_S) for d in plant_detect.relation_break(recent, now)]           # 정수장 센서 관계 깨짐 (3.39)
+        found += [(d, plant_detect.DEDUPE_S) for d in plant_detect.baseline_deviation(recent, now)]       # 실제 데이터 기준선에서 벗어남 (3.44)
         for det, dedupe in found:
             if app.state.store.add_detection(site_id, det, dedupe):          # 새 탐지일 때만 기록 + 자동 대응 (7단계)
                 log.warning("detection site=%s %s", site_id, det["detail"])
