@@ -93,12 +93,19 @@ class HttpsTransport:
         if getattr(self.c, "TLS_ECDSA_ONLY", False):
             # Cloudflare 는 클라이언트가 RSA 암호를 고르면 WR1 체인을, ECDSA 만 고르면 WE1 체인을 준다. ECDSA 로 제한하면 인증서를
             # 하나(WE1, 목록의 첫째)만 올려도 되어 TLS 가 쓸 메모리가 남는다 (MBEDTLS_ERR_X509_ALLOC_FAILED 대응, 2026-11-30).
-            try:
-                ctx.set_ciphers(["TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256", "TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
-                                 "TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256"])
+            names = ("TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256", "TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+                     "TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256")
+            ok = False
+            for fmt in (names, [n.replace("_", "-") for n in names]):       # IANA 형식(밑줄) -> mbedTLS 형식(하이픈) 순서로
+                try:
+                    ctx.set_ciphers(fmt)
+                    ok = True
+                    break
+                except Exception as e:
+                    self.out("NET set_ciphers 실패 (%s): %s" % (type(e).__name__, e))
+            if ok:
                 roots = roots[:1]
-            except (AttributeError, OSError, ValueError):
-                pass                                       # 이 MicroPython 이 set_ciphers 를 모르면 전부 올린다 (RSA 체인도 받을 수 있게)
+            self.out("NET TLS ecdsa_only=%s 인증서=%d 남은메모리=%d" % (ok, len(roots), gc.mem_free()))
         for b64 in roots:                                  # 신뢰 목록 (공개 인증서)
             ctx.load_verify_locations(cadata=binascii.a2b_base64(b64))
         del ca_roots
