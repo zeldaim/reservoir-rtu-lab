@@ -41,6 +41,8 @@ class PlantEmulator:
         self.ir = [0] * (regmap.STATUS_ADDR + 1)
         self.hr = list(regmap.DEFAULT_HOLDING)
         self.lock = threading.Lock()
+        self.faults: dict[str, tuple[str, float]] = {}      # 센서 조작: {태그: ("freeze"|"bias", 값)} - 물리 공정은 그대로고 보고되는 값만 속인다
+        self._frozen: dict[str, float] = {}
         self.store = None
         if ModbusTcpServer is not None:
             self.store = ModbusSlaveContext(ir=ModbusSequentialDataBlock(0, [0] * 32),
@@ -65,10 +67,27 @@ class PlantEmulator:
             self.hr = list(self.store.getValues(3, 0, count=len(regmap.HOLDING)))
         self._apply_holding(self.hr)
 
+    def set_fault(self, tag: str, kind: str, value: float = 0.0) -> None:
+        """센서 값 조작(시험용). freeze = 지금 값을 계속 보고, bias = 보고값에 value 를 더한다."""
+        self.faults[tag] = (kind, value)
+        self._frozen.pop(tag, None)
+
+    def clear_faults(self) -> None:
+        self.faults.clear()
+        self._frozen.clear()
+
+    def _apply_faults(self, sensors: dict) -> dict:
+        for tag, (kind, val) in self.faults.items():
+            if kind == "freeze":
+                sensors[tag] = self._frozen.setdefault(tag, sensors[tag])
+            elif kind == "bias":
+                sensors[tag] = max(0.0, sensors[tag] + val)
+        return sensors
+
     def sync_out(self) -> None:
         p = self.plant
         status = (1 if p.pump_a_run else 0) | (2 if p.pump_b_run else 0) | (4 if any(x is not None for x in (p.sp.lime_override, p.sp.alum_override, p.sp.cl_override)) else 0)
-        self.ir = regmap.encode_inputs(p.sensors(noise=True), status)
+        self.ir = regmap.encode_inputs(self._apply_faults(p.sensors(noise=True)), status)
         if self.store is not None:
             self.store.setValues(4, 0, self.ir)
             self.store.setValues(1, 0, [int(p.pump_a_run)])

@@ -1,0 +1,61 @@
+{
+ "synthetic": true,
+ "seeds": 3,
+ "false_alarm_time_fraction": {
+  "rule_alarm": 0.0,
+  "rule_warn": 0.3030864197530864,
+  "relation": 0.0012345679012345679
+ },
+ "detection": {
+  "lime_overdose": {
+   "rule_alarm": 1.0,
+   "rule_warn": 1.0,
+   "relation": 1.0,
+   "delay_s": {
+    "rule_alarm": 70.0,
+    "rule_warn": 0.0,
+    "relation": 0.0
+   }
+  },
+  "alum_cut": {
+   "rule_alarm": 1.0,
+   "rule_warn": 1.0,
+   "relation": 1.0,
+   "delay_s": {
+    "rule_alarm": 40.0,
+    "rule_warn": 0.0,
+    "relation": 33.333333333333336
+   }
+  },
+  "chlorine_cut": {
+   "rule_alarm": 1.0,
+   "rule_warn": 1.0,
+   "relation": 1.0,
+   "delay_s": {
+    "rule_alarm": 113.33333333333333,
+    "rule_warn": 0.0,
+    "relation": 0.0
+   }
+  },
+  "hidden_alum_cut": {
+   "rule_alarm": 0.0,
+   "rule_warn": 1.0,
+   "relation": 1.0,
+   "delay_s": {
+    "rule_alarm": null,
+    "rule_warn": 0.0,
+    "relation": 20.0
+   }
+  },
+  "masked_overdose": {
+   "rule_alarm": 1.0,
+   "rule_warn": 1.0,
+   "relation": 1.0,
+   "delay_s": {
+    "rule_alarm": 200.0,
+    "rule_warn": 0.0,
+    "relation": 0.0
+   }
+  }
+ }
+}
