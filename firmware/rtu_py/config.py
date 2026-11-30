@@ -97,7 +97,7 @@ NET_IN_LOOP = False           # True = 1단계 구조(전송이 끝날 때까지
 FAKE_NET_MS = 2000            # 비밀값이 없을 때의 가짜 전송 시간
 NET_BATCH_MAX = 10            # 한 번에 보내는 사건 수 (서버 최대 50 · 본문 8KB)
 WIFI_BSSID = bytes((0x42, 0x13, 0x37, 0x55, 0xAA, 0x01))   # Wokwi-GUEST 가상 AP 의 주소 (Wokwi 시뮬레이터에서만 쓴다. 캡처에서 읽은 값). None = 스캔
-TLS_ROOTS_MAX = 1              # 신뢰 인증서를 앞에서 이만큼만 올린다 (1 = WE1 만, 0 = 전부). 메모리 부족(X509_ALLOC_FAILED) 실험용. 아래 TLS_ECDSA_ONLY 는 쓰지 않는다
+TLS_ROOTS_MAX = 0              # 신뢰 인증서를 앞에서 이만큼만 올린다 (1 = WE1 만, 0 = 전부). 메모리 부족(X509_ALLOC_FAILED) 실험용. 아래 TLS_ECDSA_ONLY 는 쓰지 않는다
 TLS_ECDSA_ONLY = True          # TLS 암호를 ECDSA 로 제한해 서버가 WE1 체인만 주게 하고, 신뢰 인증서도 하나만 올린다 (메모리 절약). False = 전부 올림
 NET_BACKOFF_MAX_MS = 30000    # 실패하면 1초 -> 2초 -> ... 30초까지 늘려 다시
 NET_KEEPALIVE_MS = 30000      # 사건이 없을 때 이 간격으로 /healthz - 연결을 열어 둠
