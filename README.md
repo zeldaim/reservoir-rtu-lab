@@ -26,6 +26,7 @@ ESP32 원격감시 장치(Wokwi 시뮬레이터)와, 그 장치를 지키는 관
 시간에 따라 보는 화면은 Grafana 대시보드(`monitoring/`, 코드로 프로비저닝)다.
 
 숫자와 확인 방법, 한계는 한 표에 모았다: **[결과 요약](docs/RESULTS.md)**. 직접 돌려 보는 방법: **[재현 방법](docs/REPLICATE.md)**.
+구조와 신뢰 경계: **[Architecture](docs/ARCHITECTURE.md)** · 공격별 성공률 · 탐지율 · 차단 지연 · 오탐 · 우회: **[Security Validation Report](docs/VALIDATION_REPORT.md)** · 정상 → 공격 → 탐지 → 차단 → 안전 모드 → 복구 시연 순서: **[Demonstration](docs/DEMO.md)**.
 
 ```
 pip install -r requirements-dev.txt
