@@ -12,7 +12,7 @@ python tools/run_all_tests.py plant ml   # 일부만
 
 - 필요한 패키지가 없으면 그 묶음은 실패가 아니라 `SKIP` 으로 나온다 (이유를 같이 보여 준다).
 - 이 레포 작성 PC(Windows)는 `scikit-learn` 이 막혀 있어서 `ml` 은 Docker 로, `server` 는 서버 이미지 안에서 돌렸다 (아래 3).
-- GitHub Actions(`.github/workflows/ci.yml`)에서 실제로 돌려 **337개 통과 · 건너뜀 없음**을 확인했다 (2026-11-30, 같은 `requirements-dev.txt` 로 새로 설치).
+- GitHub Actions(`.github/workflows/ci.yml`)에서 실제로 돌려 **340개 통과 · 건너뜀 없음**을 확인했다 (2026-11-30, 같은 `requirements-dev.txt` 로 새로 설치).
 
 ## 2. 묶음별 시험 수 (2026-11-30, GitHub Actions 실측)
 
@@ -25,8 +25,8 @@ python tools/run_all_tests.py plant ml   # 일부만
 | `ml` | 13 | ML 평가 (이 중 1개는 `pymodbus` 가 있어야 돈다) |
 | `network` | 9 | 구역 분리 정책 |
 | `testbed` | 19 | Virtual OT 테스트베드 규칙 |
-| `supply-chain` · `smartgrid` | 4 + 8 | 공급망 · 스마트그리드 브리지 |
-| 합계 | 337 | |
+| `supply-chain` · `smartgrid` | 4 + 11 | 공급망 · 스마트그리드 브리지 |
+| 합계 | 340 | |
 
 ## 3. 이 PC 에서 쓴 우회 (sklearn · fastapi 가 없을 때)
 
