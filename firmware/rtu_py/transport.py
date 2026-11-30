@@ -51,13 +51,29 @@ class HttpsTransport:
             self.wlan = network.WLAN(network.STA_IF)
             self.wlan.active(True)
         if not self.wlan.isconnected():
-            self.wlan.connect(self.s.WIFI_SSID, self.s.WIFI_PASS)
-            for _ in range(200):                           # 최대 20초
+            bssid = getattr(self.c, "WIFI_BSSID", None) if self.s.WIFI_SSID == "Wokwi-GUEST" else None
+            try:
+                self.wlan.config(pm=self.wlan.PM_NONE)      # 절전을 끈다 (DHCP 응답은 방송이라 절전 중에는 놓치기 쉽다)
+            except (AttributeError, ValueError, OSError):
+                pass
+            # Wokwi 가상 AP 는 채널 6 하나다. 주소(BSSID)를 알려 주면 채널을 전부 훑는 스캔을 줄일 수 있다 (C++ 는 채널 6 을 직접 지정한다).
+            if bssid:
+                self.wlan.connect(self.s.WIFI_SSID, self.s.WIFI_PASS, bssid=bssid)
+            else:
+                self.wlan.connect(self.s.WIFI_SSID, self.s.WIFI_PASS)
+            for _ in range(300):                           # 최대 30초
                 if self.wlan.isconnected():
                     break
                 await sleep_ms(100)
             if not self.wlan.isconnected():
-                self.out("NET wifi 연결 실패 - 다시 시도")
+                self.out("NET wifi 연결 실패 (status=%s) - 인터페이스를 껐다 켜고 다시 시도" % self.wlan.status())
+                try:
+                    self.wlan.disconnect()
+                    self.wlan.active(False)
+                    await sleep_ms(300)
+                    self.wlan.active(True)                  # 반쯤 걸린 접속 상태를 지우고 처음부터 (다음 시도에서)
+                except OSError:
+                    pass
                 return False
             self.out("NET wifi 연결 ip=%s" % self.wlan.ifconfig()[0])
             await self._sync_time()
