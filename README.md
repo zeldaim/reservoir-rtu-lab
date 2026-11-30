@@ -33,6 +33,15 @@ python tools/run_all_tests.py        # 시험 330개 (묶음별 통과 수 · �
 
 **정직하게:** 모든 값은 시뮬레이터(Wokwi)와 합성 데이터이며 실제 시설이 아니다. MicroPython 장치의 Wokwi → 서버 TLS 전송은 확인하지 못했다(C++ 로 확인, 개발 문서 3.38). GitHub Actions 에서 시험 330개가 통과한다 (2026-11-30).
 
+## 관련 저장소
+
+이 레포는 "소프트웨어 공급망 보안 + OT 보안" 이라는 같은 주제를 이루는 저장소 중 **OT 쪽**이다.
+
+| 저장소 | 하는 일 | 이 레포와의 관계 |
+|---|---|---|
+| [api-security-supply-chain](https://github.com/zeldaim/api-security-supply-chain) | API-BOM · SBOM · VEX 로 "무엇이 정상 API 이고 무엇으로 만들어졌나"를 표준 형식으로, 명세에서 탐지 룰 자동 생성 | 이 레포의 서버 API 명세(라우트 자체)와 `supply-chain/` 의 같은 생각을 장치 서버에 적용 |
+| [api-defense-lab](https://github.com/zeldaim/api-defense-lab) | 방어하는 쪽이 자기 룰 · 모델을 같은 조건에서 채점하는 연습장 (BOLA 탐지, 자동 차단) | 같은 접근(규칙과 ML 을 직접 비교하고 못 이긴 결과도 기록)을 Modbus · 센서에 적용 |
+
 ## 인프라 토폴로지
 
 ![인프라 토폴로지](docs/img/topology.png)
