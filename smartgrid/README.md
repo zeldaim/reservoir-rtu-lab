@@ -44,4 +44,12 @@ OPERATOR_TOKEN=<...> python smartgrid/bridge.py --interval 5                    
 - 읽기만 한다 (RTU 서버로 되돌려 쓰지 않음). 상태를 모르면 보내지 않는다.
 - 2026-11-29 확인: 브리지 → Flask → MongoDB 저장, **MQTT 구독자(`mosquitto_sub -t grid/data`)가 같은 내용을 수신**.
 - 같은 주소에 `source: rtu-bridge` 를 사칭해서 직접 POST 하면 그대로 저장된다 (이 PC 의 127.0.0.1 에서만 시험).
-- 시험: `cd smartgrid && python -m pytest test_bridge.py`
+- 시험: `cd smartgrid && python -m pytest test_bridge.py test_plant_bridge.py`
+
+## 정수장 데이터 MQTT 내보내기 · MQTT 보안 시연 (`plant_bridge.py` · `mqtt_security_demo.py`)
+정수장 센서 값과 탐지를 `plant/sensors` · `plant/alerts` 로 발행하고(`grid/data` 와 분리), 인증 + ACL 을 건 브로커 설정(`mosquitto_secure.conf` · `mosquitto_acl`)으로 위조 발행이 막히는 것을 구독자 쪽에서 확인한다. 설명과 한계는 `docs/개발문서_초안.md` 3.42.
+```
+OPERATOR_TOKEN=<...> MQTT_USER=rtu_bridge MQTT_PASSWORD=<...> python smartgrid/plant_bridge.py --once --mqtt-port 1883
+python smartgrid/mqtt_security_demo.py        # Docker 필요: 인증 없는 브로커에서 뚫리고, 인증 + ACL 에서 막히는 것을 구독자가 받았는지로 확인
+```
+- 원본 Flask 는 수정하지 않아 익명 `grid/data` 쓰기를 허용한다 → 그 위조는 여전히 통한다. MQTT 에는 TLS 가 없다.

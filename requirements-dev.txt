@@ -4,3 +4,4 @@
 numpy
 scikit-learn
 cryptography
+paho-mqtt
