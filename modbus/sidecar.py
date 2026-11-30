@@ -32,6 +32,8 @@ class SidecarPolicy:
         self.roles: dict[str, dict] = cfg.get("roles", {})
         self.order = list(self.roles)                                   # 위에 적은 역할이 먼저 맞는다 ("*" 는 마지막에 둔다)
         self.env = {**DEFAULT_ENVELOPE, **cfg.get("envelope", {})}
+        # 레지스터 쓰기 값 범위 (FC06 · FC16): {"주소": [최소, 최대]} 정수 레지스터 값 기준. 설정값이 물리적으로 말이 되는 범위를 벗어나면 거부한다
+        self.reg_limits = {int(k): tuple(v) for k, v in cfg.get("reg_limits", {}).items()}
         self.writes: dict[str, collections.deque] = {}
 
     @classmethod
@@ -45,7 +47,8 @@ class SidecarPolicy:
                 return name, self.roles[name]
         return None
 
-    def check(self, fc: int, targets: list[tuple[int, bool | None]], keys: list[str], now: float, level: float | None) -> tuple[bool, str | None, str | None]:
+    def check(self, fc: int, targets: list[tuple[int, bool | None]], keys: list[str], now: float, level: float | None,
+              reg_values: list[tuple[int, int]] | None = None) -> tuple[bool, str | None, str | None]:
         """한 요청을 판정한다. targets = [(코일 주소, 쓰려는 값 또는 None)]. 반환 (허용?, 거부 이유, 역할 이름).
         이유: no_role(어느 역할에도 안 맞음) · fc(허용 함수 아님) · addr(쓰기 허용 주소 아님) · rate(분당 쓰기 초과) · unsafe:<이름>(공정 안전 범위 위반)."""
         hit = self.role_for(keys)
@@ -66,9 +69,13 @@ class SidecarPolicy:
                 q.popleft()
             if len(q) >= limit:
                 return False, "rate", name
-        why = self.unsafe(targets, level)
+        why = self.unsafe(targets, level) if fc in (5, 15) else None      # 수위 안전 범위는 코일 쓰기(밸브 · 펌프)에만 해당한다
         if why:
             return False, f"unsafe:{why}", name
+        for addr, val in (reg_values or []):
+            lim = self.reg_limits.get(addr)
+            if lim is not None and not (lim[0] <= val <= lim[1]):
+                return False, f"unsafe:register_range@{addr}", name
         if limit is not None:
             q.append(now)                                                 # 허용된 쓰기만 횟수에 센다
         return True, None, name
