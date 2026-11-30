@@ -94,7 +94,7 @@
     },
     {
       "id": 4,
-      "title": "관계 탐지 점수 vs 문턱 (센서가 서로 말이 되는가)",
+      "title": "탐지 점수 vs 문턱 (모델: 센서 관계 · 실제 데이터: 평소 값에서 벗어난 정도 z)",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
@@ -116,32 +116,6 @@
           "refId": "B",
           "expr": "plant_monitor_threshold",
           "legendFormat": "문턱 ({{job}})"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": []
-      }
-    },
-    {
-      "id": 5,
-      "title": "값 출처: 1 = ESP32 가 잰 값, 0 = 시뮬레이션",
-      "type": "stat",
-      "gridPos": {
-        "x": 12,
-        "y": 7,
-        "w": 6,
-        "h": 4
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prom"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "plant_sensor_from_rtu{tag=~\"AIT-80[123]\"}",
-          "legendFormat": "{{tag}}"
         }
       ],
       "fieldConfig": {
@@ -312,7 +286,7 @@
         "defaults": {},
         "overrides": []
       },
-      "description": "값이 오래 안 오면 브리지나 브로커가 멈춘 것."
+      "description": "마지막 plant/sensors 수신 뒤 경과(초). ESP32(RTU)가 PLANT_TEL 을 서버로 보내지 않는 동안(예: 실제 데이터 재생만 돌릴 때)에는 브리지가 보낼 값이 없어 계속 늘어난다 - 그때는 정상이다."
     },
     {
       "id": 12,
@@ -340,6 +314,247 @@
         "overrides": []
       },
       "description": "plant/alerts 로 받은 PLANT_* 탐지 종류별 개수."
+    },
+    {
+      "id": 5,
+      "title": "값 출처 (센서 3종)",
+      "type": "stat",
+      "gridPos": {
+        "x": 12,
+        "y": 7,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "plant_sensor_source{tag=~\"AIT-80[123]\"}",
+          "legendFormat": "{{tag}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "시뮬레이션",
+                  "color": "gray"
+                },
+                "1": {
+                  "text": "실제 데이터",
+                  "color": "green"
+                },
+                "2": {
+                  "text": "ESP32",
+                  "color": "blue"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "description": "0 = 시뮬레이션 · 1 = 실제 공공데이터(K-water) 재생 · 2 = ESP32 가 잰 값 (우선순위 2 > 1 > 0)"
+    },
+    {
+      "id": 13,
+      "title": "실제 데이터 시설",
+      "type": "stat",
+      "gridPos": {
+        "x": 12,
+        "y": 11,
+        "w": 6,
+        "h": 3
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "plant_replay_info",
+          "legendFormat": "{{plant}} {{use_kind}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "재생 중",
+                  "color": "green"
+                }
+              }
+            }
+          ],
+          "noValue": "재생 안 함 (시뮬레이션)",
+          "displayName": "${__field.labels.plant} ${__field.labels.use_kind}"
+        },
+        "overrides": []
+      },
+      "description": "에뮬레이터 --replay 로 재생 중인 K-water 정수장. 재생이 아니면 '재생 안 함'."
+    },
+    {
+      "id": 14,
+      "title": "서버 탐지 (최근 24시간, 종류별)",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 29,
+        "w": 7,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rtu_detections_24h",
+          "legendFormat": "{{kind}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "없음"
+        },
+        "overrides": []
+      },
+      "description": "서버가 만든 탐지 개수. 없으면 '없음'."
+    },
+    {
+      "id": 15,
+      "title": "최근 서버 탐지 (10건)",
+      "type": "table",
+      "gridPos": {
+        "x": 7,
+        "y": 29,
+        "w": 17,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rtu_detection_recent * 1000",
+          "legendFormat": "",
+          "format": "table",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsLocal"
+              },
+              {
+                "id": "displayName",
+                "value": "시각"
+              }
+            ]
+          }
+        ]
+      },
+      "description": "서버 규칙이 만든 탐지 (탐지 종류 · 설명). 시각은 생성 시각.",
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true,
+              "job": true,
+              "instance": true
+            },
+            "indexByName": {
+              "Value": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "title": "최근 대응 (플레이북 · 운전원 해제 포함)",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 37,
+        "w": 24,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rtu_response_recent * 1000",
+          "legendFormat": "",
+          "format": "table",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsLocal"
+              },
+              {
+                "id": "displayName",
+                "value": "시각"
+              }
+            ]
+          }
+        ]
+      },
+      "description": "탐지에 대한 자동 대응(안전 모드 · 알림 · 차단)과 운전원 해제 기록.",
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true,
+              "job": true,
+              "instance": true
+            },
+            "indexByName": {
+              "Value": 0
+            }
+          }
+        }
+      ]
     }
   ]
 }

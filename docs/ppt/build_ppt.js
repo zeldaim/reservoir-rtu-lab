@@ -216,6 +216,62 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
   ], { x: 0.5, y: 3.25, w: 9.0, h: 1.8, fontSize: 14, paraSpaceAfter: 8 });
 }
 
+// ---- 7f. 실제 공공데이터 시험 ----
+{
+  const s = slide("실제 공공데이터(K-water)로 시험했다", "정수장 36곳의 실제 수질(시간 단위, 9일). 앞 70% 로 학습하고 뒤 30% 로만 평가했습니다. 위조는 규정 범위 안의 크기로 주입한 것이고 실제 공격 데이터가 아닙니다. 센서 분해능 가정을 2배로 하면 pH -0.3 탐지율이 86% 에서 3% 로 떨어집니다.");
+  const hd = (t) => ({ text: t, options: { bold: true, color: "FFFFFF", fill: { color: HEX.teal }, fontSize: 10, valign: "middle", align: "center" } });
+  const c = (t, o) => ({ text: t, options: Object.assign({ fontSize: 10, valign: "middle", align: "center" }, o || {}) });
+  const data = [["pH -0.3", "0%", "86%", "92%"], ["pH -0.5", "0%", "97%", "100%"], ["탁도 +0.1", "0%", "92%", "92%"], ["염소 -0.3", "0%", "69%", "75%"], ["염소 -0.5", "6%", "86%", "86%"], ["정상 구간 오탐 (평균)", "0%", "0.05%", "0.05%"]];
+  const rows = data.map((r, i) => r.map((t, j) => c(t, { bold: j === 0 || (j === 2 && i < 5), color: j === 2 && i < 5 ? HEX.teal : (j === 1 && i < 5 ? HEX.red : HEX.ink), fill: { color: i % 2 ? "FFFFFF" : HEX.pale }, align: j === 0 ? "left" : "center" })));
+  s.addTable([[hd("규정 범위 안의 위조"), hd("고정 임계값 규칙"), hd("시설별 기준선"), hd("센서 간 관계")], ...rows],
+    { x: 0.4, y: 1.15, w: 5.6, colW: [1.9, 1.3, 1.2, 1.2], rowH: 0.36, border: { type: "solid", pt: 0.5, color: "D0D7DE" }, fontFace: "Malgun Gothic", margin: [0.02, 0.08, 0.02, 0.08] });
+  T(s, [
+    { text: "임계값 규칙은 규정 범위 안의 위조를 거의 못 본다", options: { bullet: true, breakLine: true } },
+    { text: "실제 수질은 매우 안정적(pH ±0.01~0.09)이라 시설별 평소 값이 강한 기준", options: { bullet: true, breakLine: true } },
+    { text: "센서 간 관계는 상관이 약해 기준선보다 나을 게 없었다", options: { bullet: true, breakLine: true } },
+    { text: "공개 데이터에는 약품 투입량이 없다", options: { bullet: true } },
+  ], { x: 6.2, y: 1.15, w: 3.4, h: 2.6, fontSize: 12, paraSpaceAfter: 6 });
+  card(s, 0.4, 3.95, 9.2, 1.2, "caveat-card");
+  T(s, "한계 (숨기지 않는다)", { x: 0.55, y: 4.0, w: 3, h: 0.3, fontSize: 12, bold: true, color: HEX.red });
+  T(s, "주입한 위조이지 실제 공격이 아니다 · 9일 · 시간 단위 · 센서 분해능 가정에 크게 의존(가정을 2배로 하면 pH -0.3 탐지율 86% → 3%) · 센서 두 개를 같이 속이면 못 잡는다", { x: 0.55, y: 4.3, w: 8.9, h: 0.8, fontSize: 12, color: HEX.gray });
+}
+
+// ---- 7g. MQTT 취약 → 수정 ----
+{
+  const s = slide("MQTT: 위조가 통하던 것을 인증 + TLS 로 막았다", "구독자가 실제로 받았는가로 판정했습니다. MQTT 3.1.1 은 ACL 로 거부한 발행에도 PUBACK 을 주기 때문에 발행 성공은 증거가 아닙니다. grid/data 는 원본 Flask 가 익명으로 쓰는 곳이라 일부러 열어 두었고 그 위조는 여전히 통합니다.");
+  const hd = (t) => ({ text: t, options: { bold: true, color: "FFFFFF", fill: { color: HEX.teal }, fontSize: 10, valign: "middle", align: "center" } });
+  const c = (t, o) => ({ text: t, options: Object.assign({ fontSize: 10, valign: "middle", align: "center" }, o || {}) });
+  const bad = { color: HEX.red, bold: true }, good = { color: HEX.teal, bold: true };
+  const data = [
+    [c("A  인증 없는 브로커", { align: "left", bold: true }), c("도달 (뚫림)", bad), c("도달", good), c("—")],
+    [c("B  인증 + ACL", { align: "left", bold: true }), c("막힘", good), c("도달", good), c("틀린 비밀번호 거절")],
+    [c("C  TLS 포트 + 포트별 정책", { align: "left", bold: true }), c("막힘", good), c("도달 (TLS+인증)", good), c("익명 · CA 불신 클라이언트 거절")],
+  ].map((r, i) => r.map((x) => { x.options.fill = { color: i % 2 ? "FFFFFF" : HEX.pale }; return x; }));
+  s.addTable([[hd("브로커 설정"), hd("위조 plant/sensors"), hd("진짜 브리지 값"), hd("그 밖")], ...data],
+    { x: 0.4, y: 1.2, w: 9.2, colW: [2.8, 1.9, 1.9, 2.6], rowH: 0.5, border: { type: "solid", pt: 0.5, color: "D0D7DE" }, fontFace: "Malgun Gothic", margin: [0.02, 0.08, 0.02, 0.08] });
+  T(s, [
+    { text: "평문 포트에서는 진짜 자격증명을 보내도 plant/# 에 못 쓴다 (인증은 TLS 포트에서만)", options: { bullet: true, breakLine: true } },
+    { text: "서버 → 브리지 → 보안 브로커 → 구독자 → Grafana 까지 끝까지 확인", options: { bullet: true } },
+  ], { x: 0.4, y: 3.3, w: 9.2, h: 0.9, fontSize: 13, paraSpaceAfter: 6 });
+  card(s, 0.4, 4.2, 9.2, 0.95, "caveat-card");
+  T(s, "한계: grid/data 위조는 원본 Flask 호환 때문에 여전히 통한다 · 자체 CA 는 시험용(갱신 · 폐기 없음) · 브로커 이미지 공급망 검증 안 함", { x: 0.55, y: 4.3, w: 8.9, h: 0.75, fontSize: 12, color: HEX.gray });
+}
+
+// ---- 7h. 보안 대시보드 (Grafana) ----
+{
+  const s = slide("보안 대시보드 (Grafana, 코드로 구성)", "Grafana 한 화면에 센서 값 · 값 출처 · 탐지 점수 · 사이드카 지표 · MQTT 로 받은 값 · 서버 탐지 · 대응 기록을 모았습니다. 로그인하면 첫 화면입니다. 모든 값은 시뮬레이션이거나 공개 데이터 재생입니다.");
+  const h = 4.1, w = h * 1500 / 1731;
+  s.addImage({ path: REPO + "grafana_dashboard.png", x: 0.4, y: 1.1, w, h, altText: "Grafana 보안 대시보드: 센서 값, 값 출처(실제 데이터), 탐지 점수, 사이드카, MQTT, 서버 탐지 표, 대응 표" });
+  T(s, [
+    { text: "값 출처: 시뮬레이션 / 실제 데이터 / ESP32", options: { bullet: true, breakLine: true } },
+    { text: "탐지 점수와 문턱, 관제 모니터 보고 횟수", options: { bullet: true, breakLine: true } },
+    { text: "사이드카 지표와 경보 룰 9개 (Prometheus)", options: { bullet: true, breakLine: true } },
+    { text: "MQTT 로 받은 값 · 탐지", options: { bullet: true, breakLine: true } },
+    { text: "서버 탐지 목록 · 대응(안전 모드 · 알림) 기록", options: { bullet: true } },
+  ], { x: 4.9, y: 1.2, w: 4.7, h: 2.6, fontSize: 13, paraSpaceAfter: 7 });
+  T(s, "127.0.0.1:3000 (이 PC 에서만) · 룰은 127.0.0.1:9090/alerts", { x: 4.9, y: 4.3, w: 4.7, h: 0.5, fontSize: 11, color: HEX.gray });
+}
+
 // ---- 8. ML 접근 ----
 {
   const s = slide("ML은 어디에 쓰나", "핵심 메시지: 규칙과 경쟁하지 않고, 규칙이 못 보는 자리를 채운다. 이기는지 증명하는 것이 목적이 아니다.");

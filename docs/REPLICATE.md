@@ -71,4 +71,9 @@ docker compose -f monitoring/docker-compose.yml up -d        # Prometheus :9090 
 ```
 브라우저로 `http://127.0.0.1:3000` 에 로그인하면 **"RTU · 정수장 보안 관제" 대시보드가 바로 첫 화면**이다. 로그인은 `admin` / 환경변수 `GRAFANA_PASSWORD`(기본값은 시험용). 사이드카 패널은 사이드카를 `--metrics-port 9102` 로 띄워야 채워진다. 끝나면 `docker compose -f monitoring/docker-compose.yml down`.
 
+서버 탐지 · 대응 패널은 서버 기록을 읽는 exporter 가 필요하다:
+```
+RTU_OPERATOR_TOKEN=<운전원 토큰> python server/tools/detections_exporter.py --metrics-port 9105
+```
+
 ![Grafana 대시보드](img/grafana_dashboard.png)

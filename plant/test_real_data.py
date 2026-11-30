@@ -90,3 +90,18 @@ def test_monitor_posts_plant_base_events_with_the_baseline_detector(tmp_path):
     for _ in range(10):
         em.advance(10)
     assert len(posted) == 1 and posted[0]["type"] == "PLANT_BASE" and posted[0]["detail"].startswith("pH 기준선") and len(posted[0]["detail"]) <= 31
+
+
+def test_metrics_report_value_source_and_replay_plant(tmp_path):
+    s = real_data.load(make_csv(tmp_path / "d.csv", hours=60))[("가상정수장", "생활정수")]
+    em = PlantEmulator(seed=2)
+    assert 'plant_sensor_source{tag="AIT-802"} 0' in em.metrics_text() and "plant_replay_info" not in em.metrics_text()
+    em.replay = real_data.Replay(s, 0.5, 120.0)
+    em.advance(3)
+    t = em.metrics_text()
+    assert 'plant_sensor_source{tag="AIT-802"} 1' in t and 'plant_sensor_source{tag="AIT-301"} 0' in t       # 재생은 세 태그만
+    assert 'plant_replay_info{plant="가상정수장",use_kind="생활정수"} 1' in t
+    em.set_external({"AIT-802": 6.5})
+    em.advance(2)
+    assert 'plant_sensor_source{tag="AIT-802"} 2' in em.metrics_text()                                       # ESP32 값이 재생값보다 우선
+
