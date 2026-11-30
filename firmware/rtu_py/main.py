@@ -82,11 +82,12 @@ class Rtu(logic.Effects):
         self.gap_process = self.gap_input = 0
         return ("STAT mode=%s gap_max_ms process=%.1f input=%.1f level_cm=%d motor_c=%s room_c=%s room_hum_pct=%s "
                 "heap_free_B=%d net=%s net_sent=%d net_fail=%d net_last_ms=%d net_status=%d net_queue=%d "
-                "net_conn_new=%d net_ping=%d" % (
+                "net_conn_new=%d net_ping=%d ph=%s ntu=%s cl=%s" % (
                     "net_in_loop" if self.c.NET_IN_LOOP else "tasks", gp / 1000, gi / 1000, self.process.level_now,
                     _fmt(self.process.motor_now, "%.1f"), _fmt(self.env.temp_now, "%.1f"), _fmt(self.env.hum_now, "%.1f"),
                     self.hal.heap_free(), "real" if getattr(self.transport, "real", False) else "fake",
-                    s.sent, s.fail, s.last_ms, s.last_status, len(self.event_q), s.conn_new, s.pings))
+                    s.sent, s.fail, s.last_ms, s.last_status, len(self.event_q), s.conn_new, s.pings,
+                    _fmt(self.plant.values[0], "%.2f"), _fmt(self.plant.values[1], "%.3f"), _fmt(self.plant.values[2], "%.2f")))
 
     def _confirm_firmware(self):
         try:
