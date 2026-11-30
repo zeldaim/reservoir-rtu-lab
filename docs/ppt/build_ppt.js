@@ -132,11 +132,40 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
   ], { x: 0.5, y: 3.25, w: 9.0, h: 1.5, fontSize: 15, paraSpaceAfter: 8 });
 }
 
+// ---- 7b. SCADA 화면 ----
+{
+  const s = slide("SCADA 화면", "실제 테스트베드(도커 망 + 방화벽)에서 촬영한 화면입니다. 오른쪽 열의 보안 사이드카 카드는 실제 사이드카 지표입니다.");
+  const w = 6.2, h = w * 900 / 1280;
+  s.addImage({ path: REPO + "testbed_sidecar_hmi.png", x: 0.5, y: 1.15, w, h, altText: "어두운 계기판 스타일 SCADA 화면: P&ID, 수위·모터 게이지, 사이드카 카드, 최근 탐지" });
+  T(s, [
+    { text: "어두운 계기판: 공정도, 반원 게이지, 발광 LED", options: { bullet: true, breakLine: true } },
+    { text: "SCADA 값과 서버가 아는 RTU 상태를 1초마다 비교", options: { bullet: true, breakLine: true } },
+    { text: "상태 5종 확인: 정상, 방어, 불일치, 연결 끊김, 게이트웨이 지도", options: { bullet: true, breakLine: true } },
+    { text: "읽기 전용, 외부 라이브러리 없는 한 파일", options: { bullet: true } },
+  ], { x: 6.95, y: 1.3, w: 2.6, h: 3.6, fontSize: 13, paraSpaceAfter: 8 });
+}
+
+// ---- 7c. 보안 사이드카 ----
+{
+  const s = slide("보안 사이드카", "RTU 앞의 프록시. 도커 망 + nftables + Modbus TCP 위에서 시나리오 6개를 실행했습니다.");
+  const rows = [["IP 위조에 약함", "mTLS 신원으로 판단 (프록시 단독 시험)"], ["Modbus 에 권한 없음", "역할별 함수 · 쓰기 주소 · 분당 횟수"], ["요청만으로 못 보는 위험", "수위와 안 맞는 명령은 거부 (단위 시험)"], ["접속 로그 밖의 입력", "/metrics → Prometheus 경보 9개"]];
+  rows.forEach((r, i) => {
+    const y = 1.3 + i * 0.86;
+    card(s, 0.5, y, 5.9, 0.74, "limit-row");
+    T(s, r[0], { x: 0.65, y, w: 2.3, h: 0.74, fontSize: 13, bold: true, color: HEX.red, valign: "middle" });
+    T(s, r[1], { x: 2.95, y, w: 3.35, h: 0.74, fontSize: 13, valign: "middle" });
+  });
+  stat(s, 6.6, 1.3, 2.9, "6/6 통과", "실제 망 시나리오: 최소 권한, 방화벽 오설정에도 쓰기 거부", HEX.teal);
+  card(s, 6.6, 3.15, 2.9, 1.7, "callout-card");
+  T(s, "알려진 한계", { x: 6.75, y: 3.22, w: 2.6, h: 0.35, fontSize: 13, bold: true, color: HEX.red });
+  T(s, "RTU 502 를 방화벽이 직접 열면 사이드카를 우회한다. 유일한 경로일 때만 보호한다", { x: 6.75, y: 3.6, w: 2.6, h: 1.2, fontSize: 12, color: HEX.gray });
+}
+
 // ---- 8. ML 접근 ----
 {
-  const s = slide("ML은 어디에 쓰나", "핵심 메시지: 규칙을 대체하지 않고, 규칙이 못 보는 곳을 보완한다.");
+  const s = slide("ML은 어디에 쓰나", "핵심 메시지: 규칙과 경쟁하지 않고, 규칙이 못 보는 자리를 채운다. 이기는지 증명하는 것이 목적이 아니다.");
   const rows = [
-    ["요청·수위 통계", "규칙이 이김. 정상이 바뀌면 기존 ML 오탐 17~47%", HEX.gray],
+    ["요청·수위 통계", "규칙이 이겨서 쓰지 않음. 정상이 바뀌면 기존 ML 오탐 17~47%", HEX.gray],
     ["공정 관계", "펌프·밸브·수위·모터의 관계를 정상에서 학습", HEX.teal],
     ["에이전트 · 이상행위", "규칙 + 학습(차단) · 이상탐지(경고) 두 층", HEX.teal],
   ];
@@ -147,17 +176,17 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
     T(s, r[0], { x: 1.3, y, w: 2.6, h: 0.9, fontSize: 17, bold: true, valign: "middle" });
     T(s, r[1], { x: 4.0, y, w: 5.3, h: 0.9, fontSize: 14, color: HEX.gray, valign: "middle" });
   });
-  T(s, "전부 합성 데이터. 배포가 아니라 방법론 검증이고, 못 이긴 결과도 그대로 기록", { x: 0.5, y: 4.55, w: 9.0, h: 0.5, fontSize: 14, color: HEX.red, bold: true });
+  T(s, "ML 의 자리는 규칙과 경쟁하는 곳이 아니라 규칙이 비어 있는 곳. 합성 데이터이고 못 이긴 결과도 한계로 기록", { x: 0.5, y: 4.55, w: 9.0, h: 0.5, fontSize: 14, color: HEX.red, bold: true });
 }
 
 // ---- 9. 공정 관계 ML ----
 {
-  const s = slide("공정 관계: 규칙이 못 잡는 이상", "이벤트 탐지율 = 우연히 경보가 난 비율을 뺀 값, 3 시드 평균, 정상 오탐 약 1.4%. 수위만 보는 ML의 모터 위조는 -0.03이라 0으로 표시.");
-  const labels = ["펌프 약화", "모터 센서 위조", "설정값 조작", "수위 센서 드리프트"];
+  const s = slide("공정 관계: 규칙이 못 잡는 이상", "실제 K-water 하루 수요 모양(120개 탱크, 8일)으로 재시험. 이벤트 탐지율은 우연 경보를 뺀 값, 3 시드 평균, 정상 오탐 0.7%. 이상 종류당 10번이라 소수점 둘째 자리는 의미가 없음.");
+  const labels = ["펌프 약화", "모터 센서 위조", "설정값 조작", "밸브 고장"];
   s.addChart(pres.charts.BAR, [
-    { name: "장치 기존 규칙", labels, values: [0, 0, 0, 0.23] },
-    { name: "수위만 보는 ML", labels, values: [0.27, 0, 0.67, 0.77] },
-    { name: "공정 관계 ML", labels, values: [0.60, 0.80, 0.80, 0.87] },
+    { name: "장치 기존 규칙", labels, values: [0, 0, 0, 0.77] },
+    { name: "수위만 보는 ML", labels, values: [0, 0.03, 0.90, 0.13] },
+    { name: "공정 관계 ML", labels, values: [0.77, 0.87, 0.87, 0.20] },
   ], {
     x: 0.5, y: 1.2, w: 6.0, h: 3.9, barDir: "col", barGrouping: "clustered", chartColors: [HEX.gray, HEX.mid, HEX.teal],
     showLegend: true, legendPos: "b", legendFontSize: 11, legendFontFace: "+mn-lt", showValue: true, dataLabelFormatCode: "0.00;;;", dataLabelFontSize: 10, dataLabelFontFace: "+mn-lt", dataLabelPosition: "outEnd",
@@ -166,15 +195,15 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
     showTitle: true, title: "탐지율 (우연 보정)", titleFontSize: 12, titleFontFace: "+mn-lt", titleColor: HEX.ink,
   });
   T(s, [
-    { text: "관계가 깨지는 이상(모터 위조, 펌프 약화)은 규칙이 0, 관계 ML이 60~80%", options: { bullet: true, breakLine: true } },
-    { text: "밸브 고장은 규칙이 더 잘 잡음 (0.87 대 0.50): 보완이지 대체가 아님", options: { bullet: true, breakLine: true } },
-    { text: "상수 편향은 켜지는 순간만 잡힘: 독립 센서 필요", options: { bullet: true } },
+    { text: "관계가 깨지는 이상(모터 위조, 펌프 약화)은 규칙이 0, 관계 ML이 77~87%", options: { bullet: true, breakLine: true } },
+    { text: "밸브 고장은 규칙이 더 잘 잡음 (0.77 대 0.20): 보완이지 대체가 아님", options: { bullet: true, breakLine: true } },
+    { text: "1시간 간격 실데이터라 하루 수요 주기만 맞춤. 1초 단위 동특성은 검증 못 함", options: { bullet: true } },
   ], { x: 6.7, y: 1.3, w: 2.8, h: 3.6, fontSize: 13, paraSpaceAfter: 8 });
 }
 
 // ---- 10. 에이전트 두 층 ----
 {
-  const s = slide("AI 에이전트 · 이상행위 두 층", "에이전트: Qwen2.5 7B가 도구 호출로 내 랩 서버만 스캔한 44세션. 사람 200세션(합성), 스크립트 이상 4종. 사람 오탐 약 5%에서 비교.");
+  const s = slide("AI 에이전트 · 이상행위 두 층", "에이전트: 로컬 LLM(Qwen2.5 7B, Llama3.1 8B)이 도구 호출로 내 랩 서버만 스캔한 실로그. 사람 200세션(합성), 스크립트 이상 4종. 사람 오탐 약 5%.");
   const labels = ["토큰 목록·사전 스캔", "유효 토큰 규칙적 수집", "평소 안 보던 화면 훑기"];
   s.addChart(pres.charts.BAR, [
     { name: "규칙", labels, values: [1.0, 0, 0] },
@@ -188,9 +217,10 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
     showTitle: true, title: "재현율 (사람 오탐 약 5%)", titleFontSize: 12, titleFontFace: "+mn-lt", titleColor: HEX.ink,
   });
   T(s, [
-    { text: "7B 에이전트는 자격 증명이 없다는 흔적을 못 숨겨 규칙 3개가 다 잡음", options: { bullet: true, breakLine: true } },
-    { text: "오류 없는 유효 토큰 이상행위: 규칙 0, 두 방식이 서로 다른 것을 잡아 합치는 설계가 우월", options: { bullet: true, breakLine: true } },
-    { text: "간격만으로는 불안정: 내용 특징이 안정적", options: { bullet: true } },
+    { text: "자격 증명이 없다는 흔적은 못 숨겨 규칙이 대부분 잡음", options: { bullet: true, breakLine: true } },
+    { text: "오류 없는 유효 토큰 이상행위: 규칙 0, 두 방식이 서로 다른 것을 잡음", options: { bullet: true, breakLine: true } },
+    { text: "모델을 빼고 시험: Llama 는 규칙 0.82, 학습 층 1.00. Qwen 을 빼면 학습 층 0.79", options: { bullet: true, breakLine: true } },
+    { text: "Mistral 은 도구 호출 불안정으로 제외", options: { bullet: true } },
   ], { x: 6.7, y: 1.3, w: 2.8, h: 3.6, fontSize: 13, paraSpaceAfter: 8 });
 }
 
@@ -199,7 +229,7 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
   const s = slide("공급망과 안전성", "시험은 2026-11-29 기준 전부 통과.");
   stat(s, 0.5, 1.3, 2.9, "SBOM · 서명", "펌웨어 SBOM, 빌드 서명, 서명된 업데이트만 적용", HEX.teal);
   stat(s, 3.55, 1.3, 2.9, "High 3건 → 0", "취약점 스캔이 찾은 starlette 3건을 fastapi 업그레이드로 제거", HEX.amber);
-  stat(s, 6.6, 1.3, 2.9, "183개", "자동 시험 통과: 서버 60 · 게이트웨이 25 · 펌웨어 98", HEX.teal);
+  stat(s, 6.6, 1.3, 2.9, "208개", "자동 시험 통과: 서버 60 · Modbus 계열(게이트웨이 · 사이드카 · 화면) 50 · 펌웨어 98", HEX.teal);
   T(s, [
     { text: "통신이 끊기고 서버가 죽고 센서가 위조돼도 로컬 인터록이 유지되는지 시험", options: { bullet: true, breakLine: true } },
     { text: "서버는 이미지·의존성 다이제스트 고정, cosign 서명, 스캔 결과로 배포를 막는 게이트", options: { bullet: true } },
@@ -212,15 +242,16 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
   const items = [
     ["시뮬레이터", "Wokwi와 한 PC 안의 측정이다. 실제 시설이 아니고 수치 기준은 시연용 가정값"],
     ["합성 데이터", "ML의 정상·공격이 합성이다. 현장 성능이 아니라 이 가정 안의 비교"],
-    ["약한 에이전트", "Qwen2.5 7B 하나, 같은 프롬프트. 더 영리한 에이전트의 위장은 시험하지 않았다"],
+    ["소형 에이전트", "로컬 모델 2종만 쓸 만했다(Mistral 제외). 더 영리한 에이전트의 위장은 시험하지 않았다"],
     ["오탐", "두 층을 합치면 사람 오탐 10%. 그래서 이상탐지는 경고 전용"],
-    ["오류도 기록", "비교군 구현 중 가짜 401이 섞인 것을 찾아 고치고 전부 재평가"],
+    ["사이드카 우회", "RTU 를 방화벽이 직접 열면 우회된다. mTLS 신원은 프록시 단독 시험까지"],
+    ["오류도 기록", "비교군의 가짜 401, 내가 깨뜨린 에뮬레이터 인자를 찾아 고치고 다시 평가"],
   ];
   items.forEach((it, i) => {
-    const y = 1.2 + i * 0.76;
-    card(s, 0.5, y, 9.0, 0.66, "limit-row");
-    T(s, it[0], { x: 0.7, y, w: 1.8, h: 0.66, fontSize: 14, bold: true, color: HEX.red, valign: "middle" });
-    T(s, it[1], { x: 2.5, y, w: 6.9, h: 0.66, fontSize: 13, valign: "middle" });
+    const y = 1.15 + i * 0.66;
+    card(s, 0.5, y, 9.0, 0.58, "limit-row");
+    T(s, it[0], { x: 0.7, y, w: 1.8, h: 0.58, fontSize: 14, bold: true, color: HEX.red, valign: "middle" });
+    T(s, it[1], { x: 2.5, y, w: 6.9, h: 0.58, fontSize: 12.5, valign: "middle" });
   });
 }
 
@@ -228,16 +259,17 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
 {
   const s = slide("개선 방향과 자료", "생성형 AI 활용은 문서 1.3에 명시했습니다.");
   T(s, [
-    { text: "상위 모델 에이전트의 위장 행동으로 규칙이 무너지는 지점 시험", options: { bullet: true, breakLine: true } },
+    { text: "구조화 도구 호출이 안정적인 상위 모델 에이전트로 규칙이 무너지는 지점 시험", options: { bullet: true, breakLine: true } },
     { text: "실제 설비 데이터로 정상 기준선 재학습, 서버 탐지에 섀도 모드로 연결", options: { bullet: true, breakLine: true } },
     { text: "독립 두 번째 수위 센서로 상수 편향 위조 교차 확인", options: { bullet: true, breakLine: true } },
+    { text: "mTLS 신원을 테스트베드에 적용, 사이드카 이중화, 공정 ML 점수를 Prometheus 지표로", options: { bullet: true, breakLine: true } },
     { text: "실물 ESP32, 장치까지 Modbus, 실제 방화벽 장비", options: { bullet: true } },
   ], { x: 0.5, y: 1.3, w: 5.2, h: 3.4, fontSize: 15, paraSpaceAfter: 10 });
   card(s, 6.0, 1.3, 3.5, 2.9, "links-card");
   T(s, "자료", { x: 6.2, y: 1.45, w: 3.1, h: 0.4, fontSize: 16, bold: true, color: HEX.teal });
   T(s, [
     { text: "소스: github.com/zeldaim/reservoir-rtu-lab", options: { breakLine: true } },
-    { text: "개발 문서: docs/개발문서_초안.md (3.1~3.29)", options: { breakLine: true } },
+    { text: "개발 문서: docs/개발문서_초안.md (3.1~3.32)", options: { breakLine: true } },
     { text: "생성형 AI: 사고 리포트, 룰 초안 제안, 점검 보고서, 개발 도구(Claude Code)", options: {} },
   ], { x: 6.2, y: 1.95, w: 3.1, h: 2.6, fontSize: 12, color: HEX.gray, paraSpaceAfter: 8 });
 }
