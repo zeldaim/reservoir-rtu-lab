@@ -12,9 +12,9 @@ python tools/run_all_tests.py plant ml   # 일부만
 
 - 필요한 패키지가 없으면 그 묶음은 실패가 아니라 `SKIP` 으로 나온다 (이유를 같이 보여 준다).
 - 이 레포 작성 PC(Windows)는 `scikit-learn` 이 막혀 있어서 `ml` 은 Docker 로, `server` 는 서버 이미지 안에서 돌렸다 (아래 3).
-- GitHub Actions 설정(`.github/workflows/ci.yml`)을 넣었지만 **GitHub 에서 실제로 돌려 확인하기 전**이다.
+- GitHub Actions(`.github/workflows/ci.yml`)에서 실제로 돌려 **329개 통과 · 건너뜀 없음**을 확인했다 (2026-11-30, 같은 `requirements-dev.txt` 로 새로 설치).
 
-## 2. 묶음별 시험 수 (2026-11-30, 직접 돌린 값)
+## 2. 묶음별 시험 수 (2026-11-30, GitHub Actions 실측)
 
 | 묶음 | 시험 수 | 무엇을 시험하나 |
 |---|---|---|
@@ -23,10 +23,10 @@ python tools/run_all_tests.py plant ml   # 일부만
 | `modbus` | 58 | 게이트웨이 · 보안 사이드카(역할 · 값 범위 · 분당 횟수) · 허니팟 · SCADA 화면 |
 | `plant` | 33 | 정수장 공정 모델 · 센서 조작 · 관계 탐지 · 관제 모니터 |
 | `ml` | 13 | ML 평가 (이 중 1개는 `pymodbus` 가 있어야 돈다) |
-| `network` | 10 | 구역 분리 정책 |
+| `network` | 9 | 구역 분리 정책 |
 | `testbed` | 19 | Virtual OT 테스트베드 규칙 |
 | `supply-chain` · `smartgrid` | 4 + 4 | 공급망 · 스마트그리드 브리지 |
-| 합계 | 330 | |
+| 합계 | 329 | |
 
 ## 3. 이 PC 에서 쓴 우회 (sklearn · fastapi 가 없을 때)
 
