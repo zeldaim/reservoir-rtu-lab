@@ -110,12 +110,12 @@
         {
           "refId": "A",
           "expr": "plant_monitor_score",
-          "legendFormat": "점수"
+          "legendFormat": "점수 ({{job}})"
         },
         {
           "refId": "B",
           "expr": "plant_monitor_threshold",
-          "legendFormat": "문턱"
+          "legendFormat": "문턱 ({{job}})"
         }
       ],
       "fieldConfig": {
@@ -167,7 +167,7 @@
         {
           "refId": "A",
           "expr": "plant_monitor_reports_total",
-          "legendFormat": "보고"
+          "legendFormat": "보고 ({{job}})"
         }
       ],
       "fieldConfig": {
@@ -192,14 +192,15 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (fc) (rate(rtu_modbus_requests_total[1m])) * 60",
+          "expr": "(sum by (fc) (rate(rtu_modbus_requests_total[1m])) * 60) or vector(0)",
           "legendFormat": "fc {{fc}}"
         }
       ],
       "fieldConfig": {
         "defaults": {},
         "overrides": []
-      }
+      },
+      "description": "요청이 없으면 0 으로 보인다 (사이드카를 --metrics-port 9102 로 띄워야 채워진다)."
     },
     {
       "id": 8,
@@ -218,14 +219,15 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (reason) (increase(rtu_modbus_denied_total[5m]))",
-          "legendFormat": "{{reason}}"
+          "expr": "(sum by (reason) (increase(rtu_modbus_denied_total[5m]))) or vector(0)",
+          "legendFormat": "거부 {{reason}}"
         }
       ],
       "fieldConfig": {
         "defaults": {},
         "overrides": []
-      }
+      },
+      "description": "요청이 없으면 0 으로 보인다 (사이드카를 --metrics-port 9102 로 띄워야 채워진다)."
     },
     {
       "id": 9,

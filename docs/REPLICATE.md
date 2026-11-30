@@ -60,3 +60,5 @@ python plant/plant_emulator.py ... --metrics-port 9103       # 위 4 의 에뮬�
 docker compose -f monitoring/docker-compose.yml up -d        # Prometheus :9090 · Grafana :3000 (127.0.0.1 만)
 ```
 브라우저로 `http://127.0.0.1:3000` → 폴더 RTU → "RTU · 정수장 보안 관제". 로그인은 `admin` / 환경변수 `GRAFANA_PASSWORD`(기본값은 시험용). 사이드카 패널은 사이드카를 `--metrics-port 9102` 로 띄워야 채워진다. 끝나면 `docker compose -f monitoring/docker-compose.yml down`.
+
+![Grafana 대시보드](img/grafana_dashboard.png)
