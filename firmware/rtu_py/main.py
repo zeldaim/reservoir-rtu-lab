@@ -167,8 +167,16 @@ class Rtu(logic.Effects):
             await sleep_ms(self.c.ENV_READ_MS)
 
     async def plant_task(self):
+        last_tel = None
         while True:
-            self.plant.step(self.hal.plant_raw(), self.now())
+            now = self.now()
+            self.plant.step(self.hal.plant_raw(), now)
+            if self.c.PLANT_TEL_MS and (last_tel is None and now >= 3 * self.c.PLANT_MS or
+                                        last_tel is not None and now - last_tel >= self.c.PLANT_TEL_MS):
+                tel = self.plant.telemetry()                 # 첫 값은 평균이 차는 몇 초 뒤에
+                if tel:
+                    last_tel = now
+                    self.log("PLANT_TEL", tel)
             await sleep_ms(self.c.PLANT_MS)
 
     async def net_task(self):

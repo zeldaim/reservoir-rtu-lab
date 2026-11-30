@@ -529,6 +529,13 @@ class PlantSensors:
                 self.fx.log("PLANT_ALM", "%s %.2f %s" % (self.NAMES[i], val, side))
         self.last_at = now
 
+    def telemetry(self):
+        """서버로 보낼 한 줄 (사건 상세는 31자 안): 'ph=7.20 ntu=0.400 cl=0.80'. 믿을 수 없는 값은 '-'. 셋 다 없으면 None."""
+        if all(v is None for v in self.values):
+            return None
+        f = ("%.2f", "%.3f", "%.2f")
+        return "ph=%s ntu=%s cl=%s" % tuple("-" if v is None else f[i] % v for i, v in enumerate(self.values))
+
     def regs(self):
         """Modbus 입력 레지스터에 실을 정수 3개 (pH x100, 탁도 x1000, 염소 x100). 믿을 수 없는 값은 65535."""
         return [self.NONE_REG if v is None else max(0, min(65534, int(round(v * s))))
