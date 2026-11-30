@@ -43,3 +43,16 @@ def test_reports_when_one_sensor_is_spoofed_and_names_the_relation():
 
 def test_cooldown_limits_report_rate():
     assert len(run(spoof_ph=1.5, ticks=30, cooldown=1e9)) == 1
+
+
+def test_metrics_text_exposes_sensor_values_and_monitor_score():
+    em = PlantEmulator(seed=1)
+    em.advance(900)
+    em.set_external({"AIT-802": 6.4})
+    em.advance(2)
+    d, thr = det()
+    mon = monitor.PlantMonitor(lambda e: None, d, thr)
+    text = em.metrics_text(mon)
+    assert 'plant_sensor_value{tag="AIT-802",desc="정수 pH",unit="pH"} 6.4' in text
+    assert 'plant_sensor_from_rtu{tag="AIT-802"} 1' in text and 'plant_sensor_from_rtu{tag="AIT-801"} 0' in text
+    assert "plant_monitor_score " in text and "plant_monitor_reports_total 0" in text

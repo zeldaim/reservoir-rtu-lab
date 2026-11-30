@@ -1,0 +1,25 @@
+# Prometheus + Grafana (코드로 프로비저닝). 모두 이 PC 안에서만 (127.0.0.1).
+#   docker compose -f monitoring/docker-compose.yml up -d
+#   Grafana: http://127.0.0.1:3000  (처음 로그인 admin / 환경변수 GRAFANA_PASSWORD, 기본값은 시험용이니 바꿀 것)
+# 지표 출처: 정수장 에뮬레이터 (--metrics-port 9103), 사이드카/게이트웨이 (--metrics-port 9102). 시뮬레이션 값이다.
+# 이미지는 태그로 고정했고 다이제스트로는 아직 고정하지 않았다 (supply-chain/ 의 방식으로 하려면 다이제스트를 확인해 바꿀 것).
+name: rtu-monitoring
+services:
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    volumes: ["./prometheus.yml:/etc/prometheus/prometheus.yml:ro", "./rules.yml:/etc/prometheus/rules.yml:ro"]
+    ports: ["127.0.0.1:9090:9090"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    restart: unless-stopped
+  grafana:
+    image: grafana/grafana-oss:11.3.1
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-change-me-lab-only}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [prometheus]
+    restart: unless-stopped

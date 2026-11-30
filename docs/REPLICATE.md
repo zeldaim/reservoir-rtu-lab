@@ -52,3 +52,11 @@ python server/tools/fake_device.py --scenario plant_ph_spoof  # pH 만 속인 �
 `--monitor` 는 환경변수 `PLANT_MON_ID` · `PLANT_MON_TOKEN` · `PLANT_MON_SECRET`(서버 `DEVICES` 에 등록한 별도 신원)이 필요하다. 운전원 토큰은 `RTU_OPERATOR_TOKEN`.
 
 장치: Wokwi 에서 `firmware/rtu`(C++) 또는 `firmware/rtu_py`(MicroPython) — 자세한 순서는 `firmware/rtu_py/README.md`. **현재 Wokwi → 서버 전송이 확인된 것은 C++ 쪽**이고, MicroPython 쪽은 TLS 메모리 한계로 확인하지 못했다 (개발 문서 3.38).
+
+## 5. Grafana 대시보드
+
+```
+python plant/plant_emulator.py ... --metrics-port 9103       # 위 4 의 에뮬레이터에 옵션만 추가
+docker compose -f monitoring/docker-compose.yml up -d        # Prometheus :9090 · Grafana :3000 (127.0.0.1 만)
+```
+브라우저로 `http://127.0.0.1:3000` → 폴더 RTU → "RTU · 정수장 보안 관제". 로그인은 `admin` / 환경변수 `GRAFANA_PASSWORD`(기본값은 시험용). 사이드카 패널은 사이드카를 `--metrics-port 9102` 로 띄워야 채워진다. 끝나면 `docker compose -f monitoring/docker-compose.yml down`.
