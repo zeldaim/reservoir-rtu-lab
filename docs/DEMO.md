@@ -7,6 +7,13 @@
 >
 > **셸 주의:** Git Bash 에서 `docker exec ... /repo/...` 를 쓰면 `/repo` 가 Windows 경로로 바뀌어 실패한다. `export MSYS_NO_PATHCONV=1` 을 먼저 하거나 PowerShell 을 쓴다. 각 막은 **시작 전에 테스트베드를 새로 올려야** 한다 (탐지 기록이 남아 있으면 1막이 비어 보이지 않는다).
 
+## 녹화본 (터미널 장면)
+
+실제로 실행한 출력을 그대로 기록한 재생 파일이다 (2026-11-30, 한 번씩 돌린 결과). 브라우저에서 열면 재생된다.
+- [`docs/demo/demo_acts1-4.html`](demo/demo_acts1-4.html) — 1~4막 (96초)
+- [`docs/demo/demo_acts5-6.html`](demo/demo_acts5-6.html) — 5~6막 (54초)
+- 같은 이름의 `.cast` 는 asciicast v2 원본이다. 명령 입력의 타자 효과는 연출이고 재생 때 긴 대기는 1.5초로 줄였다. 출력과 지연은 실제 값이다.
+
 ## 시간표
 
 | 막 | 내용 | 시간 | 누적 |
