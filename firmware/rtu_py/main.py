@@ -44,6 +44,7 @@ class Rtu(logic.Effects):
         self.access = logic.AccessControl(self, cfg)
         self.process = logic.Process(self, cfg)
         self.env = logic.Environment(self, cfg)
+        self.plant = logic.PlantSensors(self, cfg)
         self.intrusion = logic.Intrusion(self, self.access, cfg)
         self.access.on_auth = self.process.operator_ack       # 조작반 PIN 이 맞으면 센서 위조 래치도 푼다 (현장 운전원 확인)
         self.fw_confirmed = False
@@ -165,6 +166,11 @@ class Rtu(logic.Effects):
                 self.env.read_failed()
             await sleep_ms(self.c.ENV_READ_MS)
 
+    async def plant_task(self):
+        while True:
+            self.plant.step(self.hal.plant_raw(), self.now())
+            await sleep_ms(self.c.PLANT_MS)
+
     async def net_task(self):
         await netclient.NetWorker(self.event_q, self.transport, self.stats, self.out, self.c).run()
 
@@ -179,6 +185,10 @@ class Rtu(logic.Effects):
                     if cmd == "log":
                         for line in self.elog.dump_lines():
                             self.out(line)
+                    elif cmd == "plant":
+                        p = self.plant
+                        self.out("PLANT ph=%s ntu=%s cl=%s regs=%s" % (_fmt(p.values[0], "%.2f"), _fmt(p.values[1], "%.3f"),
+                                                                       _fmt(p.values[2], "%.2f"), p.regs()))
                     elif cmd == "stat":
                         self.out(self.stat_line())
                 elif len(buf) < 32:
@@ -196,6 +206,8 @@ class Rtu(logic.Effects):
         self.out("시리얼 명령: log = 사고 기록 전체 / stat = 지금 측정값 (10초마다 자동)")
         tasks = [self.process_task(), self.input_task(), self.sound_task(), self.sensor_task(), self.env_task(),
                  self.console_task()]
+        if self.c.PLANT_SENSORS:
+            tasks.append(self.plant_task())
         if not self.c.NET_IN_LOOP:                  # 분리 전 구조에서는 사건을 부른 쪽이 직접 보내서 net 작업이 없다
             tasks.append(self.net_task())
         await asyncio.gather(*[asyncio.create_task(t) for t in tasks])

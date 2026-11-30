@@ -455,3 +455,81 @@ class Intrusion:
                 self.fx.log("INTRUSION", "motion without pin auth")
                 self.fx.sound(2500, 200, 5)
         self.last_motion = motion
+
+
+
+# ── 정수장 센서 ─────────────────────────────────────────
+class PlantSensors:
+    """pH · 탁도 · 잔류염소 아날로그 센서(ADC 원시값 0~4095)를 공학값으로 바꾸고, 믿을 수 있는지 · 기준을 넘었는지 판정한다.
+    측정 사슬의 첫 고리: 센서 -> ADC -> (여기) -> 레지스터 -> SCADA. 단선 · 단락 · 불가능한 변화 · 고착은 값을 버리고(None) 사건으로 남긴다."""
+    NAMES = ("ph", "turb", "cl")
+    SCALE = (100, 1000, 100)         # 레지스터 배율 (plant/regmap.py 의 AIT-802 · AIT-801 · AIT-803 과 같다)
+    NONE_REG = 65535
+
+    def __init__(self, fx, cfg=config):
+        self.fx, self.c = fx, cfg
+        self.ranges = (cfg.PH_RANGE, cfg.TURB_RANGE, cfg.CL_RANGE)
+        self.limits = (cfg.PH_LIMITS, cfg.TURB_LIMITS, cfg.CL_LIMITS)
+        self.bufs = [[], [], []]
+        self.values = [None, None, None]     # 공학값 (믿을 수 없으면 None)
+        self.fault = [None, None, None]      # 센서 이상 이유
+        self.alarm = [None, None, None]      # "low" | "high" | None
+        self.bad_n = [0, 0, 0]
+        self.last_val = [None, None, None]
+        self.last_at = 0
+        self.jumping = [False, False, False]
+        self.same_raw = [None, None, None]
+        self.same_since = [0, 0, 0]
+
+    def _set_fault(self, i, why, detail):
+        if self.fault[i] != why:
+            self.fault[i] = why
+            if why is not None:
+                self.fx.log("PSENS_ERR", "%s %s" % (self.NAMES[i], detail))
+
+    def step(self, raws, now):
+        c = self.c
+        dt = now - self.last_at if self.last_at else 0
+        for i in range(3):
+            b = self.bufs[i]
+            b.append(raws[i])
+            del b[:-c.PLANT_AVG_N]
+            raw = sum(b) // len(b)
+            lo, hi = self.ranges[i]
+            if raw <= c.ADC_RAIL_RAW or raw >= c.ADC_MAX - c.ADC_RAIL_RAW:
+                self._set_fault(i, "rail", "raw %d open/short" % raw)
+                self.values[i], self.last_val[i], self.bad_n[i] = None, None, 0
+                continue
+            if c.PLANT_STUCK_MS:
+                if raw != self.same_raw[i]:
+                    self.same_raw[i], self.same_since[i] = raw, now
+                elif now - self.same_since[i] >= c.PLANT_STUCK_MS:
+                    self._set_fault(i, "stuck", "raw %d stuck" % raw)
+                    self.values[i] = None
+                    continue
+            val = lo + (hi - lo) * raw / c.ADC_MAX
+            prev = self.last_val[i]
+            if prev is not None and dt > 0:                  # 불가능한 변화 속도
+                rate = abs(val - prev) * 1000 / dt
+                if rate > c.PLANT_JUMP_PER_S[i]:
+                    if not self.jumping[i]:
+                        self.jumping[i] = True
+                        self.fx.log("PLANT_JMP", "%s %.2f->%.2f" % (self.NAMES[i], prev, val))
+                else:
+                    self.jumping[i] = False
+            self.last_val[i], self.values[i] = val, val
+            self._set_fault(i, None, "")
+            lo_l, hi_l = self.limits[i]                      # 기준 밖이 N번 연속이어야 경보
+            side = "low" if val < lo_l else ("high" if val > hi_l else None)
+            self.bad_n[i] = self.bad_n[i] + 1 if side else 0
+            if side is None:
+                self.alarm[i] = None
+            elif self.bad_n[i] >= c.PLANT_CONFIRM_N and self.alarm[i] != side:
+                self.alarm[i] = side
+                self.fx.log("PLANT_ALM", "%s %.2f %s" % (self.NAMES[i], val, side))
+        self.last_at = now
+
+    def regs(self):
+        """Modbus 입력 레지스터에 실을 정수 3개 (pH x100, 탁도 x1000, 염소 x100). 믿을 수 없는 값은 65535."""
+        return [self.NONE_REG if v is None else max(0, min(65534, int(round(v * s))))
+                for v, s in zip(self.values, self.SCALE)]
