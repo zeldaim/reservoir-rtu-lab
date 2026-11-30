@@ -259,6 +259,87 @@
         "defaults": {},
         "overrides": []
       }
+    },
+    {
+      "id": 10,
+      "title": "MQTT 로 받은 값 (스마트그리드 쪽 구독자)",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "plant_mqtt_sensor",
+          "legendFormat": "{{name}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "description": "브리지가 TLS + 인증으로 plant/sensors 에 발행한 값을 읽기 전용 구독자(grid_viewer)가 받아 Prometheus 로 내보낸 것. ph · ntu(NTU) · cl(mg/L)."
+    },
+    {
+      "id": 11,
+      "title": "마지막 MQTT 수신 뒤 경과 (초)",
+      "type": "stat",
+      "gridPos": {
+        "x": 12,
+        "y": 22,
+        "w": 6,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "plant_mqtt_sensor_age_seconds",
+          "legendFormat": "경과"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "description": "값이 오래 안 오면 브리지나 브로커가 멈춘 것."
+    },
+    {
+      "id": 12,
+      "title": "MQTT 로 받은 정수장 탐지 (누적 합계)",
+      "type": "stat",
+      "gridPos": {
+        "x": 18,
+        "y": 22,
+        "w": 6,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(plant_mqtt_alerts_total) or vector(0)",
+          "legendFormat": "탐지 합계"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "description": "plant/alerts 로 받은 PLANT_* 탐지 종류별 개수."
     }
   ]
 }

@@ -9,7 +9,7 @@
 기존 `grid/data`(전력 계량, bridge.py → Flask)와 토픽도 형식도 섞지 않는다 - 서버의 전력 불일치 탐지가 그 형식을 읽기 때문이다.
 
   python smartgrid/plant_bridge.py --once --mqtt-port 1884
-환경: OPERATOR_TOKEN (서버 조회) · MQTT_USER · MQTT_PASSWORD (브로커 인증을 켰을 때)
+환경: OPERATOR_TOKEN (서버 조회) · MQTT_USER · MQTT_PASSWORD · MQTT_CA (인증 + TLS 를 켰을 때, --mqtt-port 8883)
 
 보안: 브로커에 인증이 없으면 누구나 `plant/sensors` 에 위조 값을 발행할 수 있다. 브로커를 ACL 로 막은 설정(`mosquitto_secure.conf`)과
 그 효과를 재현하는 시연은 `mqtt_security_demo.py`. 이 브리지의 QoS1 발행 성공(`published`)은 **브로커가 받았다는 뜻이지, ACL 이 허용해서
@@ -72,11 +72,13 @@ def _get(server: str, path: str, token: str):
     return json.loads(urllib.request.urlopen(req, timeout=10).read())
 
 
-def make_publisher(host: str, port: int, user: str = "", password: str = ""):
+def make_publisher(host: str, port: int, user: str = "", password: str = "", ca: str = ""):
     import paho.mqtt.client as mqtt                    # 시험(주입한 publish)에는 필요 없다
     c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="plant-bridge")
     if user:
         c.username_pw_set(user, password)
+    if ca:
+        c.tls_set(ca_certs=ca)                        # 브로커 인증서를 이 CA 로 확인한다 (가짜 브로커에 값을 보내지 않게)
     c.connect(host, port, 30)
     c.loop_start()
 
@@ -93,11 +95,12 @@ def main() -> int:
     ap.add_argument("--site", default="site-a")
     ap.add_argument("--mqtt-host", default="127.0.0.1")
     ap.add_argument("--mqtt-port", type=int, default=1883)
+    ap.add_argument("--mqtt-ca", default=os.environ.get("MQTT_CA", ""), help="브로커 인증서를 확인할 CA 파일 (TLS 포트 8883 을 쓸 때)")
     ap.add_argument("--interval", type=float, default=5.0)
     ap.add_argument("--once", action="store_true")
     a = ap.parse_args()
     token = os.environ.get("OPERATOR_TOKEN", "")
-    pub = make_publisher(a.mqtt_host, a.mqtt_port, os.environ.get("MQTT_USER", ""), os.environ.get("MQTT_PASSWORD", ""))
+    pub = make_publisher(a.mqtt_host, a.mqtt_port, os.environ.get("MQTT_USER", ""), os.environ.get("MQTT_PASSWORD", ""), a.mqtt_ca)
     seen: set = set()
     while True:
         try:
