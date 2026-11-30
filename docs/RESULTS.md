@@ -19,5 +19,4 @@
 
 - MicroPython 장치의 Wokwi → 서버 TLS 전송 (원인 일부는 추정: 별도 힙 부족)
 - 실제 설비 데이터 검증 — 모든 값이 시뮬레이션이다
-- `.github/workflows/ci.yml` 의 GitHub 실행 확인
 - 모니터를 사이드카에 합치기, Grafana 대시보드
