@@ -21,3 +21,6 @@ dist/
 # ML 산출물 (학습된 모델 · 데이터에서 나온 파일은 저장소에 올리지 않는다 - 비공개 데이터)
 ml/models/
 *.joblib
+
+# 제출용 PDF 에는 학번을 직접 기입하므로 레포에 올리지 않는다 (PowerPoint 에서 내보내기)
+docs/ppt/*.pdf
