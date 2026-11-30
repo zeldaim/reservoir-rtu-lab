@@ -7,3 +7,7 @@ server/docker-compose.yml -text
 # 컨테이너 안에서 읽는 파일은 CRLF 로 바뀌면 깨진다 (nft 문법 오류, sh 구문 오류)
 *.nft text eol=lf
 *.sh text eol=lf
+
+# 컨테이너(mosquitto)가 읽는 설정은 LF 여야 한다 (CRLF 면 ACL 줄 끝에  이 붙어 깨진다)
+smartgrid/mosquitto* text eol=lf
+smartgrid/mosquitto_acl text eol=lf
