@@ -113,6 +113,11 @@ class PlantEmulator:
         for tag, desc, unit, _ in regmap.INPUTS:
             out.append(f'plant_sensor_value{{tag="{tag}",desc="{desc}",unit="{unit}"}} {d[tag]}')
             out.append(f'plant_sensor_from_rtu{{tag="{tag}"}} {1 if tag in ext else 0}')
+        out.append("# TYPE plant_sensor_source gauge")                 # 값 출처: 0 = 시뮬레이션 · 1 = 실제 공공데이터 재생 · 2 = ESP32 가 잰 값 (우선순위 2 > 1 > 0)
+        for tag, *_ in regmap.INPUTS:
+            out.append(f'plant_sensor_source{{tag="{tag}"}} {2 if tag in ext else (1 if tag in self.replay_values else 0)}')
+        if self.replay is not None:
+            out += ["# TYPE plant_replay_info gauge", f'plant_replay_info{{plant="{self.replay.s.plant}",use_kind="{self.replay.s.use_kind}"}} 1']
         if mon is not None:
             out += ["# TYPE plant_monitor_score gauge", f"plant_monitor_score {mon.last_score}",
                     "# TYPE plant_monitor_threshold gauge", f"plant_monitor_threshold {mon.thr}",

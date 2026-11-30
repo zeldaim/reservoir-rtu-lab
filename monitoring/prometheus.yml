@@ -17,3 +17,7 @@ scrape_configs:
     # python smartgrid/mqtt_exporter.py ... --metrics-port 9104 (스마트그리드 쪽이 MQTT 로 받은 plant/sensors · plant/alerts)
     static_configs:
       - targets: ["host.docker.internal:9104"]
+  - job_name: rtu-server-detections
+    # python server/tools/detections_exporter.py ... --metrics-port 9105 (서버가 만든 탐지 · 대응 기록, 운전원 토큰으로 읽기 전용)
+    static_configs:
+      - targets: ["host.docker.internal:9105"]
