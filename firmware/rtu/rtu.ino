@@ -117,7 +117,8 @@ struct Sound { uint16_t freq; uint16_t ms; uint8_t count; };
 
 QueueHandle_t eventQ, soundQ;
 SemaphoreHandle_t lcdMutex, logMutex;
-TaskHandle_t hProcess, hInput, hSound, hSensor, hNet, hConsole, hEnv;
+TaskHandle_t hProcess, hInput, hSound, hSensor, hNet, hConsole, hEnv, hPlant;
+volatile float plantVal[3] = {NAN, NAN, NAN};   // 정수장 센서 값 (plantTask 가 쓰고 STAT · 콘솔이 읽음). 믿을 수 없으면 NAN
 
 volatile uint32_t lastAuthAt = 0;          // input 이 쓰고 sensor 가 읽음 (0 = 아직 없음)
 volatile bool     doorOpen   = false;
@@ -197,14 +198,15 @@ void printStat() {
   // stack_free_B = 그 작업이 지금까지 가장 깊이 썼을 때 남은 바이트 (0 에 가까우면 넘칠 위험)
   Serial.printf("STAT mode=%s gap_max_ms process=%.1f input=%.1f level_cm=%d motor_c=%.1f room_c=%.1f room_hum_pct=%.1f"
                 " stack_free_B process=%u input=%u sound=%u sensor=%u net=%u console=%u env=%u"
-                " heap_free_B=%u net=%s net_sent=%u net_fail=%u net_last_ms=%u net_status=%d net_queue=%u net_conn_new=%u net_ping=%u\n",
+                " heap_free_B=%u net=%s net_sent=%u net_fail=%u net_last_ms=%u net_status=%d net_queue=%u net_conn_new=%u net_ping=%u ph=%.2f ntu=%.3f cl=%.2f\n",
                 NET_IN_LOOP ? "net_in_loop" : "tasks", gp / 1000.0, gi / 1000.0, levelNow, motorNow, tempNow, humNow,
                 (unsigned)uxTaskGetStackHighWaterMark(hProcess), (unsigned)uxTaskGetStackHighWaterMark(hInput),
                 (unsigned)uxTaskGetStackHighWaterMark(hSound), (unsigned)uxTaskGetStackHighWaterMark(hSensor),
                 (unsigned)uxTaskGetStackHighWaterMark(hNet), (unsigned)uxTaskGetStackHighWaterMark(hConsole), (unsigned)uxTaskGetStackHighWaterMark(hEnv),
                 (unsigned)ESP.getFreeHeap(), NET_REAL ? "real" : "fake", (unsigned)netSent, (unsigned)netFail,
                 (unsigned)netLastMs, netLastStatus, (unsigned)uxQueueMessagesWaiting(eventQ),
-                (unsigned)NET_CONN_NEW, (unsigned)NET_PINGS);
+                (unsigned)NET_CONN_NEW, (unsigned)NET_PINGS,
+                (float)plantVal[0], (float)plantVal[1], (float)plantVal[2]);
   xSemaphoreGive(logMutex);
 }
 
@@ -849,6 +851,92 @@ void netTask(void*) {
 #endif
 
 // ── console 작업 ─────────────────────────────────────
+// ── plant 작업: 정수장 센서 3종 (pH · 탁도 · 잔류염소), 시뮬레이션 ──────────
+// 파이썬 펌웨어(firmware/rtu_py/logic.py 의 PlantSensors)와 같은 규칙이다. Wokwi 에서는 가변저항이 센서 모듈의 0~3.3V 출력을 대신한다.
+// ADC1 핀(35 · 36 · 39)만 쓴다 - ADC2 는 Wi-Fi 와 충돌. 30초마다 PLANT_TEL 사건을 서버로 보내고, 정수장 에뮬레이터(plant/rtu_feed.py)가 그 값을 센서 값으로 쓴다.
+const int PIN_PH = 35, PIN_TURB = 36, PIN_CL = 39;
+const uint32_t PLANT_MS = 1000, PLANT_TEL_MS = 30000;
+const int PLANT_AVG_N = 4, ADC_MAX_RAW = 4095, ADC_RAIL_RAW = 15, PLANT_CONFIRM_N = 3;
+const float PLANT_HI[3]   = {14.0, 5.0, 5.0};          // 3.3V 일 때 값 (0V 는 0): pH 0~14 · 탁도 0~5 NTU · 염소 0~5 mg/L (선형 가정)
+const float PLANT_ALO[3]  = {5.8, 0.0, 0.1};           // 경보 기준 (시험용, 법정 기준 아님)
+const float PLANT_AHI[3]  = {8.5, 1.0, 4.0};
+const float PLANT_JUMP_PER_S = 2.0;                    // 1초에 이만큼 넘게 변하면 불가능 - 위조 · 접촉 불량 의심
+const char* const PLANT_NAME[3] = {"ph", "turb", "cl"};
+
+void plantTask(void*) {
+  int buf[3][PLANT_AVG_N] = {};
+  int cnt = 0;
+  float last[3] = {NAN, NAN, NAN};
+  int badN[3] = {0, 0, 0};
+  int alarm[3] = {0, 0, 0};                            // -1 낮음 · 1 높음 · 0 정상
+  bool fault[3] = {false, false, false}, jumping[3] = {false, false, false};
+  const int pins[3] = {PIN_PH, PIN_TURB, PIN_CL};
+  uint32_t lastTel = 0, lastAt = 0;
+  for (;;) {
+    uint32_t now = millis();
+    float dt = lastAt ? (now - lastAt) / 1000.0f : 0;
+    lastAt = now;
+    for (int i = 0; i < 3; i++) {
+      long sum = 0;
+      for (int k = 0; k < 8; k++) sum += analogRead(pins[i]);
+      buf[i][cnt % PLANT_AVG_N] = sum / 8;
+    }
+    cnt++;
+    int n = cnt < PLANT_AVG_N ? cnt : PLANT_AVG_N;
+    for (int i = 0; i < 3; i++) {
+      long s = 0;
+      for (int k = 0; k < n; k++) s += buf[i][k];
+      int raw = s / n;
+      char d[32];
+      if (raw <= ADC_RAIL_RAW || raw >= ADC_MAX_RAW - ADC_RAIL_RAW) {   // 단선 · 단락
+        if (!fault[i]) {
+          fault[i] = true;
+          snprintf(d, sizeof(d), "%s raw %d open/short", PLANT_NAME[i], raw);
+          logEvent("PSENS_ERR", d);
+        }
+        plantVal[i] = NAN; last[i] = NAN; badN[i] = 0;
+        continue;
+      }
+      fault[i] = false;
+      float v = PLANT_HI[i] * raw / ADC_MAX_RAW;
+      if (!isnan(last[i]) && dt > 0 && fabsf(v - last[i]) / dt > PLANT_JUMP_PER_S) {
+        if (!jumping[i]) {
+          jumping[i] = true;
+          snprintf(d, sizeof(d), "%s %.2f->%.2f", PLANT_NAME[i], last[i], v);
+          logEvent("PLANT_JMP", d);
+        }
+      } else {
+        jumping[i] = false;
+      }
+      last[i] = v; plantVal[i] = v;
+      int side = v < PLANT_ALO[i] ? -1 : (v > PLANT_AHI[i] ? 1 : 0);
+      badN[i] = side ? badN[i] + 1 : 0;
+      if (side == 0) {
+        alarm[i] = 0;
+      } else if (badN[i] >= PLANT_CONFIRM_N && alarm[i] != side) {      // 기준 밖이 3번 연속이어야 경보 (튀는 값 한 번으로 울리지 않게)
+        alarm[i] = side;
+        snprintf(d, sizeof(d), "%s %.2f %s", PLANT_NAME[i], v, side < 0 ? "low" : "high");
+        logEvent("PLANT_ALM", d);
+      }
+    }
+    // 30초마다 서버로: 'ph=7.20 ntu=0.400 cl=0.80' (믿을 수 없는 값은 '-')
+    if (cnt >= PLANT_AVG_N && (lastTel == 0 || now - lastTel >= PLANT_TEL_MS)) {
+      bool any = false;
+      char t[32], a[3][10];
+      for (int i = 0; i < 3; i++) {
+        if (isnan(plantVal[i])) strcpy(a[i], "-");
+        else { snprintf(a[i], sizeof(a[i]), i == 1 ? "%.3f" : "%.2f", (float)plantVal[i]); any = true; }
+      }
+      if (any) {
+        snprintf(t, sizeof(t), "ph=%s ntu=%s cl=%s", a[0], a[1], a[2]);
+        logEvent("PLANT_TEL", t);
+        lastTel = now;
+      }
+    }
+    vTaskDelay(pdMS_TO_TICKS(PLANT_MS));
+  }
+}
+
 void consoleTask(void*) {
   uint32_t lastStat = millis();
   String buf;
@@ -859,6 +947,7 @@ void consoleTask(void*) {
         buf.trim();
         if (buf == "log") printLog();
         else if (buf == "stat") printStat();
+        else if (buf == "plant") Serial.printf("PLANT ph=%.2f ntu=%.3f cl=%.2f\n", (float)plantVal[0], (float)plantVal[1], (float)plantVal[2]);
         buf = "";
       } else if (buf.length() < 32) {
         buf += c;
@@ -885,6 +974,9 @@ void setup() {
   door.write(0);
   valve.write(0);
   analogSetPinAttenuation(PIN_LM35, ADC_11db);   // 0~3.3V 범위로 읽기
+  analogSetPinAttenuation(35, ADC_11db);         // 정수장 센서 (plantTask)
+  analogSetPinAttenuation(36, ADC_11db);
+  analogSetPinAttenuation(39, ADC_11db);
   dht.begin();
   Wire.begin(21, 22);
   lcd.init();
@@ -904,6 +996,7 @@ void setup() {
   xTaskCreatePinnedToCore(soundTask,   "sound",   2048, nullptr, 3, &hSound,   1);
   xTaskCreatePinnedToCore(sensorTask,  "sensor",  3072, nullptr, 2, &hSensor,  1);
   xTaskCreatePinnedToCore(netTask,     "net",     NET_REAL ? 10240 : 4096, nullptr, 1, &hNet, 1);   // TLS 는 스택을 많이 씀
+  xTaskCreatePinnedToCore(plantTask,   "plant",   3072, nullptr, 1, &hPlant,   1);
   xTaskCreatePinnedToCore(consoleTask, "console", 4096, nullptr, 1, &hConsole, 1);
   xTaskCreatePinnedToCore(envTask,     "env",     3072, nullptr, 1, &hEnv,     0);   // DHT 는 코어 0 (위 설명)
 }
