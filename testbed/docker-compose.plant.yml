@@ -1,0 +1,41 @@
+# 정수장 구성 - 기본 compose 위에 얹는다. 정수장 에뮬레이터(센서 19개)를 OT 망에 두고 그 앞에 사이드카, IT 망에 정수장 SCADA 화면을 둔다.
+#   docker compose -f testbed/docker-compose.yml -f testbed/docker-compose.plant.yml up -d --build
+#   python testbed/scenarios/run_plant.py            (시나리오 6개 -> docs/data/testbed_plant.json)
+#   정수장 화면: http://127.0.0.1:8110
+services:
+  router:
+    environment:
+      ALLOWED_TO_OT: "192.168.20.20,192.168.20.21"      # 새 통로(정수장 화면 -> 사이드카)를 네트워크 센서도 알아야 한다 - 안 알리면 IDS 가 정상 화면을 침해된 PC 로 보고 자동 차단한다 (처음 실행에서 실제로 그랬다)
+    command: sh -c "ip route del default; nft -f /repo/testbed/router/rules_plant.nft && (python /repo/testbed/router/fw.py sync &) && exec python /repo/testbed/router/ids.py"
+
+  plant:                                # 정수장 에뮬레이터 (시간 배율 20: 1초 = 공정 20초) - 인증 없는 Modbus 502
+    build: .
+    image: otlab-node
+    volumes: ["..:/repo:ro"]
+    cap_add: [NET_ADMIN]
+    command: sh -c "ip route del default; ip route add 192.168.20.0/24 via 192.168.10.254 && ip route add 192.168.30.0/24 via 192.168.10.254 && exec python /repo/plant/plant_emulator.py --host 0.0.0.0 --port 502 --scale 20"
+    depends_on: [router]
+    networks:
+      ot: {ipv4_address: 192.168.10.12}
+
+  plant-sidecar:                        # 정수장 앞의 사이드카: 설정값 0~2 만 범위 안에서 쓰게 하고 덮어쓰기 레지스터는 막는다
+    build: .
+    image: otlab-node
+    volumes: ["..:/repo:ro"]
+    cap_add: [NET_ADMIN]
+    command: sh -c "ip route del default; ip route add 192.168.20.0/24 via 192.168.10.254 && ip route add 192.168.30.0/24 via 192.168.10.254 && exec python /repo/modbus/sidecar_proxy.py --upstream 192.168.10.12:502 --listen 0.0.0.0:5022 --policy /repo/plant/sidecar_policy_plant.json --no-level-poll --metrics-port 9103 --metrics-host 0.0.0.0"
+    depends_on: [router, plant]
+    networks:
+      ot: {ipv4_address: 192.168.10.13}
+
+  plant-hmi:                            # 정수장 10단계 화면 (읽기 전용) - 사이드카를 거쳐 읽는다
+    build: .
+    image: otlab-node
+    volumes: ["..:/repo:ro"]
+    cap_add: [NET_ADMIN]
+    command: sh -c "ip route del default; ip route add 192.168.10.0/24 via 192.168.20.254 && exec python /repo/plant/plant_hmi.py --modbus-host 192.168.10.13 --modbus-port 5022 --bind 0.0.0.0 --port 8110"
+    ports: ["127.0.0.1:8110:8110"]
+    depends_on: [router, plant-sidecar]
+    networks:
+      it: {ipv4_address: 192.168.20.21}
+      mgmt: {}
