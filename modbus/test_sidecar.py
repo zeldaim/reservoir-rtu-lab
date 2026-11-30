@@ -115,7 +115,7 @@ def free_port():
         return s.getsockname()[1]
 
 
-def _serve(policy, sslctx=None, client_ctx=None):
+def _serve(policy, sslctx=None, client_ctx=None, no_client=False):
     seen = []
     g = Gateway(on_event=seen.append, writers=set(), policy=policy)
     port = free_port()
@@ -128,18 +128,23 @@ def _serve(policy, sslctx=None, client_ctx=None):
                 break
             except OSError:
                 time.sleep(0.1)
-    if client_ctx is not None:
-        from pymodbus.client import ModbusTlsClient
-        c = ModbusTlsClient("127.0.0.1", port=port, sslctx=client_ctx)
-    else:
-        c = ModbusTcpClient("127.0.0.1", port=port)
     if sslctx is not None:
         time.sleep(0.8)                                     # TLS 서버가 뜰 때까지 (평문 접속 확인은 TLS 서버를 불안정하게 해서 못 쓰고, 고정 대기로 대신한다)
-    assert c.connect()
+    if no_client:
+        c = None                                            # 시험이 직접 원시 TLS 소켓으로 접속한다 (pymodbus 동기 TLS 클라이언트가 간헐적으로 첫 요청을 못 보내서)
+    else:
+        if client_ctx is not None:
+            from pymodbus.client import ModbusTlsClient
+            c = ModbusTlsClient("127.0.0.1", port=port, sslctx=client_ctx)
+        else:
+            c = ModbusTcpClient("127.0.0.1", port=port)
+        assert c.connect()
     try:
+        g.port = port
         yield g, c, seen
     finally:
-        c.close()
+        if c is not None:
+            c.close()
         loop.call_soon_threadsafe(lambda: asyncio.ensure_future(g.server.shutdown()))
 
 
@@ -201,10 +206,45 @@ def _client_ctx(tmp: Path, who: str):
 
 
 def test_mtls_identity_decides_write_not_ip(tmp_path):
-    """같은 IP(127.0.0.1)에서 접속해도 인증서 CN 이 scada-hmi 면 쓰기가 되고 rogue-pc 면 거부된다 = IP 위조 한계를 메운다."""
+    """같은 IP(127.0.0.1)에서 접속해도 인증서 CN 이 scada-hmi 면 쓰기가 되고 rogue-pc 면 거부된다 = IP 위조 한계를 메운다.
+    pymodbus 서버(TLS 프레이머: MBAP 헤더 없이 PDU 만 오간다)에 원시 TLS 소켓으로 접속한다 - pymodbus 동기 TLS 클라이언트는 간헐적으로 첫 요청을 못 보낸다."""
+    import struct
     _make_pki(tmp_path)
     server_ctx = make_ssl_context(str(tmp_path / "server.crt"), str(tmp_path / "server.key"), str(tmp_path / "ca.crt"))
-    for who, want_error in (("scada", False), ("rogue", True)):
-        for g, c, seen in _serve(SidecarPolicy(CFG), sslctx=server_ctx, client_ctx=_client_ctx(tmp_path, who)):
+    for who, expect_fc in (("scada", 0x05), ("rogue", 0x85)):
+        for g, _c, seen in _serve(SidecarPolicy(CFG), sslctx=server_ctx, no_client=True):
             g.level = 120.0
-            assert c.write_coil(0, True, slave=1).isError() is want_error
+            ctx = _client_ctx(tmp_path, who)
+            sock = ctx.wrap_socket(socket.create_connection(("127.0.0.1", g.port), timeout=3), server_hostname="localhost")
+            try:
+                sock.sendall(bytes([5]) + struct.pack(">HH", 0, 0xFF00))      # FC05 코일 0 = ON
+                assert sock.recv(16)[0] == expect_fc
+            finally:
+                sock.close()
+
+
+# ── 레지스터 쓰기 범위 · 덮어쓰기 차단 (정수장 정책) ──
+PLANT_CFG = json.loads((Path(__file__).resolve().parents[1] / "plant" / "sidecar_policy_plant.json").read_text(encoding="utf-8"))
+
+
+def test_plant_policy_allows_in_range_setpoint_and_blocks_override_registers():
+    p = SidecarPolicy(PLANT_CFG)
+    ok, why, _ = p.check(6, [(0, None)], keys("192.168.20.20"), 0.0, None, reg_values=[(0, 730)])
+    assert ok and why is None                                               # pH 목표 7.30: 허용
+    ok, why, _ = p.check(6, [(0, None)], keys("192.168.20.20"), 1.0, None, reg_values=[(0, 950)])
+    assert (ok, why) == (False, "unsafe:register_range@0")                  # pH 목표 9.50: 범위 밖
+    ok, why, _ = p.check(6, [(3, None)], keys("192.168.20.20"), 2.0, None, reg_values=[(3, 6000)])
+    assert (ok, why) == (False, "addr")                                     # 석회 덮어쓰기 레지스터: 운전원도 못 씀
+
+
+def test_plant_policy_monitor_cannot_write_registers_at_all():
+    p = SidecarPolicy(PLANT_CFG)
+    ok, why, role = p.check(6, [(0, None)], keys("6.6.6.6"), 0.0, None, reg_values=[(0, 730)])
+    assert (ok, why, role) == (False, "fc", "monitor")
+
+
+def test_fc16_multi_register_write_checks_every_register():
+    p = SidecarPolicy(PLANT_CFG)
+    ok, why, _ = p.check(16, [(0, None), (1, None), (2, None), (3, None)], keys("192.168.20.20"), 0.0, None,
+                         reg_values=[(0, 720), (1, 80), (2, 100), (3, 6000)])
+    assert (ok, why) == (False, "fc")                                       # 이 정책의 운전원 역할은 FC16 자체를 허용하지 않는다

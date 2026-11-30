@@ -188,3 +188,24 @@ def test_mtls_identity_on_the_proxy(tmp_path):
         ctx.load_cert_chain(str(tmp_path / f"{who}.crt"), str(tmp_path / f"{who}.key"))
         assert _raw_write_coil(port, ctx, 0, True) == expect_fc
         assert (rtu.writes == [(5, 0)]) is want_reach          # 같은 IP 인데 인증서 CN 이 결과를 정한다
+
+
+def test_parse_reg_values_for_fc06_and_fc16():
+    from sidecar_proxy import parse_reg_values
+    assert parse_reg_values(6, bytes([6]) + struct.pack(">HH", 3, 6000)) == [(3, 6000)]
+    assert parse_reg_values(16, bytes([16]) + struct.pack(">HHB", 0, 2, 4) + struct.pack(">HH", 720, 80)) == [(0, 720), (1, 80)]
+    assert parse_reg_values(6, b"\x06\x00") == []
+
+
+def test_plant_policy_on_the_proxy_blocks_override_but_lets_setpoints_through():
+    plant_cfg = json.loads((Path(__file__).resolve().parents[1] / "plant" / "sidecar_policy_plant.json").read_text(encoding="utf-8"))
+    plant_cfg["roles"]["operator"]["match"].append("127.0.0.1")           # 시험 클라이언트(127.0.0.1)가 운전원이다
+    rtu, proxy, port, ev = start(SidecarPolicy(plant_cfg))
+    c = ModbusTcpClient("127.0.0.1", port=port)
+    assert c.connect()
+    assert not c.write_register(0, 730, slave=1).isError()                # pH 목표 7.30: 통과
+    assert c.write_register(0, 950, slave=1).isError()                    # 범위 밖: 거부
+    assert c.write_register(3, 6000, slave=1).isError()                   # 석회 덮어쓰기: 거부
+    assert rtu.writes == [(6, 0)]                                         # RTU 에는 허용된 쓰기 한 건만 도착
+    assert proxy.metrics.denied["unsafe:register_range@0"] == 1 and proxy.metrics.denied["addr"] == 1
+    c.close()

@@ -58,13 +58,29 @@ def parse_targets(fc: int, pdu: bytes) -> list[tuple[int, bool | None]]:
     return []
 
 
+def parse_reg_values(fc: int, pdu: bytes) -> list[tuple[int, int]]:
+    """FC06 · FC16 PDU 에서 (레지스터 주소, 쓰려는 값) 목록. 해석할 수 없으면 빈 목록."""
+    try:
+        if fc == 6:
+            addr, val = struct.unpack(">HH", pdu[1:5])
+            return [(addr, val)]
+        if fc == 16:
+            addr, qty, nbytes = struct.unpack(">HHB", pdu[1:6])
+            vals = struct.unpack(f">{qty}H", pdu[6:6 + 2 * qty])
+            return [(addr + i, v) for i, v in enumerate(vals)]
+    except (struct.error, IndexError):
+        return []
+    return []
+
+
 def exception_response(tid: int, uid: int, fc: int, code: int = ILLEGAL_FUNCTION) -> bytes:
     return struct.pack(">HHHBBB", tid, 0, 3, uid, fc | 0x80, code)
 
 
 class SidecarProxy:
-    def __init__(self, upstream: tuple[str, int], policy: SidecarPolicy, on_event=None, sslctx=None):
+    def __init__(self, upstream: tuple[str, int], policy: SidecarPolicy, on_event=None, sslctx=None, poll_level_enabled: bool = True):
         self.upstream, self.policy, self.sslctx = upstream, policy, sslctx
+        self.poll_level_enabled = poll_level_enabled                 # 수위 레지스터가 없는 장치(예: 정수장 지도)에서는 끈다
         self.on_event = on_event or (lambda ev: None)
         self.metrics = Metrics()
         self.level: float | None = None
@@ -73,7 +89,8 @@ class SidecarProxy:
     def decide(self, fc: int, pdu: bytes, ip: str, cn: str | None) -> tuple[bool, str | None]:
         """(허용?, 거부 이유). 읽기는 정책이 읽기 함수를 허용하는 역할이면 통과한다."""
         targets = parse_targets(fc, pdu) if fc not in READ_FCS else []
-        ok, why, _ = self.policy.check(fc, targets, ident_keys(ip, cn), time.monotonic(), self.level)
+        regs = parse_reg_values(fc, pdu) if fc in (6, 16) else None
+        ok, why, _ = self.policy.check(fc, targets, ident_keys(ip, cn), time.monotonic(), self.level, reg_values=regs)
         return ok, why
 
     def report(self, fc: int, pdu: bytes, ip: str, cn: str | None, why: str) -> None:
@@ -173,6 +190,7 @@ async def main() -> None:
     ap.add_argument("--tls-cert")
     ap.add_argument("--tls-key")
     ap.add_argument("--tls-ca")
+    ap.add_argument("--no-level-poll", action="store_true", help="RTU 수위(입력 레지스터 0)를 읽지 않는다 - 수위 안전 범위 검사를 끈다 (정수장 지도처럼 레지스터 0 이 수위가 아닐 때)")
     ap.add_argument("--metrics-port", type=int, default=0)
     ap.add_argument("--metrics-host", default="127.0.0.1")
     ap.add_argument("--server", default=None, help="사건 보고용 관제 서버 (DEVICE_TOKEN · DEVICE_SECRET · SITE_ID 환경변수)")
@@ -193,12 +211,12 @@ async def main() -> None:
             ok = post_with_retry(lambda e: post_event(a.server, secrets, e), ev) if a.server else False
             print(("보고: " if ok else "사건(서버 미보고): ") + json.dumps(ev, ensure_ascii=False), flush=True)
     threading.Thread(target=sender, daemon=True).start()
-    proxy = SidecarProxy((uh, int(up)), SidecarPolicy.load(a.policy), on_event=outq.put, sslctx=sslctx)
+    proxy = SidecarProxy((uh, int(up)), SidecarPolicy.load(a.policy), on_event=outq.put, sslctx=sslctx, poll_level_enabled=not a.no_level_poll)
     if a.metrics_port:
         serve_metrics(proxy.metrics, a.metrics_host, a.metrics_port)
     server = await proxy.serve(lh, int(lp))
     print(f"사이드카 프록시 {lh}:{lp} -> RTU {uh}:{up} · 정책 {a.policy}" + (" · mTLS" if sslctx else "") + (f" · 지표 {a.metrics_host}:{a.metrics_port}" if a.metrics_port else ""), flush=True)
-    await asyncio.gather(server.serve_forever(), proxy.poll_level())
+    await asyncio.gather(*([server.serve_forever()] + ([proxy.poll_level()] if proxy.poll_level_enabled else [])))
 
 
 if __name__ == "__main__":
