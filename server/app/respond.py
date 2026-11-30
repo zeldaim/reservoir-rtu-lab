@@ -2,6 +2,8 @@
 
   MODBUS_UNAUTH_WRITE  → 출발지 차단(BLOCK_SOURCE) + 현장 안전 모드(SAFE_MODE)
   POWER_MISMATCH       → 현장 안전 모드 (계량을 못 믿는 동안 쓰기를 전부 막는다. 출발지가 없어 차단은 못 함)
+  PLANT_RELATION_BREAK → 현장 안전 모드 + 운전원 알림 (센서 값을 믿을 수 없는 동안 약품 투입 덮어쓰기 같은 쓰기를 막는다)
+  PLANT_SENSOR_TAMPER  → 운전원 알림만 (고장일 수도 있어서 자동으로 막지 않는다)
   SLOW_BRUTEFORCE      → 알림 기록만 (NOTIFY). PIN 시도는 장치 현장 입력이라 서버가 막을 수단이 없다
 
 의미:
@@ -60,6 +62,13 @@ def plan(det: dict) -> list[dict]:
     if kind in ("MODBUS_RECON", "MODBUS_FLOOD"):
         return [{"action": "NOTIFY", "target": "operator", "ttl": 0,
                  "detail": f"{det.get('detail', kind)} → 운전원 알림 (읽기는 막지 않는다 - 감시 계속)"}]
+    if kind == "PLANT_RELATION_BREAK":    # 3.39 - 계량 불일치(POWER_MISMATCH)와 같은 논리: 측정을 못 믿는 동안은 제어 쓰기를 막는다
+        return [{"action": "SAFE_MODE", "target": "site", "ttl": SAFE_TTL_S,
+                 "detail": f"센서 관계 깨짐 → 안전 모드 {SAFE_TTL_S // 60}분 (측정을 믿을 수 없는 동안 쓰기 거부)"},
+                {"action": "NOTIFY", "target": "operator", "ttl": 0, "detail": f"{det.get('detail', kind)} → 센서 점검 필요"}]
+    if kind == "PLANT_SENSOR_TAMPER":     # 3.39 - 고장과 구분이 안 되어 사람이 본다
+        return [{"action": "NOTIFY", "target": "operator", "ttl": 0,
+                 "detail": f"{det.get('detail', kind)} → 운전원 확인 필요 (고장일 수도 있어 자동으로 막지 않음)"}]
     if kind == "SLOW_BRUTEFORCE":
         return [{"action": "NOTIFY", "target": "operator", "ttl": 0,
                  "detail": "느린 무차별 대입 탐지 → 운전원 알림 (서버가 막을 수단 없음, 현장 확인 필요)"}]

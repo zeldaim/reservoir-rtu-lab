@@ -24,7 +24,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import detect, grid, modbus_detect, ratelimit, respond
+from . import detect, grid, modbus_detect, plant_detect, ratelimit, respond
 from . import report as reportmod
 from .security import AuthError, Device, verify
 from .store import Store
@@ -118,6 +118,8 @@ def create_app(store: Store | None = None, devices: dict | None = None, operator
         found += [(d, modbus_detect.DEDUPE_S) for d in modbus_detect.port_scans(recent, now)]            # 네트워크 센서의 포트 스캔 (3.26)
         found += [(d, modbus_detect.DEDUPE_S) for d in modbus_detect.offhours_writes(recent, now)]        # 운전 시간 밖 제어 명령 (3.26)
         found += [(d, modbus_detect.DEDUPE_S) for d in modbus_detect.lateral_moves(recent, now)]          # IT -> OT 이동 시도 (3.26)
+        found += [(d, plant_detect.DEDUPE_S) for d in plant_detect.sensor_tamper(recent, now)]            # 정수장 센서 단선 · 급변 반복 (3.39)
+        found += [(d, plant_detect.DEDUPE_S) for d in plant_detect.relation_break(recent, now)]           # 정수장 센서 관계 깨짐 (3.39)
         for det, dedupe in found:
             if app.state.store.add_detection(site_id, det, dedupe):          # 새 탐지일 때만 기록 + 자동 대응 (7단계)
                 log.warning("detection site=%s %s", site_id, det["detail"])

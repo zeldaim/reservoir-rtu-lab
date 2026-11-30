@@ -44,6 +44,7 @@ class PlantEmulator:
         self.lock = threading.Lock()
         self.faults: dict[str, tuple[str, float]] = {}      # 센서 조작: {태그: ("freeze"|"bias", 값)} - 물리 공정은 그대로고 보고되는 값만 속인다
         self._frozen: dict[str, float] = {}
+        self.on_tick = None                                # 공정을 진행할 때마다 입력 레지스터 한 벌을 받는 콜백 (plant/monitor.py)
         self.external: dict[str, float] = {}               # RTU(ESP32) 가 잰 값 - 이 태그는 시뮬레이션 대신 이 값을 보고한다 (rtu_feed.py)
         self.store = None
         if ModbusTcpServer is not None:
@@ -107,6 +108,8 @@ class PlantEmulator:
                 self.sync_in()
                 self.plant.step(1.0, raw_turb=raw_turbidity(self.plant.t))
             self.sync_out()
+            if self.on_tick is not None:
+                self.on_tick(list(self.ir))
 
     def run(self, host: str, port: int, scale: float) -> None:
         def loop():
@@ -133,9 +136,24 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--rtu-url", help="RTU 서버 주소. 주면 ESP32 가 보낸 pH · 탁도 · 염소를 센서 값으로 쓴다 (rtu_feed.py)")
     ap.add_argument("--rtu-site", default="reservoir-1")
+    ap.add_argument("--monitor", action="store_true", help="센서 관계 탐지를 실시간으로 돌려 깨지면 서버에 PLANT_REL 로 보고 (--rtu-url 필요, PLANT_MON_* 환경변수)")
     ap.add_argument("--rtu-token", default=os.environ.get("RTU_OPERATOR_TOKEN", ""), help="운전원 토큰 (환경변수 RTU_OPERATOR_TOKEN 권장)")
     a = ap.parse_args()
     em = PlantEmulator(a.seed)
+    if a.monitor:
+        if not a.rtu_url:
+            raise SystemExit("--monitor 는 --rtu-url 이 필요하다")
+        from plant import monitor
+        det, thr = monitor.build()
+        mon = monitor.PlantMonitor(monitor.poster_from_env(a.rtu_url, a.rtu_site), det, thr)
+
+        def tick(ir):
+            try:
+                if mon.observe(ir):
+                    print(f"PLANT_REL 보고 (점수 {mon.last_score:.1f} > 문턱 {thr:.1f})", flush=True)
+            except Exception as e:                       # 보고 실패가 공정 시뮬레이션을 멈추면 안 된다
+                print("PLANT_REL 보고 실패:", type(e).__name__, flush=True)
+        em.on_tick = tick
     if a.rtu_url:
         from plant import rtu_feed
 
