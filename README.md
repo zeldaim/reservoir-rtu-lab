@@ -29,10 +29,10 @@ ESP32 원격감시 장치(Wokwi 시뮬레이터)와, 그 장치를 지키는 관
 
 ```
 pip install -r requirements-dev.txt
-python tools/run_all_tests.py        # 시험 340개 (묶음별 통과 수 · 필요한 패키지 없으면 SKIP 으로 표시)
+python tools/run_all_tests.py        # 시험 349개 (묶음별 통과 수 · 필요한 패키지 없으면 SKIP 으로 표시)
 ```
 
-**정직하게:** 모든 값은 시뮬레이터(Wokwi)와 합성 데이터이며 실제 시설이 아니다. MicroPython 장치의 Wokwi → 서버 TLS 전송은 확인하지 못했다(C++ 로 확인, 개발 문서 3.38). GitHub Actions 에서 시험 340개가 통과한다 (2026-11-30).
+**정직하게:** 모든 값은 시뮬레이터(Wokwi)와 합성 데이터이며 실제 시설이 아니다. MicroPython 장치의 Wokwi → 서버 TLS 전송은 확인하지 못했다(C++ 로 확인, 개발 문서 3.38). GitHub Actions 에서 시험 349개가 통과한다 (2026-11-30).
 
 ## 관련 저장소
 
@@ -60,6 +60,7 @@ python tools/run_all_tests.py        # 시험 340개 (묶음별 통과 수 · �
 | LED (초록 · 빨강 · 파랑) | 열림 · 거부 · 유입 펌프 | 2주차 |
 | 부저 | 출입 · 공정 경보 | 5주차 |
 | 온습도 DHT11 (Wokwi: DHT22) | 설비실 온습도 — 40°C↑ 과열 · 85%↑ 결로/침수 | 11주차 |
+| 포텐셔미터 ×3 (Wokwi) | 정수장 센서 3종의 아날로그 출력을 대신한다: pH(GPIO35) · 탁도(GPIO36) · 염소(GPIO39). 실물은 pH · 탁도 · 잔류염소 센서 | 시뮬레이션 (회로 · 제품명: `docs/img/circuit_labeled.png`) |
 | LM35 (Wokwi: 가변저항) | 펌프 모터 온도 — 70°C↑ 펌프 강제 정지(인터록), 60°C↓ 해제 | 9 · 11주차 |
 
 **시뮬레이터 대체 부품:** Wokwi 에 없는 부품은 같은 방식으로 흉내 낸다.
