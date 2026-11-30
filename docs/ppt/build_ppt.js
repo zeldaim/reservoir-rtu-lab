@@ -49,7 +49,7 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
   s.addText("공격을 재현하고 방어를 측정한 OT 보안 프로토타입", { placeholder: "body" });
   for (let i = 0; i < 3; i++) s.addShape(pres.ShapeType.ellipse, { x: 7.0 + i * 0.35, y: 0.6 + i * 0.35, w: 2.6 - i * 0.7, h: 2.6 - i * 0.7, fill: { color: HEX.teal, transparency: 55 + i * 12 }, line: { color: HEX.teal, width: 0 }, objectName: "motif-ring" });
   T(s, "임베디드프로그래밍 · MicroPython(ESP32) · Wokwi 시뮬레이터", { x: 0.6, y: 4.5, w: 8.5, h: 0.3, fontSize: 13, color: "A8C4CC" });
-  T(s, "작성자: 학번 · 이름 (제출 전 기입)", { x: 0.6, y: 4.85, w: 8.5, h: 0.3, fontSize: 13, color: "A8C4CC" });
+  T(s, "작성자: 이현정", { x: 0.6, y: 4.85, w: 8.5, h: 0.3, fontSize: 13, color: "A8C4CC" });
   s.addNotes("한 문장: 수업 부품으로 무인 배수지 장치를 만들고, 공격을 재현해 방어가 동작하는지 측정했습니다. 실제 시설이 아닌 시뮬레이터 결과입니다.");
 }
 
