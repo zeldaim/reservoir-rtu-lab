@@ -52,4 +52,6 @@ OPERATOR_TOKEN=<...> python smartgrid/bridge.py --interval 5                    
 OPERATOR_TOKEN=<...> MQTT_USER=rtu_bridge MQTT_PASSWORD=<...> python smartgrid/plant_bridge.py --once --mqtt-port 1883
 python smartgrid/mqtt_security_demo.py        # Docker 필요: 인증 없는 브로커에서 뚫리고, 인증 + ACL 에서 막히는 것을 구독자가 받았는지로 확인
 ```
-- 원본 Flask 는 수정하지 않아 익명 `grid/data` 쓰기를 허용한다 → 그 위조는 여전히 통한다. MQTT 에는 TLS 가 없다.
+- 원본 Flask 는 수정하지 않아 익명 `grid/data` 쓰기를 허용한다 → 그 위조는 여전히 통한다.
+- **TLS 포트 + 포트별 정책** (`mosquitto_tls.conf` · `mosquitto_acl_anon` · `mosquitto_acl_tls`, 인증서는 `mqtt_pki.py --out <레포 밖 폴더>`): 인증이 필요한 일은 TLS 8883 에서만. `python smartgrid/mqtt_security_demo.py` 의 단계 C 가 확인한다.
+- **Grafana 에서 보기** (`mqtt_exporter.py`): MQTT 로 받은 값을 Prometheus 지표로 내보낸다. `MQTT_USER=grid_viewer MQTT_PASSWORD=... python smartgrid/mqtt_exporter.py --port 8883 --ca <ca.pem>` → `monitoring/` 의 대시보드 패널 3개. 시험: `test_mqtt_exporter.py`.

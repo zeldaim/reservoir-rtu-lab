@@ -59,6 +59,6 @@ python server/tools/fake_device.py --scenario plant_ph_spoof  # pH 만 속인 �
 python plant/plant_emulator.py ... --metrics-port 9103       # 위 4 의 에뮬레이터에 옵션만 추가
 docker compose -f monitoring/docker-compose.yml up -d        # Prometheus :9090 · Grafana :3000 (127.0.0.1 만)
 ```
-브라우저로 `http://127.0.0.1:3000` → 폴더 RTU → "RTU · 정수장 보안 관제". 로그인은 `admin` / 환경변수 `GRAFANA_PASSWORD`(기본값은 시험용). 사이드카 패널은 사이드카를 `--metrics-port 9102` 로 띄워야 채워진다. 끝나면 `docker compose -f monitoring/docker-compose.yml down`.
+브라우저로 `http://127.0.0.1:3000` 에 로그인하면 **"RTU · 정수장 보안 관제" 대시보드가 바로 첫 화면**이다. 로그인은 `admin` / 환경변수 `GRAFANA_PASSWORD`(기본값은 시험용). 사이드카 패널은 사이드카를 `--metrics-port 9102` 로 띄워야 채워진다. 끝나면 `docker compose -f monitoring/docker-compose.yml down`.
 
 ![Grafana 대시보드](img/grafana_dashboard.png)

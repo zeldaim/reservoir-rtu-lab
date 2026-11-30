@@ -13,3 +13,7 @@ scrape_configs:
     # python plant/plant_emulator.py ... --metrics-port 9103 (센서 값 · 관제 모니터 점수)
     static_configs:
       - targets: ["host.docker.internal:9103"]
+  - job_name: mqtt-exporter
+    # python smartgrid/mqtt_exporter.py ... --metrics-port 9104 (스마트그리드 쪽이 MQTT 로 받은 plant/sensors · plant/alerts)
+    static_configs:
+      - targets: ["host.docker.internal:9104"]
