@@ -109,7 +109,14 @@ class HttpsTransport:
         n_roots = getattr(self.c, "TLS_ROOTS_MAX", 0)       # 0 = 목록 전부. 1 = 첫째(WE1)만 - 이 MicroPython 은 set_ciphers 가 없어 암호를 못 고르므로
         if n_roots:                                         # 서버가 RSA 체인(WR1)을 주면 검증이 실패한다. 실패하면 오류 문구가 달라서 구분된다.
             roots = roots[:n_roots]
-        self.out("NET TLS 신뢰 인증서=%d 남은메모리=%d" % (len(roots), gc.mem_free()))
+        idf = ""
+        try:                                                # TLS(mbedTLS)는 파이썬 힙이 아니라 ESP-IDF 힙을 쓴다 - 그쪽 남은 양 (진단용)
+            import esp32
+            info = esp32.idf_heap_info(esp32.HEAP_DATA)
+            idf = " idf_free=%d idf_largest=%d" % (sum(i[1] for i in info), max(i[2] for i in info))
+        except (ImportError, AttributeError, OSError):
+            pass
+        self.out("NET TLS 신뢰 인증서=%d 남은메모리=%d%s" % (len(roots), gc.mem_free(), idf))
         for b64 in roots:                                  # 신뢰 목록 (공개 인증서)
             ctx.load_verify_locations(cadata=binascii.a2b_base64(b64))
         del ca_roots
