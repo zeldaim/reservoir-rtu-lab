@@ -1,0 +1,11 @@
+# 익명(사용자 이름 없는) 클라이언트: 원본 Flask 가 쓰는 grid/data 만. plant/# 는 읽지도 쓰지도 못한다.
+topic readwrite grid/data
+
+# 정수장 브리지: plant/# 에 쓰기만 (읽지 않는다)
+user rtu_bridge
+topic write plant/#
+
+# 스마트그리드 쪽 구독자: plant/# 와 grid/data 읽기만
+user grid_viewer
+topic read plant/#
+topic read grid/data

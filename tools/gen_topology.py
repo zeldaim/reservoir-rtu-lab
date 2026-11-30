@@ -77,7 +77,7 @@ box(1120, 110, 340, 140, "Modbus TCP 게이트웨이 (:5020)", ["pymodbus 3.7.4 
 box(1120, 320, 340, 90, "SCADA · 공격 도구 (scada_demo.py)", ["read = 정상 읽기 / attack = 인증 없는 FC05 쓰기", "Modbus 에는 로그인이 없다"], "bad")
 
 # ⑤ 스마트그리드
-box(615, 775, 200, 90, "브리지 (bridge.py)", ["서버 상태를 읽어", "Flask 로 전달 (읽기 전용)"])
+box(615, 775, 200, 90, "브리지 (bridge.py)", ["서버 상태를 읽어", "Flask 로 전달 (읽기 전용)", "plant_bridge: MQTT plant/*"])
 box(870, 775, 180, 90, "Flask :5000", ["POST /publish · GET /logs", "인증 · 입력 검증 없음"], "bad")
 box(1100, 765, 170, 55, "MongoDB", ["smartgrid.logs"], "bad")
 box(1100, 835, 170, 60, "MQTT 브로커", ["mosquitto :1883 · grid/data"], "bad")
