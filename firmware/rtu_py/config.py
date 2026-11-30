@@ -96,6 +96,7 @@ DHT_FAIL_LOG_AFTER = 3        # 연속 실패가 이만큼일 때만 SENSOR_ERR 
 NET_IN_LOOP = False           # True = 1단계 구조(전송이 끝날 때까지 부른 쪽이 멈춤). 분리 전 · 후 비교 실험용
 FAKE_NET_MS = 2000            # 비밀값이 없을 때의 가짜 전송 시간
 NET_BATCH_MAX = 10            # 한 번에 보내는 사건 수 (서버 최대 50 · 본문 8KB)
+TLS_ECDSA_ONLY = True          # TLS 암호를 ECDSA 로 제한해 서버가 WE1 체인만 주게 하고, 신뢰 인증서도 하나만 올린다 (메모리 절약). False = 전부 올림
 NET_BACKOFF_MAX_MS = 30000    # 실패하면 1초 -> 2초 -> ... 30초까지 늘려 다시
 NET_KEEPALIVE_MS = 30000      # 사건이 없을 때 이 간격으로 /healthz - 연결을 열어 둠
 NET_COLLECT_MS = 300          # 묶음을 만들려고 다음 사건을 기다리는 시간
