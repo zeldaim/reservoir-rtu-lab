@@ -161,6 +161,36 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
   T(s, "RTU 502 를 방화벽이 직접 열면 사이드카를 우회한다. 유일한 경로일 때만 보호한다", { x: 6.75, y: 3.6, w: 2.6, h: 1.2, fontSize: 12, color: HEX.gray });
 }
 
+// ---- 7d. 정수장 측정 사슬 ----
+{
+  const s = slide("정수장: 센서에서 화면까지", "센서 값이 만들어지는 사슬을 끝까지 이었습니다. 모든 값은 시뮬레이션이고 실제 정수장이 아닙니다. Wokwi 에서 서버까지 확인한 것은 C++ 장치이고, MicroPython 장치는 TLS 메모리 한계로 확인하지 못했습니다.");
+  const w = 4.0, h = w * 972 / 1280;
+  s.addImage({ path: REPO + "plant_normal.png", x: 0.5, y: 1.15, w, h, altText: "정수장 10단계 처리공정도 SCADA 화면 (시뮬레이션)" });
+  const steps = ["가변저항 (pH · 탁도 · 염소)", "ESP32 ADC + 단선 · 급변 판정", "서명한 사건 PLANT_TEL → 서버", "정수장 에뮬레이터 → Modbus", "SCADA 화면"];
+  steps.forEach((t, i) => {
+    const y = 1.15 + i * 0.62;
+    card(s, 4.9, y, 4.6, 0.52, "chain-step");
+    T(s, (i + 1) + "  " + t, { x: 5.05, y, w: 4.35, h: 0.52, fontSize: 12, valign: "middle", bold: i === 0 || i === 4 });
+  });
+  T(s, [
+    { text: "10단계 공정 모델: 석회 과투입 → 정수 pH 9.0 (올즈마형 시나리오)", options: { bullet: true, breakLine: true } },
+    { text: "한계: 선형 근사, 센서 교정 없음, 모든 값 시뮬레이션", options: { bullet: true } },
+  ], { x: 0.5, y: 4.4, w: 9.0, h: 0.8, fontSize: 13, color: HEX.gray, paraSpaceAfter: 4 });
+}
+
+// ---- 7e. 정수장 보안 관제 ----
+{
+  const s = slide("운전 화면과 보안 관제를 나눴다", "SCADA 화면은 값을 보여 줍니다. 값을 믿어도 되는지는 별도 계층입니다. 실제 Wokwi 값과 가짜 pH 조작으로 확인했고, 관계는 시뮬레이션에서 배운 선형 근사입니다.");
+  stat(s, 0.5, 1.3, 2.9, "R2 z=-89.8", "pH 한 센서만 속이자 정수 pH ↔ 혼화 후 pH 관계가 정확히 지목됨", HEX.red);
+  stat(s, 3.55, 1.3, 2.9, "2분 안", "탁도 값을 얼린 조작을 탐지. 같은 시점 임계값 규칙은 한 번도 안 울림", HEX.teal);
+  stat(s, 6.6, 1.3, 2.9, "안전 모드", "관계 깨짐 → 쓰기 거부 15분 + 운전원 알림. 센서 이상 반복은 알림만 (고장일 수 있음)", HEX.amber);
+  T(s, [
+    { text: "탐지 2종: 센서 이상 반복 규칙(서버) + 센서 관계 실시간 모니터(별도 신원 plant-mon)", options: { bullet: true, breakLine: true } },
+    { text: "대응은 코드에 박힌 플레이북 매핑이며 선언형 엔진이 아니다", options: { bullet: true, breakLine: true } },
+    { text: "한계: 센서 두 개를 관계를 지키며 속이면 못 잡고, 임의로 돌린 정상 조작은 오탐과 구분되지 않는다", options: { bullet: true } },
+  ], { x: 0.5, y: 3.25, w: 9.0, h: 1.8, fontSize: 14, paraSpaceAfter: 8 });
+}
+
 // ---- 8. ML 접근 ----
 {
   const s = slide("ML은 어디에 쓰나", "핵심 메시지: 규칙과 경쟁하지 않고, 규칙이 못 보는 자리를 채운다. 이기는지 증명하는 것이 목적이 아니다.");
@@ -269,7 +299,7 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
   T(s, "자료", { x: 6.2, y: 1.45, w: 3.1, h: 0.4, fontSize: 16, bold: true, color: HEX.teal });
   T(s, [
     { text: "소스: github.com/zeldaim/reservoir-rtu-lab", options: { breakLine: true } },
-    { text: "개발 문서: docs/개발문서_초안.md (3.1~3.32)", options: { breakLine: true } },
+    { text: "개발 문서: docs/개발문서_초안.md (3.1~3.39)", options: { breakLine: true } },
     { text: "생성형 AI: 사고 리포트, 룰 초안 제안, 점검 보고서, 개발 도구(Claude Code)", options: {} },
   ], { x: 6.2, y: 1.95, w: 3.1, h: 2.6, fontSize: 12, color: HEX.gray, paraSpaceAfter: 8 });
 }
