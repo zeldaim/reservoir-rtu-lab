@@ -82,6 +82,7 @@ class SidecarProxy:
         self.upstream, self.policy, self.sslctx = upstream, policy, sslctx
         self.poll_level_enabled = poll_level_enabled                 # 수위 레지스터가 없는 장치(예: 정수장 지도)에서는 끈다
         self.on_event = on_event or (lambda ev: None)
+        self.plant_monitor = None                                    # plant.monitor.PlantMonitor (set_plant_monitor) - 정수장 센서 관계를 이 자리에서 본다
         self.metrics = Metrics()
         self.level: float | None = None
         self._last_report: dict[tuple[str, str], float] = {}
@@ -161,6 +162,35 @@ class SidecarProxy:
                 self.level = self.metrics.level = None
                 await asyncio.sleep(every)
 
+    def set_plant_monitor(self, mon) -> None:
+        """정수장 관제 모니터를 붙인다. 사이드카는 RTU 앞에 서 있어서 센서 값(읽기)을 직접 볼 수 있다 - 별도 프로세스가 필요 없다."""
+        self.plant_monitor = mon
+        self.metrics.plant = {"score": 0.0, "threshold": mon.thr, "reports": 0}
+
+    async def poll_plant(self, every: float = 0.5, count: int = 20) -> None:
+        """RTU 에 직접 정수장 입력 레지스터(0~19: 센서 19개 + 상태)를 물어 관제 모니터에 넣는다. 못 읽으면 건너뛴다(알려진 한계)."""
+        req = struct.pack(">HHHBBHH", 2, 0, 6, 1, 4, 0, count)
+        while True:
+            try:
+                r, w = await asyncio.wait_for(asyncio.open_connection(*self.upstream), 2)
+                try:
+                    while True:
+                        w.write(req)
+                        await w.drain()
+                        head = await asyncio.wait_for(r.readexactly(9), 2)
+                        if head[7] != 4 or head[8] != count * 2:
+                            break                                  # 예외 응답이거나 길이가 다르면 연결을 새로 맺는다
+                        data = await asyncio.wait_for(r.readexactly(count * 2), 2)
+                        regs = list(struct.unpack(f">{count}H", data))
+                        self.plant_monitor.observe(regs)
+                        self.metrics.plant = {"score": self.plant_monitor.last_score, "threshold": self.plant_monitor.thr,
+                                              "reports": self.plant_monitor.reports}
+                        await asyncio.sleep(every)
+                finally:
+                    w.close()
+            except (asyncio.TimeoutError, asyncio.IncompleteReadError, ConnectionError, OSError):
+                await asyncio.sleep(every)
+
     async def serve(self, host: str, port: int) -> asyncio.AbstractServer:
         return await asyncio.start_server(self.handle, host, port, ssl=self.sslctx)
 
@@ -191,6 +221,8 @@ async def main() -> None:
     ap.add_argument("--tls-key")
     ap.add_argument("--tls-ca")
     ap.add_argument("--no-level-poll", action="store_true", help="RTU 수위(입력 레지스터 0)를 읽지 않는다 - 수위 안전 범위 검사를 끈다 (정수장 지도처럼 레지스터 0 이 수위가 아닐 때)")
+    ap.add_argument("--plant-monitor", action="store_true", help="정수장 센서 관계 탐지(plant/monitor.py)를 이 사이드카가 직접 돌린다 (numpy 필요). 사건은 DEVICE_* 신원으로 보고 - RTU 와 다른 신원을 쓸 것")
+    ap.add_argument("--plant-poll-s", type=float, default=0.5, help="--plant-monitor 의 읽기 간격 (에뮬레이터 시간 배율 20 에서 0.5초 = 공정 10초)")
     ap.add_argument("--metrics-port", type=int, default=0)
     ap.add_argument("--metrics-host", default="127.0.0.1")
     ap.add_argument("--server", default=None, help="사건 보고용 관제 서버 (DEVICE_TOKEN · DEVICE_SECRET · SITE_ID 환경변수)")
@@ -212,11 +244,17 @@ async def main() -> None:
             print(("보고: " if ok else "사건(서버 미보고): ") + json.dumps(ev, ensure_ascii=False), flush=True)
     threading.Thread(target=sender, daemon=True).start()
     proxy = SidecarProxy((uh, int(up)), SidecarPolicy.load(a.policy), on_event=outq.put, sslctx=sslctx, poll_level_enabled=not a.no_level_poll)
+    if a.plant_monitor:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        from plant import monitor as plant_mon
+        det, thr = plant_mon.build()
+        proxy.set_plant_monitor(plant_mon.PlantMonitor(outq.put, det, thr))
     if a.metrics_port:
         serve_metrics(proxy.metrics, a.metrics_host, a.metrics_port)
     server = await proxy.serve(lh, int(lp))
     print(f"사이드카 프록시 {lh}:{lp} -> RTU {uh}:{up} · 정책 {a.policy}" + (" · mTLS" if sslctx else "") + (f" · 지표 {a.metrics_host}:{a.metrics_port}" if a.metrics_port else ""), flush=True)
-    await asyncio.gather(*([server.serve_forever()] + ([proxy.poll_level()] if proxy.poll_level_enabled else [])))
+    await asyncio.gather(*([server.serve_forever()] + ([proxy.poll_level()] if proxy.poll_level_enabled else [])
+                           + ([proxy.poll_plant(a.plant_poll_s)] if proxy.plant_monitor is not None else [])))
 
 
 if __name__ == "__main__":

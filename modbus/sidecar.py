@@ -122,6 +122,7 @@ class Metrics:
         self.level: float | None = None
         self.safe_mode = 0
         self.blocked = 0
+        self.plant: dict | None = None        # 정수장 관제 모니터(plant/monitor.py)가 붙었을 때: {score, threshold, reports}
 
     def render(self) -> str:
         out = ["# HELP rtu_modbus_requests_total Modbus requests by function code", "# TYPE rtu_modbus_requests_total counter"]
@@ -130,4 +131,8 @@ class Metrics:
         out += [f'rtu_modbus_denied_total{{reason="{r}"}} {n}' for r, n in sorted(self.denied.items())]
         out += ["# TYPE rtu_level_cm gauge", f"rtu_level_cm {self.level if self.level is not None else 'NaN'}",
                 "# TYPE rtu_safe_mode gauge", f"rtu_safe_mode {self.safe_mode}", "# TYPE rtu_blocked_sources gauge", f"rtu_blocked_sources {self.blocked}"]
+        if self.plant is not None:
+            out += ["# TYPE plant_monitor_score gauge", f"plant_monitor_score {self.plant['score']}",
+                    "# TYPE plant_monitor_threshold gauge", f"plant_monitor_threshold {self.plant['threshold']}",
+                    "# TYPE plant_monitor_reports_total counter", f"plant_monitor_reports_total {self.plant['reports']}"]
         return "\n".join(out) + "\n"
