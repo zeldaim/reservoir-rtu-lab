@@ -1,0 +1,6 @@
+# 모든 시험을 한 번에 돌리기 위한 개발용 의존성 (python tools/run_all_tests.py). 서버 · Modbus 는 각자 고정 버전을 그대로 쓴다.
+-r server/requirements.txt
+-r modbus/requirements.txt
+numpy
+scikit-learn
+cryptography

@@ -1,0 +1,54 @@
+# 재현 방법
+
+모든 값은 시뮬레이터(Wokwi)와 가짜 장치로 만든 것이고 실제 시설이 아니다. 아래는 PC 에서 직접 확인하는 순서다.
+
+## 1. 시험 전체를 한 번에 (가장 빠름)
+
+```
+pip install -r requirements-dev.txt
+python tools/run_all_tests.py            # 묶음별 통과 수와 합계
+python tools/run_all_tests.py plant ml   # 일부만
+```
+
+- 필요한 패키지가 없으면 그 묶음은 실패가 아니라 `SKIP` 으로 나온다 (이유를 같이 보여 준다).
+- 이 레포 작성 PC(Windows)는 `scikit-learn` 이 막혀 있어서 `ml` 은 Docker 로, `server` 는 서버 이미지 안에서 돌렸다 (아래 3).
+- GitHub Actions 설정(`.github/workflows/ci.yml`)을 넣었지만 **GitHub 에서 실제로 돌려 확인하기 전**이다.
+
+## 2. 묶음별 시험 수 (2026-11-30, 직접 돌린 값)
+
+| 묶음 | 시험 수 | 무엇을 시험하나 |
+|---|---|---|
+| `firmware/rtu_py/tests` | 117 | 장치 판단 로직 · 서명이 서버 `verify()` 통과 · 펌웨어 업데이트 · 안전성 · 펌프 가드 · 정수장 센서 |
+| `server/tests` | 72 | 서버 API · 권한(BOLA) · 탐지 규칙 · 대응 플레이북 |
+| `modbus` | 58 | 게이트웨이 · 보안 사이드카(역할 · 값 범위 · 분당 횟수) · 허니팟 · SCADA 화면 |
+| `plant` | 33 | 정수장 공정 모델 · 센서 조작 · 관계 탐지 · 관제 모니터 |
+| `ml` | 13 | ML 평가 (이 중 1개는 `pymodbus` 가 있어야 돈다) |
+| `network` | 10 | 구역 분리 정책 |
+| `testbed` | 19 | Virtual OT 테스트베드 규칙 |
+| `supply-chain` · `smartgrid` | 4 + 4 | 공급망 · 스마트그리드 브리지 |
+| 합계 | 330 | |
+
+## 3. 이 PC 에서 쓴 우회 (sklearn · fastapi 가 없을 때)
+
+```
+# 서버 시험: 서버 이미지 안에서
+cd server && docker compose build api
+docker run --rm -v "$PWD:/srv" -w /srv --entrypoint python rtu-api -m pytest tests -q
+
+# ML 시험: 도구 이미지에서 (pytest 설치 후)
+docker run --rm -v "$PWD:/w" -w /w --entrypoint sh api-defense-lab/tools:0.1 -c "pip install -q pytest && python -m pytest ml -q"
+```
+
+## 4. 서버 · 장치 · 정수장을 직접 띄워 보기
+
+서버: `python server/tools/provision.py` (비밀값 생성, git 에 안 올라감) → `cd server && docker compose up -d --build` → `curl http://127.0.0.1:8090/healthz`.
+
+정수장 (센서 값이 서버를 거쳐 화면에 반영되는 사슬):
+```
+python plant/plant_emulator.py --port 5030 --scale 20 --rtu-url http://127.0.0.1:8090 --rtu-site site-a --monitor
+python plant/plant_hmi.py --modbus-port 5030 --port 8110      # 브라우저로 http://127.0.0.1:8110
+python server/tools/fake_device.py --scenario plant_ph_spoof  # pH 만 속인 사건 (Wokwi 없이)
+```
+`--monitor` 는 환경변수 `PLANT_MON_ID` · `PLANT_MON_TOKEN` · `PLANT_MON_SECRET`(서버 `DEVICES` 에 등록한 별도 신원)이 필요하다. 운전원 토큰은 `RTU_OPERATOR_TOKEN`.
+
+장치: Wokwi 에서 `firmware/rtu`(C++) 또는 `firmware/rtu_py`(MicroPython) — 자세한 순서는 `firmware/rtu_py/README.md`. **현재 Wokwi → 서버 전송이 확인된 것은 C++ 쪽**이고, MicroPython 쪽은 TLS 메모리 한계로 확인하지 못했다 (개발 문서 3.38).
