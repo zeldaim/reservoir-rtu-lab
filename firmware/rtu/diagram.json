@@ -21,7 +21,10 @@
     { "type": "wokwi-led", "id": "pump", "top": 60, "left": -70, "attrs": { "color": "blue", "label": "pump" } },
     { "type": "wokwi-resistor", "id": "r1", "top": 120, "left": -180, "rotate": 90, "attrs": { "value": "220" } },
     { "type": "wokwi-resistor", "id": "r2", "top": 120, "left": -130, "rotate": 90, "attrs": { "value": "220" } },
-    { "type": "wokwi-resistor", "id": "r3", "top": 120, "left": -80, "rotate": 90, "attrs": { "value": "220" } }
+    { "type": "wokwi-resistor", "id": "r3", "top": 120, "left": -80, "rotate": 90, "attrs": { "value": "220" } },
+    { "type": "wokwi-potentiometer", "id": "ph", "top": 320, "left": -330, "attrs": { "value": "50" } },
+    { "type": "wokwi-potentiometer", "id": "turb", "top": 440, "left": -330, "attrs": { "value": "10" } },
+    { "type": "wokwi-potentiometer", "id": "cl", "top": 560, "left": -330, "attrs": { "value": "16" } }
   ],
   "connections": [
     [ "esp:TX", "$serialMonitor:RX", "", [] ],
@@ -76,7 +79,16 @@
     [ "r2:2", "esp:GND.1", "black", [] ],
     [ "pump:A", "esp:32", "blue", [] ],
     [ "pump:C", "r3:1", "black", [] ],
-    [ "r3:2", "esp:GND.1", "black", [] ]
+    [ "r3:2", "esp:GND.1", "black", [] ],
+    [ "ph:VCC", "esp:3V3", "red", [] ],
+    [ "ph:SIG", "esp:35", "orange", [] ],
+    [ "ph:GND", "esp:GND.1", "black", [] ],
+    [ "turb:VCC", "esp:3V3", "red", [] ],
+    [ "turb:SIG", "esp:VP", "orange", [] ],
+    [ "turb:GND", "esp:GND.1", "black", [] ],
+    [ "cl:VCC", "esp:3V3", "red", [] ],
+    [ "cl:SIG", "esp:VN", "orange", [] ],
+    [ "cl:GND", "esp:GND.1", "black", [] ]
   ],
   "dependencies": {}
 }
