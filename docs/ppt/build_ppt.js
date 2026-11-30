@@ -76,19 +76,43 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
   T(s, "이 대비가 프로젝트의 보안 주제", { x: 6.9, y: 3.3, w: 2.7, h: 0.8, fontSize: 14, color: HEX.gray });
 }
 
-// ---- 4. 장치 ----
+// ---- 4. 장치 (회로 그림 + 제품명 라벨) ----
 {
-  const s = slide("장치: 수업 부품이 하는 일", "수업에서 배운 부품 8종을 하나의 장치로 묶었습니다.");
-  const h = 1.5, w = h * 1369 / 477 * 1.0;
-  s.addImage({ path: REPO + "circuit.png", x: 0.5, y: 1.2, w: 4.3, h: 4.3 * 477 / 1369, altText: "Wokwi 회로: ESP32, 버튼 4, 초음파, PIR, DHT22, LCD, 서보 2, LED 3, 부저" });
-  const rows = [["버튼 4 + LCD", "PIN 인증 (화면엔 * 만)"], ["서보 2", "출입문 · 유출 밸브"], ["초음파", "수위 → 밸브·펌프 자동 제어"], ["PIR", "인증 없는 움직임 = 침입"], ["LM35", "모터 70°C↑ 펌프 강제 정지"], ["DHT", "설비실 과열·결로 경보"]];
-  rows.forEach((r, i) => {
-    const y = 1.2 + i * 0.62;
-    card(s, 5.0, y, 4.5, 0.54, "part-row");
-    T(s, r[0], { x: 5.15, y, w: 1.4, h: 0.54, fontSize: 13, bold: true, color: HEX.teal, valign: "middle" });
-    T(s, r[1], { x: 6.55, y, w: 2.9, h: 0.54, fontSize: 13, valign: "middle" });
-  });
-  T(s, "펌웨어는 MicroPython. 판단 로직(logic.py)과 하드웨어(hal.py)를 나눠 PC에서 시험", { x: 0.5, y: 3.7, w: 4.3, h: 0.9, fontSize: 14, color: HEX.gray });
+  const s = slide("장치: 회로 구성 (Wokwi 시뮬레이터)", "Wokwi 회로 화면에 부품 이름 · 제품명 · 핀 번호를 붙인 그림입니다(tools/annotate_circuit.py). 포텐셔미터 4개는 LM35(모터 온도)와 정수장 센서 3종(pH · 탁도 · 염소)의 아날로그 출력을 대신합니다.");
+  const w = 6.3, h = w * 1220 / 1790;
+  s.addImage({ path: REPO + "circuit_labeled.png", x: 0.35, y: 1.1, w, h, altText: "Wokwi 회로 그림에 부품 이름 · 제품명 · 핀 번호를 붙인 것: ESP32, 버튼 4, 초음파, PIR, DHT22, LCD, 서보 2, LED 3, 저항, 부저, 포텐셔미터 4" });
+  T(s, [
+    { text: "수업 부품 + 정수장 센서용 포텐셔미터 3개", options: { bullet: true, breakLine: true } },
+    { text: "핀은 ADC1 만 (Wi-Fi 충돌 피함)", options: { bullet: true, breakLine: true } },
+    { text: "펌웨어: MicroPython(제출) + C++(원형)", options: { bullet: true, breakLine: true } },
+    { text: "판단 로직과 하드웨어를 나눠 PC 에서 시험", options: { bullet: true } },
+  ], { x: 6.9, y: 1.3, w: 2.7, h: 2.6, fontSize: 13, paraSpaceAfter: 8 });
+  T(s, "다음 쪽: 부품 · 제품명 · 핀 표", { x: 6.9, y: 4.4, w: 2.7, h: 0.4, fontSize: 11, color: HEX.gray });
+}
+
+// ---- 4b. 부품 · 제품명 표 ----
+{
+  const s = slide("회로 부품 · 제품명 · 핀", "제품명은 시뮬레이터 부품이 모델로 삼은 실물의 예시이며 구매하거나 시험한 제품은 아닙니다. 정수장 센서 3종과 LM35 는 시뮬레이터에서 10kΩ 포텐셔미터가 0~3.3V 출력을 대신합니다.");
+  const hd = (t) => ({ text: t, options: { bold: true, color: "FFFFFF", fill: { color: HEX.teal }, fontSize: 9.5, valign: "middle" } });
+  const c = (t, o) => ({ text: t, options: Object.assign({ fontSize: 8.5, valign: "middle" }, o || {}) });
+  const rows = [
+    ["제어 보드", "board-esp32-devkit-c-v4", "ESP32-DevKitC V4 (ESP32-WROOM-32, Espressif)", "—"],
+    ["조작 버튼 ×4 (PIN)", "wokwi-pushbutton", "6mm 택트 스위치", "13 · 12 · 14 · 27"],
+    ["수위계", "wokwi-hc-sr04", "HC-SR04 초음파 거리 센서", "TRIG 5 · ECHO 17"],
+    ["침입 감지", "wokwi-pir-motion-sensor", "HC-SR501 계열 PIR 모션 센서", "33"],
+    ["설비실 온습도", "wokwi-dht22", "DHT22 (AM2302) · 실물 계획은 DHT11", "16"],
+    ["LCD (상태 2줄)", "wokwi-lcd1602 (I2C)", "LCD1602 (HD44780) + I2C 백팩 PCF8574, 주소 0x27", "SDA 21 · SCL 22"],
+    ["출입문 · 유출 밸브", "wokwi-servo ×2", "마이크로 서보 (SG90 계열)", "18 · 23"],
+    ["상태 LED ×3", "wokwi-led ×3 · wokwi-resistor", "5mm LED (초록 · 빨강 · 파랑) + 220Ω 저항", "25 · 26 · 32"],
+    ["경보 부저", "wokwi-buzzer", "피에조 부저", "19"],
+    ["펌프 모터 온도", "wokwi-potentiometer", "LM35 온도 센서 (가변저항으로 대체)", "34"],
+    ["정수 pH", "wokwi-potentiometer", "예: DFRobot Gravity 아날로그 pH 센서 (SEN0161)", "35"],
+    ["여과수 탁도", "wokwi-potentiometer", "예: DFRobot Gravity 탁도 센서 (SEN0189)", "36 (VP)"],
+    ["잔류염소", "wokwi-potentiometer", "산업용 잔류염소 전극 센서 (제품 미선정)", "39 (VN)"],
+  ].map((r, i) => r.map((t, j) => c(t, { bold: j === 0, color: j === 0 ? HEX.teal : HEX.ink, fill: { color: i % 2 ? "FFFFFF" : HEX.pale } })));
+  s.addTable([[hd("부품 (역할)"), hd("Wokwi 부품"), hd("제품명 (모델로 삼은 실물, 예시)"), hd("ESP32 핀")], ...rows],
+    { x: 0.3, y: 1.05, w: 9.4, colW: [1.85, 2.15, 3.95, 1.45], rowH: 0.27, border: { type: "solid", pt: 0.5, color: "D0D7DE" }, fontFace: "Malgun Gothic", margin: [0.01, 0.06, 0.01, 0.06] });
+  T(s, "제품명은 부품이 모델로 삼은 실물의 예시이며 구매 · 시험한 제품이 아니다. pH · 탁도 · 염소와 LM35 는 시뮬레이터에서 10kΩ 포텐셔미터가 0~3.3V 출력을 대신한다.", { x: 0.3, y: 4.98, w: 9.0, h: 0.3, fontSize: 9, color: HEX.gray });
 }
 
 // ---- 5. 장치 결과 ----
