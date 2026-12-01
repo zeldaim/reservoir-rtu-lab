@@ -73,9 +73,12 @@ class Store:
         return len(rows)
 
     def events(self, site_id: str, since: float, limit: int = 500) -> list[dict]:
-        cur = self.db.execute("SELECT received_at, device_id, device_t, type, detail FROM events "
-                              "WHERE site_id=? AND received_at>=? ORDER BY received_at, id LIMIT ?",
-                              (site_id, since, limit))
+        """창 안의 사건 중 **최근** limit 건을 시간 순서로. 예전에는 오래된 순으로 잘라서, 사건이 limit 을 넘으면
+        방금 들어온 사건이 탐지 · 화면에서 빠졌다 (2026-12-01 발견, 시험 test_new_attack_is_detected_even_after_...)."""
+        cur = self.db.execute("SELECT received_at, device_id, device_t, type, detail FROM ("
+                              " SELECT id, received_at, device_id, device_t, type, detail FROM events"
+                              " WHERE site_id=? AND received_at>=? ORDER BY received_at DESC, id DESC LIMIT ?"
+                              ") ORDER BY received_at, id", (site_id, since, limit))
         return [{"received_at": r[0], "device_id": r[1], "device_t": r[2], "type": r[3], "detail": r[4]}
                 for r in cur]
 

@@ -555,3 +555,32 @@ def test_report_includes_response_log(client):
     post(client, DEV_A, "site-a", MBW, seq=1)
     rep = client.post("/api/v1/sites/site-a/report", headers=OP).json()["report"]
     assert any("BLOCK_SOURCE" in t["what"] for t in rep["timeline"])
+
+
+# ── 탐지 창 잘림 (2026-12-01 검토에서 발견) ──
+# 탐지는 매 전송마다 최근 24시간 사건을 최대 5000건 읽는다. 예전 쿼리는 '오래된 순으로 5000건'이라,
+# 평소 사건(PLANT_TEL 30초마다 = 하루 2,880건 + 게이트웨이 · 센서 사건)이 쌓여 5000건을 넘으면
+# 방금 들어온 공격 사건이 탐지 입력에서 빠졌다. 최근 것부터 자르고 시간 순으로 돌려줘야 한다.
+def _prefill_normal(client, n=5000, seq0=1):
+    st = client.app.state.store
+    tel = [{"t": 1, "type": "PLANT_TEL", "detail": "ph=7.20 ntu=0.400 cl=0.80"}] * 50
+    for i in range(n // 50):
+        st.add_events("site-a", "rtu-a1", seq0 + i, tel)
+    client.app.state.last_seq["rtu-a1"] = seq0 + n // 50 - 1
+    return seq0 + n // 50
+
+
+def test_new_attack_is_detected_even_after_a_day_of_normal_events(client):
+    seq = _prefill_normal(client)
+    hp = [{"t": 1, "type": "HP_HIT", "detail": "port=2323 ip=10.0.0.9"}]
+    assert post(client, DEV_A, "site-a", hp, seq=seq).status_code == 200
+    dets = client.get("/api/v1/sites/site-a/detections", headers=OP).json()["detections"]
+    assert [d["kind"] for d in dets] == ["HONEYPOT_HIT"]
+
+
+def test_operator_view_shows_the_latest_events_not_the_oldest(client):
+    seq = _prefill_normal(client, n=1000)
+    post(client, DEV_A, "site-a", [{"t": 2, "type": "INTRUSION", "detail": "PIR"}], seq=seq)
+    evs = client.get("/api/v1/sites/site-a/events", headers=OP).json()["events"]
+    assert evs[-1]["type"] == "INTRUSION"                                   # 최근 것이 들어 있고
+    assert [e["received_at"] for e in evs] == sorted(e["received_at"] for e in evs)   # 시간 순서는 그대로
