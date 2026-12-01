@@ -104,10 +104,13 @@ SYSTEM = """너는 무인 배수지 RTU 보안 관제의 보고서 작성자다.
 {"headline": "한 문장", "claims": [{"text": "...", "evidence": ["E-..."]}], "next_actions": [{"text": "...", "evidence": ["E-..."]}]}"""
 
 
-def ollama(user: str, system: str = SYSTEM, timeout: int = 300) -> dict:
+def ollama(user: str, system: str = SYSTEM, timeout: int | None = None) -> dict:
     base = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
     model = os.environ.get("OLLAMA_MODEL", "qwen2.5:7b-instruct")
-    body = json.dumps({"model": model, "format": "json", "stream": False, "options": {"temperature": 0.1},
+    timeout = timeout or int(os.environ.get("OLLAMA_TIMEOUT", "300"))          # GPU 없는 CI 러너는 5분을 넘긴다
+    # num_ctx 를 명시한다: Ollama 기본 문맥이 짧으면 근거가 길어질 때 프롬프트 앞(지시문)이 조용히 잘린다
+    opts = {"temperature": 0.1, "num_ctx": int(os.environ.get("OLLAMA_NUM_CTX", "8192"))}
+    body = json.dumps({"model": model, "format": "json", "stream": False, "options": opts,
                        "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}).encode()
     req = urllib.request.Request(base + "/api/chat", data=body, headers={"Content-Type": "application/json"}, method="POST")
     try:
