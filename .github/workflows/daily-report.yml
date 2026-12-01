@@ -28,6 +28,8 @@ jobs:
       MODEL: ${{ inputs.llm_model }}
       GH_TOKEN: ${{ github.token }}
       RTU_REPORT_DIR: ${{ github.workspace }}/out
+      TZ: Asia/Seoul                       # 보고서 날짜를 로컬과 같게 (러너 기본은 UTC)
+      OLLAMA_TIMEOUT: "1500"               # CPU 러너는 느리다
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
