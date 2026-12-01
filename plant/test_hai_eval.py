@@ -1,7 +1,11 @@
 """hai_eval 의 채점 · 탐지기 부분 (HAI 데이터 없이 작은 가짜 시계열로)."""
+import sys
+from pathlib import Path
+
 import numpy as np
 
-import hai_eval as h
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from plant import hai_eval as h  # noqa: E402
 
 
 def test_event_scoring_counts_detection_delay_and_false_alarms():
