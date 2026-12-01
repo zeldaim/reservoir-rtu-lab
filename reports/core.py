@@ -39,6 +39,10 @@ def status(evidence: list[dict]) -> tuple[str, list[dict]]:
         hit("red", "최신 보안 파이프라인이 성공이 아니다", "E-SEC-RESULT")
     if (v("E-SEC-VULN-FIXABLE-HIGH") or 0) > 0:
         hit("red", "수정 버전이 있는 Critical/High 취약점이 있다", "E-SEC-VULN-FIXABLE-HIGH")
+    if (v("E-NUCLEI-HIGH") or 0) > 0:
+        hit("red", "Nuclei 가 High 이상(인증 우회 등)을 찾았다", "E-NUCLEI-HIGH")
+    elif (v("E-NUCLEI-TOTAL") or 0) > 0:
+        hit("amber", "Nuclei 발견이 있다 (High 미만)", "E-NUCLEI-TOTAL")
     for e in evidence:
         if e["id"].startswith("E-SRV-DET-") and e["id"][10:] in HIGH_RISK_DETECTIONS and (e.get("value") or 0) > 0:
             hit("red", f"고위험 탐지 {e['id'][10:]} 가 있었다", e["id"])

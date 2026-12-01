@@ -104,6 +104,13 @@ def collect_ci(b: Bag) -> None:
                 if a:
                     b.add("E-KERNEL-KEV-AFFECTED", "ci", "운영 커널에 해당하는 KEV 커널 CVE", int(a.group(1)))
             b.add("E-SEC-FALCO-RULES", "ci", "Falco 룰 검증", "ok" if Path(d, "kernel", "falco_rules.txt").exists() else "없음")
+            nuc = Path(d, "nuclei", "nuclei_summary.json")
+            if nuc.exists():
+                s = json.loads(nuc.read_text(encoding="utf-8"))["by_severity"]
+                b.add("E-NUCLEI-TOTAL", "ci", "Nuclei 스캔 발견 전체 (관제 서버)", sum(s.values()))
+                b.add("E-NUCLEI-HIGH", "ci", "Nuclei High 이상 (인증 우회 등)", s.get("high", 0) + s.get("critical", 0))
+            else:
+                b.missing("M-NUCLEI", "ci", "nuclei_summary.json 아티팩트 없음")
     except Exception as e:  # noqa: BLE001
         b.missing("M-SEC", "ci", str(e))
 
