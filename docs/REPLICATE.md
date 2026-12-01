@@ -12,7 +12,7 @@ python tools/run_all_tests.py plant ml   # 일부만
 
 - 필요한 패키지가 없으면 그 묶음은 실패가 아니라 `SKIP` 으로 나온다 (이유를 같이 보여 준다).
 - 이 레포 작성 PC(Windows)는 `scikit-learn` 이 막혀 있어서 `ml` 은 Docker 로, `server` 는 서버 이미지 안에서 돌렸다 (아래 3).
-- GitHub Actions(`.github/workflows/ci.yml`)에서 실제로 돌려 **377개 통과 · 건너뜀 없음**을 확인했다 (2026-12-01, `requirements-dev.lock` 을 `--require-hashes` 로 새로 설치, `--strict` = 건너뛴 묶음이 있으면 실패).
+- GitHub Actions(`.github/workflows/ci.yml`)에서 실제로 돌려 **382개 통과 · 건너뜀 없음**을 확인했다 (2026-12-01, `requirements-dev.lock` 을 `--require-hashes` 로 새로 설치, `--strict` = 건너뛴 묶음이 있으면 실패).
 
 ## 2. 묶음별 시험 수 (2026-12-01, GitHub Actions 실측)
 
@@ -28,7 +28,8 @@ python tools/run_all_tests.py plant ml   # 일부만
 | `supply-chain` · `smartgrid` | 4 + 14 | 공급망 · 스마트그리드 브리지 · MQTT 비밀번호 파일 |
 | `calling` (`tools/test_calling_programs.py`) | 3 | 다른 프로그램 부르기 규칙: SQL 조립 · 셸 · eval · 명령줄 비밀값 (문서 3.46) |
 | `kernel` (`tools/kernel`) · `locks` (`tools/test_check_locks.py`) | 5 + 3 | 커널 KEV 판정 · Falco 경보 대조 (3.49) · requirements 와 잠금 파일 일치 (3.51) |
-| 합계 | 377 | |
+| `reports` (`reports/test_reports.py`) | 5 | 일일 · 종합 보고서: 상태 규칙 · LLM 문장 검증 · 규칙 기반 대체 (3.52) |
+| 합계 | 382 | |
 
 ## 3. 이 PC 에서 쓴 우회 (sklearn · fastapi 가 없을 때)
 
