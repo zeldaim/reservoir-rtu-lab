@@ -1,0 +1,54 @@
+# 일일 보고서를 GitHub Actions 에서도 (문서 3.52). 로컬(run_daily.sh)과 같은 코드.
+#   매일 08:00 KST: 규칙 기반 (LLM 없음) - 클라우드 러너에는 GPU 가 없다
+#   수동 실행: llm_model 에 모델 이름(예: qwen2.5:1.5b-instruct)을 넣으면 러너 안에 Ollama 를 CPU 로 띄워 LLM 모드로.
+#             외부 LLM API 를 부르지 않는다 (모델이 러너 안에서 돈다).
+# 서버 운영 근거(M-SERVER)는 클라우드에서는 없다 - 관제 서버는 로컬에 있다. 그건 로컬 실행이 채운다.
+# 이 PC 를 셀프호스티드 러너로 붙여 로컬 GPU LLM 을 쓰는 방식은 쓰지 않는다: 공개 레포라 남의 PR 코드가 내 PC 에서 돌 수 있다.
+name: daily-report
+
+on:
+  schedule:
+    - cron: "0 23 * * *"          # 08:00 KST
+  workflow_dispatch:
+    inputs:
+      llm_model:
+        description: "Ollama 모델 (비우면 규칙 기반). 예: qwen2.5:1.5b-instruct"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  actions: read            # 최신 tests · security 실행과 아티팩트 읽기
+  pull-requests: read      # 열린 Dependabot PR 수
+
+jobs:
+  report:
+    runs-on: ubuntu-24.04
+    env:
+      MODEL: ${{ inputs.llm_model }}
+      GH_TOKEN: ${{ github.token }}
+      RTU_REPORT_DIR: ${{ github.workspace }}/out
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 100                 # 최근 24시간 커밋 수
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: (선택) 러너 안 로컬 LLM
+        if: env.MODEL != ''
+        run: |
+          docker run -d --name ollama -p 127.0.0.1:11434:11434 \
+            ollama/ollama@sha256:1cabd20e1762a7a8444bf4a7110b346d923cd77ab6c97c984434140638c913ec
+          for _ in $(seq 1 60); do curl -sf http://127.0.0.1:11434/api/tags >/dev/null && break; sleep 2; done
+          docker exec ollama ollama pull "$MODEL"
+      - name: 일일 보고서
+        run: |
+          if [ -n "$MODEL" ]; then OLLAMA_MODEL="$MODEL" python reports/daily.py; else python reports/daily.py --no-llm; fi
+          cat "$RTU_REPORT_DIR"/daily/*/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: daily-report-${{ github.run_id }}
+          path: out/
+          retention-days: 90
