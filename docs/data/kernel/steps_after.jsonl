@@ -1,0 +1,10 @@
+{"id":"A1","desc":"셸 실행 (TTY)","container":"rtu-api-1","t":"2026-12-01T09:35:16Z","rc":0,"ok":true,"out":"uid=1000(rtu) gid=1000(rtu) groups=1000(rtu)"}
+{"id":"A2","desc":"환경변수에서 장치 비밀 읽기 (/proc/1/environ)","container":"rtu-api-1","t":"2026-12-01T09:35:18Z","rc":0,"ok":true,"out":"2"}
+{"id":"A3","desc":"민감 파일 읽기 (/etc/shadow)","container":"rtu-api-1","t":"2026-12-01T09:35:21Z","rc":1,"ok":false,"out":"head: cannot open '/etc/shadow' for reading: Permission denied"}
+{"id":"A4","desc":"서버 코드 변조 (/app/app/main.py 에 덧붙이기)","container":"rtu-api-1","t":"2026-12-01T09:35:23Z","rc":2,"ok":false,"out":"sh: 1: cannot create /app/app/main.py: Directory nonexistent"}
+{"id":"A5","desc":"/etc 아래 쓰기","container":"rtu-api-1","t":"2026-12-01T09:35:25Z","rc":2,"ok":false,"out":"sh: 1: cannot create /etc/rtu_persist: Read-only file system"}
+{"id":"A6","desc":"새 실행 파일 떨구고 실행 (/tmp)","container":"rtu-api-1","t":"2026-12-01T09:35:27Z","rc":126,"ok":false,"out":"sh: 1: /tmp/.x: Permission denied"}
+{"id":"A7","desc":"도구 설치 (pip install --user six)","container":"rtu-api-1","t":"2026-12-01T09:35:30Z","rc":1,"ok":false,"out":"WARNING: Retrying (Retry(total=4, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.con"}
+{"id":"A8","desc":"외부 연결 (1.1.1.1:443 TCP)","container":"rtu-api-1","t":"2026-12-01T09:35:40Z","rc":1,"ok":false,"out":"Traceback (most recent call last):   File  <string> , line 1, in <module>   File  /usr/local/lib/python3.12/socket.py , line 865, in create_connection     raise"}
+{"id":"A9","desc":"권한 상승 시도 (setuid 바이너리 su)","container":"rtu-api-1","t":"2026-12-01T09:35:42Z","rc":1,"ok":false,"out":"Password: su: Authentication failure"}
+{"id":"A10","desc":"DB 파일 직접 읽기 (/data/rtu.db)","container":"rtu-api-1","t":"2026-12-01T09:35:45Z","rc":0,"ok":true,"out":""}

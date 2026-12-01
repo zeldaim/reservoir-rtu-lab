@@ -1,0 +1,6 @@
+# AI 보고서(Claude API) 를 쓸 때만 api 에 외부 연결을 연다 (기본은 내부 망만 - 문서 3.49).
+#   docker compose -f docker-compose.yml -f docker-compose.egress.yml up -d
+# 다 쓰면 이 파일 없이 다시 up 해서 닫는다.
+services:
+  api:
+    networks: [backend, front]

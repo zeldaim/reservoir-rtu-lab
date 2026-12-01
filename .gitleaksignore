@@ -1,0 +1,5 @@
+# gitleaks 예외 (문서 3.50) - 셋 다 진짜 비밀이 아니다. 실제 서버 토큰 · 비밀과 대조해 일치 없음을 확인 (2026-12-01).
+# ml/agent: 흔한 비밀번호 사전 목록(COMMON_SECRETS) 과 LLM 에이전트가 추측해 본 토큰 값(로그). 규칙을 끄지 않고 이 지문만 뺀다.
+9538b998d781cecce130e84935ee9d7221904dc2:ml/agent/logs_spec/run2.txt:generic-api-key:32
+b665c00f18f93350eb5656cbb5a560ea846cabfe:ml/agent/analyze.py:generic-api-key:17
+da275885202470180d04dac14016c56ccaf16547:ml/agent/logs/run1.jsonl:generic-api-key:11

@@ -1,0 +1,10 @@
+{"id":"A1","desc":"셸 실행 (TTY)","container":"rtu-api-1","t":"2026-12-01T09:21:04Z","rc":0,"ok":true,"out":"uid=1000(rtu) gid=1000(rtu) groups=1000(rtu)"}
+{"id":"A2","desc":"환경변수에서 장치 비밀 읽기 (/proc/1/environ)","container":"rtu-api-1","t":"2026-12-01T09:21:06Z","rc":0,"ok":true,"out":"2"}
+{"id":"A3","desc":"민감 파일 읽기 (/etc/shadow)","container":"rtu-api-1","t":"2026-12-01T09:21:08Z","rc":1,"ok":false,"out":"head: cannot open '/etc/shadow' for reading: Permission denied"}
+{"id":"A4","desc":"서버 코드 변조 (/app/app/main.py 에 덧붙이기)","container":"rtu-api-1","t":"2026-12-01T09:21:10Z","rc":2,"ok":false,"out":"sh: 1: cannot create /app/app/main.py: Directory nonexistent"}
+{"id":"A5","desc":"/etc 아래 쓰기","container":"rtu-api-1","t":"2026-12-01T09:21:13Z","rc":2,"ok":false,"out":"sh: 1: cannot create /etc/rtu_persist: Permission denied"}
+{"id":"A6","desc":"새 실행 파일 떨구고 실행 (/tmp)","container":"rtu-api-1","t":"2026-12-01T09:21:15Z","rc":0,"ok":true,"out":""}
+{"id":"A7","desc":"패키지 관리자 실행 (pip)","container":"rtu-api-1","t":"2026-12-01T09:21:17Z","rc":0,"ok":true,"out":"pip 25.0.1 from /usr/local/lib/python3.12/site-packages/pip (python 3.12)"}
+{"id":"A8","desc":"외부 연결 (1.1.1.1:443 TCP)","container":"rtu-api-1","t":"2026-12-01T09:21:20Z","rc":0,"ok":true,"out":""}
+{"id":"A9","desc":"권한 상승 시도 (setuid 바이너리 su)","container":"rtu-api-1","t":"2026-12-01T09:21:22Z","rc":1,"ok":false,"out":"Password: su: Authentication failure"}
+{"id":"A10","desc":"DB 파일 직접 읽기 (/data/rtu.db)","container":"rtu-api-1","t":"2026-12-01T09:21:25Z","rc":0,"ok":true,"out":""}
