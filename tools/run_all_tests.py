@@ -28,6 +28,7 @@ SUITES = [
     ("testbed", "testbed", "Virtual OT 테스트베드 규칙 · 시나리오"),
     ("calling", "tools/test_calling_programs.py", "다른 프로그램 부르기 규칙 (SQL · 셸 · eval · 명령줄 비밀값, LFD121 9장)"),
     ("kernel", "tools/kernel", "커널 분석 도구 (KEV 커널 CVE 판정 · Falco 경보 대조)"),
+    ("locks", "tools/test_check_locks.py", "requirements 와 잠금 파일 일치 (Dependabot PR 이 lock 을 안 고치는 경우)"),
 ]
 
 
