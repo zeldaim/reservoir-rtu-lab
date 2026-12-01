@@ -68,3 +68,16 @@ def test_comprehensive_trend_is_computed_from_days():
     assert ix["S-2026-12-02"]["value"] == "정상" and ix["T-SRV-DETECTIONS-24H"]["missing"]
     assert core.check_claim({"text": "시험이 377개에서 380개로 늘었다", "evidence": ["T-CI-TESTS-PASSED"]}, ix) is None
     assert comprehensive.rule_trend(evs, [("2026-12-01", d1), ("2026-12-02", d2)])[0]["text"] == "통과한 시험 수: 377 → 380"
+
+
+def test_dashboard_escapes_report_text(tmp_path):
+    import json as _json
+    import dashboard
+    d = tmp_path / "daily" / "2026-12-02"
+    d.mkdir(parents=True)
+    r = daily.build({"collected_at": "2026-12-02T00:00:00Z", "date": "2026-12-02", "items": BASE}, use_llm=False)
+    r["claims"].append({"text": "<script>alert(1)</script>", "evidence": ["E-CI-TESTS-PASSED"]})
+    (d / "report.json").write_text(_json.dumps(r, ensure_ascii=False), encoding="utf-8")
+    page = dashboard.build(tmp_path)
+    assert "<script>alert(1)</script>" not in page and "&lt;script&gt;" in page
+    assert "통과한 시험" in page and "377" in page
