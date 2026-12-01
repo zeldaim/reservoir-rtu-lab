@@ -101,8 +101,56 @@ jobs:
           name: kernel
           path: out/
 
+  nuclei:
+    # 러너 안에서 관제 서버를 띄우고 Nuclei 로 스캔한다 (문서 3.53). 대상은 이 러너의 127.0.0.1 뿐 - 남의 시스템을 스캔하지 않는다.
+    # 템플릿: API-BOM 에서 만든 인증 템플릿 + 손으로 쓴 노출 템플릿 + 공식 템플릿 v10.5.3 일부(설정 오류 · 노출 · 패널 · 기본 계정, dos · fuzz · intrusive 제외)
+    runs-on: ubuntu-24.04
+    env:
+      NUCLEI: projectdiscovery/nuclei@sha256:582d5546902e67052097cb2d07296c642d50a1afc5e44623cb038845df9a32eb   # v3.11.1
+      TPL_VER: "10.5.3"
+      TPL_SHA256: 6a4b0670b52c5186391ed41bbe26de5f14a682aa7dc37aa9bec6e896accf2be5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: API-BOM 에서 만든 템플릿이 최신인가
+        run: |
+          python3 tools/gen_nuclei.py --out /tmp/auth.yaml > /dev/null
+          diff -u security/nuclei/rtu-auth-required.yaml /tmp/auth.yaml
+      - name: 관제 서버 띄우기 (시험용 장치 · 운전원 비밀은 이 러너에서만 만든다)
+        run: |
+          printf '%s\n' 'DEVICES=[{"device_id":"ci-dev","site_id":"site-a","token":"ci-dev-token","secret":"ci-secret"}]' \
+                        'OPERATORS=[{"name":"ci","token":"ci-op-token","sites":["site-a"]}]' > server/.env
+          docker compose -f server/docker-compose.yml up -d --build
+          for _ in $(seq 1 60); do curl -sf http://127.0.0.1:8090/healthz >/dev/null && break; sleep 2; done
+          curl -sf http://127.0.0.1:8090/healthz
+      - name: 공식 템플릿 (버전 · 해시 고정)
+        run: |
+          curl -sfL -o /tmp/tpl.tar.gz "https://github.com/projectdiscovery/nuclei-templates/archive/refs/tags/v${TPL_VER}.tar.gz"
+          echo "${TPL_SHA256}  /tmp/tpl.tar.gz" | sha256sum -c -
+          mkdir -p /tmp/tpl && tar -xzf /tmp/tpl.tar.gz -C /tmp/tpl --strip-components=1
+      - name: 스캔
+        run: |
+          mkdir -p out && touch out/nuclei.jsonl
+          docker run --rm --network host -v "$PWD/security/nuclei:/rtu:ro" -v /tmp/tpl:/tpl:ro -v "$PWD/out:/out" "$NUCLEI" \
+            -u http://127.0.0.1:8090 -t /rtu -t /tpl/http/misconfiguration -t /tpl/http/exposures -t /tpl/http/exposed-panels \
+            -t /tpl/http/default-logins -etags dos,fuzz,intrusive -rl 30 -c 10 -disable-update-check -silent -jsonl -o /out/nuclei.jsonl
+      - name: 게이트 (High 이상이면 실패, 그 아래는 경고)
+        run: |
+          # | tee 로 받으면 파이프가 실패 코드를 가린다 (기본 셸은 pipefail 이 없다) - 게이트가 절대 안 막게 된다. 그래서 파일로 받고 나중에 보여 준다
+          rc=0; python3 security/nuclei/summarize.py out/nuclei.jsonl --out out/nuclei_summary.json > out/nuclei_summary.txt || rc=$?
+          cat out/nuclei_summary.txt
+          n=$(python3 -c "import json;print(json.load(open('out/nuclei_summary.json'))['total'])")
+          if [ "$n" -gt 0 ]; then echo "::warning title=Nuclei::발견 ${n}건 (요약 아티팩트 참고)"; fi
+          exit "$rc"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: nuclei
+          path: out/
+
   report:
-    needs: [api-bom, supply-chain, kernel]
+    needs: [api-bom, supply-chain, kernel, nuclei]
     if: always()
     runs-on: ubuntu-24.04
     steps:

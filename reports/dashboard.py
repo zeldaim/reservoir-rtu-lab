@@ -18,7 +18,7 @@ import daily  # noqa: E402
 
 METRICS = [("E-CI-TESTS-PASSED", "통과한 시험", "up"), ("E-SEC-VULN-HIGH", "High 취약점", "down"),
            ("E-SEC-VULN-FIXABLE-HIGH", "수정 가능한 Critical/High", "down"), ("E-KERNEL-KEV-AFFECTED", "운영 커널 해당 KEV", "down"),
-           ("E-KISA-EVIDENCE", "KISA 증거 항목", "up"), ("E-API-UNAUTH", "인증 없는 API", "down"),
+           ("E-NUCLEI-TOTAL", "Nuclei 발견", "down"), ("E-KISA-EVIDENCE", "KISA 증거 항목", "up"), ("E-API-UNAUTH", "인증 없는 API", "down"),
            ("E-SRV-DETECTIONS-24H", "하루 탐지", "down"), ("E-DEPS-OPEN-PRS", "열린 Dependabot PR", "down")]
 COLOR = {"red": "#d7263d", "amber": "#e8a317", "green": "#2a9d55"}
 KO = {"red": "위험", "amber": "주의", "green": "정상"}

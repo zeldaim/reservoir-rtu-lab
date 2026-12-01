@@ -28,6 +28,8 @@ def test_status_rules():
     assert core.status(BASE + [{"id": "M-SERVER", "source": "server", "missing": True, "why": "x"}])[0] == "amber"
     det = {"id": "E-SRV-DET-MODBUS_UNAUTH_WRITE", "source": "server", "label": "탐지", "value": 1}   # 수집기는 탐지 종류 이름을 그대로 쓴다
     assert core.status(BASE + [det])[0] == "red"
+    assert core.status(BASE + ev(NUCLEI_TOTAL=10, NUCLEI_HIGH=0))[0] == "amber"
+    assert core.status(BASE + ev(NUCLEI_TOTAL=7, NUCLEI_HIGH=7))[0] == "red"
 
 
 def test_injected_text_in_evidence_cannot_change_status():

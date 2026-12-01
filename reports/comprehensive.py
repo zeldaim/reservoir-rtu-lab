@@ -18,7 +18,7 @@ import daily  # noqa: E402
 
 TRACK = {"E-CI-TESTS-PASSED": "통과한 시험 수", "E-SEC-VULN-TOTAL": "알려진 취약점 전체", "E-SEC-VULN-HIGH": "High 취약점",
          "E-SEC-VULN-FIXABLE-HIGH": "수정 가능한 Critical/High", "E-KERNEL-KEV-AFFECTED": "운영 커널 해당 KEV",
-         "E-API-COUNT": "API 수", "E-API-UNAUTH": "인증 없는 API", "E-KISA-EVIDENCE": "KISA 증거 항목",
+         "E-NUCLEI-TOTAL": "Nuclei 발견", "E-API-COUNT": "API 수", "E-API-UNAUTH": "인증 없는 API", "E-KISA-EVIDENCE": "KISA 증거 항목",
          "E-SRV-DETECTIONS-24H": "하루 탐지 수", "E-SRV-RESPONSES-24H": "하루 자동 대응 수", "E-DEPS-OPEN-PRS": "열린 Dependabot PR"}
 
 

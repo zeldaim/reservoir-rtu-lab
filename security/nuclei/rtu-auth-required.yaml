@@ -1,0 +1,109 @@
+# 생성 파일 - 직접 고치지 말 것: python tools/gen_nuclei.py (API-BOM: spec/rtu_api_bom.cdx.json)
+# 인증이 필요한 API 를 토큰 없이 불렀을 때 2xx 면 발견. 넣지 않은 API (상태를 바꾸는 메서드라 스캔이 사고가 될 수 있음): DELETE /api/v1/sites/{site_id}/blocklist/{ip}, DELETE /api/v1/sites/{site_id}/safe_mode
+id: rtu-auth-required
+
+info:
+  name: RTU API - 인증이 필요한 API 가 토큰 없이 응답함
+  author: YHC
+  severity: high
+  description: API-BOM 에서 인증 방식이 none 이 아닌 API 를 토큰 없이 부른다. 2xx 응답이면 인증 우회.
+  tags: rtu,auth,api-bom
+
+http:
+  - raw:
+      - |
+        GET /api/v1/sites/site-a/blocklist HTTP/1.1
+        Host: {{Hostname}}
+        Content-Length: 0
+
+    matchers:
+      - type: status
+        status: [200, 201, 202, 204]
+    extractors:
+      - type: dsl
+        dsl:
+          - '"GET /api/v1/sites/{site_id}/blocklist (operator-token)"'
+
+  - raw:
+      - |
+        GET /api/v1/sites/site-a/detections HTTP/1.1
+        Host: {{Hostname}}
+        Content-Length: 0
+
+    matchers:
+      - type: status
+        status: [200, 201, 202, 204]
+    extractors:
+      - type: dsl
+        dsl:
+          - '"GET /api/v1/sites/{site_id}/detections (operator-token)"'
+
+  - raw:
+      - |
+        GET /api/v1/sites/site-a/events HTTP/1.1
+        Host: {{Hostname}}
+        Content-Length: 0
+
+    matchers:
+      - type: status
+        status: [200, 201, 202, 204]
+    extractors:
+      - type: dsl
+        dsl:
+          - '"GET /api/v1/sites/{site_id}/events (operator-token)"'
+
+  - raw:
+      - |
+        POST /api/v1/sites/site-a/events HTTP/1.1
+        Host: {{Hostname}}
+        Content-Length: 0
+
+    matchers:
+      - type: status
+        status: [200, 201, 202, 204]
+    extractors:
+      - type: dsl
+        dsl:
+          - '"POST /api/v1/sites/{site_id}/events (device-hmac)"'
+
+  - raw:
+      - |
+        POST /api/v1/sites/site-a/report HTTP/1.1
+        Host: {{Hostname}}
+        Content-Length: 0
+
+    matchers:
+      - type: status
+        status: [200, 201, 202, 204]
+    extractors:
+      - type: dsl
+        dsl:
+          - '"POST /api/v1/sites/{site_id}/report (operator-token)"'
+
+  - raw:
+      - |
+        GET /api/v1/sites/site-a/responses HTTP/1.1
+        Host: {{Hostname}}
+        Content-Length: 0
+
+    matchers:
+      - type: status
+        status: [200, 201, 202, 204]
+    extractors:
+      - type: dsl
+        dsl:
+          - '"GET /api/v1/sites/{site_id}/responses (operator-token)"'
+
+  - raw:
+      - |
+        GET /api/v1/sites/site-a/summary HTTP/1.1
+        Host: {{Hostname}}
+        Content-Length: 0
+
+    matchers:
+      - type: status
+        status: [200, 201, 202, 204]
+    extractors:
+      - type: dsl
+        dsl:
+          - '"GET /api/v1/sites/{site_id}/summary (device-token)"'

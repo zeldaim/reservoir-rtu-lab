@@ -1,0 +1,33 @@
+# RTU 서버 노출 점검 (문서 3.53) - 손으로 쓴 템플릿. 응답 본문을 바꾸지 않는 GET 만.
+id: rtu-exposure
+
+info:
+  name: RTU 서버 - 숨겨야 할 경로 · 시연용 취약 경로 노출
+  author: YHC
+  severity: medium
+  description: >
+    FastAPI 문서(/docs · /openapi.json)는 서버가 끈다(create_app 의 docs_url=None). 시연용 BOLA 경로 /api/v0 는
+    LAB_VULN_BOLA=1 일 때만 생긴다. 운영 상태에서 이것들이 보이면 설정 실수다.
+  tags: rtu,exposure
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/docs"
+      - "{{BaseURL}}/openapi.json"
+      - "{{BaseURL}}/redoc"
+    stop-at-first-match: false
+    matchers:
+      - type: status
+        status: [200]
+
+  - method: GET
+    path:
+      - "{{BaseURL}}/api/v0/sites/site-a/events"
+    matchers:
+      - type: status
+        status: [200, 401]                # 401 이어도 경로가 '존재'한다는 뜻 - 꺼져 있으면 404
+    extractors:
+      - type: dsl
+        dsl:
+          - '"시연용 BOLA 경로 /api/v0 가 켜져 있음 (LAB_VULN_BOLA=1)"'
