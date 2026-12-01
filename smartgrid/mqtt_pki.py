@@ -49,12 +49,18 @@ def make_certs(out: Path, days: int = 30) -> None:
 
 
 def make_passwd(out: Path) -> dict[str, str]:
+    # 비밀번호를 명령줄(`-b user pw`)로 넘기면 ps · docker inspect 에 보인다 (CWE-214). 평문 user:pw 파일을 쓰고
+    # `mosquitto_passwd -U` 로 그 자리에서 해시한다 - 명령줄에는 파일 경로만 남는다. 평문은 users.env 와 같은 --out(레포 밖)에만 잠깐 있다.
     pw = {u: secrets.token_urlsafe(14) for u in USERS}
-    for i, (u, p) in enumerate(pw.items()):
-        r = subprocess.run(["docker", "run", "--rm", "-v", f"{out}:/c", IMAGE, "mosquitto_passwd", "-b", *(["-c"] if i == 0 else []), "/c/passwd", u, p],
-                           capture_output=True, text=True)
-        if r.returncode != 0:
-            raise RuntimeError("mosquitto_passwd 실패: " + r.stderr.strip()[:200])
+    passwd = out / "passwd"
+    passwd.write_text("".join(f"{u}:{p}\n" for u, p in pw.items()), encoding="utf-8")
+    r = subprocess.run(["docker", "run", "--rm", "-v", f"{out}:/c", IMAGE, "mosquitto_passwd", "-U", "/c/passwd"],
+                       capture_output=True, text=True)
+    hashed = passwd.read_text(encoding="utf-8").splitlines() if passwd.exists() else []
+    # 반환 코드만 믿지 않고 결과도 본다: 모든 줄이 해시($...)여야 한다 - 평문이 남은 passwd 를 브로커에 주지 않는다
+    if r.returncode != 0 or len(hashed) != len(pw) or not all(l.split(":", 1)[-1].startswith("$") for l in hashed):
+        passwd.unlink(missing_ok=True)
+        raise RuntimeError("mosquitto_passwd -U 실패 (평문 passwd 는 지웠다): " + r.stderr.strip()[:200])
     (out / "users.env").write_text("".join(f"MQTT_PW_{u.upper()}={p}\n" for u, p in pw.items()), encoding="utf-8")
     return pw
 
