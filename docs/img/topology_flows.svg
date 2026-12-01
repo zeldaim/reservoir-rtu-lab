@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="470" viewBox="0 0 1200 470" role="img" aria-label="운영 데이터: ESP32 가 서명한 사건을 관제 서버로 보내고, 브리지가 스마트그리드 Flask 와 MongoDB, Mosquitto 로, 정수장 브리지가 TLS MQTT 로 보내 exporter, Prometheus, Grafana 까지 간다. 보증 근거: GitHub CI 결과와 레포 파일을 수집기가 모아 근거 묶음을 만들고, 코드 규칙이 상태를 정하고 로컬 LLM 이 서술하면 검증기가 거른 뒤 보고서와 대시보드, 캡처가 되어 공개 레포 rtu-reports 에 커밋된다.">
+<style>
+svg{--bg:#ffffff;--ink:#111111;--muted:#5e5e5e;--red:#e4002b;--ot:#f2f2f2;--it:#e7e7e7;--atk:#fdeef0;--plan:#fafafa;color:var(--ink)}
+@media (prefers-color-scheme:dark){svg{--bg:#0e0e0e;--ink:#f0f0f0;--muted:#a3a3a3;--red:#ff5266;--ot:#191919;--it:#232323;--atk:#2a1418;--plan:#141414}}
+.bg{fill:var(--bg)}
+text{fill:currentColor;font-family:"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif;font-size:13px;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.t-zone{font-weight:700;font-size:14px}.t-sm{font-size:12px;fill:var(--muted)}.t-red{fill:var(--red)}
+.node{fill:var(--bg);stroke:currentColor;stroke-width:1.5}.node-red{fill:var(--bg);stroke:var(--red);stroke-width:1.5}
+.box{fill:none;stroke:currentColor;stroke-width:1.2}.box-thick{fill:none;stroke:currentColor;stroke-width:2.5}
+.plan{fill:var(--plan);stroke:currentColor;stroke-width:1.2;stroke-dasharray:6 5}
+.z-ot{fill:var(--ot)}.z-it{fill:var(--it)}.z-atk{fill:var(--atk);stroke:var(--red);stroke-width:1.2}
+.ln{fill:none;stroke:currentColor;stroke-width:1.6}.ln-red{fill:none;stroke:var(--red);stroke-width:1.6;stroke-dasharray:6 5}
+.mk{fill:currentColor}.mk-red{fill:var(--red)}
+</style>
+<rect class="bg" x="0" y="0" width="1200" height="470"/>
+        <defs>
+          <marker id="c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="cr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk-red" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <text x="20" y="28" class="t-zone">운영 데이터</text>
+        <rect x="20" y="70" width="130" height="50" class="node"/>
+        <text x="85" y="92" text-anchor="middle">ESP32 RTU</text>
+        <text x="85" y="110" text-anchor="middle" class="t-sm">수위 · 센서 · 사건</text>
+        <rect x="200" y="70" width="130" height="50" class="node"/>
+        <text x="265" y="92" text-anchor="middle">관제 서버</text>
+        <text x="265" y="110" text-anchor="middle" class="t-sm">운전원 API</text>
+        <line x1="150" y1="95" x2="198" y2="95" class="ln" marker-end="url(#c)"/>
+        <text x="174" y="62" class="t-sm" text-anchor="middle">HMAC 서명</text>
+        <rect x="380" y="42" width="130" height="44" class="node"/>
+        <text x="445" y="69" text-anchor="middle">bridge.py</text>
+        <rect x="560" y="42" width="130" height="44" class="node-red"/>
+        <text x="625" y="62" text-anchor="middle">Flask</text>
+        <text x="625" y="78" text-anchor="middle" class="t-sm">/publish</text>
+        <rect x="740" y="20" width="130" height="40" class="node-red"/>
+        <text x="805" y="45" text-anchor="middle">MongoDB</text>
+        <rect x="740" y="68" width="150" height="40" class="node-red"/>
+        <text x="815" y="93" text-anchor="middle">Mosquitto grid/data</text>
+        <polyline points="330,88 355,88 355,64 378,64" class="ln" marker-end="url(#c)"/>
+        <line x1="510" y1="64" x2="558" y2="64" class="ln-red" marker-end="url(#cr)"/>
+        <polyline points="690,58 715,58 715,40 738,40" class="ln-red" marker-end="url(#cr)"/>
+        <polyline points="690,72 715,72 715,88 738,88" class="ln-red" marker-end="url(#cr)"/>
+        <text x="534" y="40" class="t-sm t-red" text-anchor="middle">인증 없음</text>
+        <text x="900" y="94" class="t-sm t-red">익명 위조가 그대로 통함</text>
+
+        <rect x="380" y="140" width="130" height="44" class="node"/>
+        <text x="445" y="167" text-anchor="middle">plant_bridge.py</text>
+        <rect x="560" y="140" width="150" height="44" class="node"/>
+        <text x="635" y="160" text-anchor="middle">mqtt-plant</text>
+        <text x="635" y="176" text-anchor="middle" class="t-sm">TLS · 인증 · ACL</text>
+        <rect x="760" y="140" width="120" height="44" class="node"/>
+        <text x="820" y="167" text-anchor="middle">exporter</text>
+        <rect x="920" y="140" width="120" height="44" class="node"/>
+        <text x="980" y="167" text-anchor="middle">Prometheus</text>
+        <rect x="1070" y="140" width="110" height="44" class="node"/>
+        <text x="1125" y="167" text-anchor="middle">Grafana</text>
+        <polyline points="330,104 355,104 355,162 378,162" class="ln" marker-end="url(#c)"/>
+        <line x1="510" y1="162" x2="558" y2="162" class="ln" marker-end="url(#c)"/>
+        <line x1="710" y1="162" x2="758" y2="162" class="ln" marker-end="url(#c)"/>
+        <line x1="880" y1="162" x2="918" y2="162" class="ln" marker-end="url(#c)"/>
+        <line x1="1040" y1="162" x2="1068" y2="162" class="ln" marker-end="url(#c)"/>
+        <text x="534" y="200" class="t-sm" text-anchor="middle">plant/sensors · alerts</text>
+
+        <line x1="20" y1="236" x2="1180" y2="236" stroke="currentColor" stroke-opacity=".25"/>
+        <text x="20" y="266" class="t-zone">보증 근거 (매일)</text>
+        <rect x="20" y="292" width="150" height="70" class="node"/>
+        <text x="95" y="316" text-anchor="middle">GitHub CI</text>
+        <text x="95" y="334" text-anchor="middle" class="t-sm">시험 · SBOM · grype</text>
+        <text x="95" y="350" text-anchor="middle" class="t-sm">API-BOM · KEV · Nuclei</text>
+        <rect x="20" y="380" width="150" height="50" class="node"/>
+        <text x="95" y="402" text-anchor="middle">레포 파일</text>
+        <text x="95" y="420" text-anchor="middle" class="t-sm">API-BOM · KISA 증거</text>
+        <rect x="220" y="330" width="130" height="56" class="node"/>
+        <text x="285" y="354" text-anchor="middle">collect.py</text>
+        <text x="285" y="373" text-anchor="middle" class="t-sm">숫자는 코드</text>
+        <polyline points="170,327 195,327 195,350 218,350" class="ln" marker-end="url(#c)"/>
+        <polyline points="170,405 195,405 195,366 218,366" class="ln" marker-end="url(#c)"/>
+        <polyline points="265,120 265,180 150,180 150,250 300,250 300,328" class="ln" stroke-dasharray="4 4" marker-end="url(#c)"/>
+        <text x="308" y="292" class="t-sm">탐지 · 대응 수 (토큰 있을 때)</text>
+        <rect x="400" y="330" width="130" height="56" class="node"/>
+        <text x="465" y="354" text-anchor="middle">evidence.json</text>
+        <text x="465" y="373" text-anchor="middle" class="t-sm">근거 ID · 빠진 출처</text>
+        <line x1="350" y1="358" x2="398" y2="358" class="ln" marker-end="url(#c)"/>
+        <rect x="580" y="296" width="150" height="50" class="node"/>
+        <text x="655" y="318" text-anchor="middle">상태 규칙</text>
+        <text x="655" y="336" text-anchor="middle" class="t-sm">위험 · 주의 · 정상</text>
+        <rect x="580" y="370" width="150" height="50" class="plan"/>
+        <text x="655" y="392" text-anchor="middle">로컬 LLM 서술</text>
+        <text x="655" y="410" text-anchor="middle" class="t-sm">근거 ID 를 단 문장</text>
+        <polyline points="530,350 555,350 555,321 578,321" class="ln" marker-end="url(#c)"/>
+        <polyline points="530,366 555,366 555,395 578,395" class="ln" marker-end="url(#c)"/>
+        <rect x="780" y="370" width="130" height="50" class="node" style="stroke-width:2.5"/>
+        <text x="845" y="392" text-anchor="middle">검증기</text>
+        <text x="845" y="410" text-anchor="middle" class="t-sm">없는 ID · 숫자 거부</text>
+        <line x1="730" y1="395" x2="778" y2="395" class="ln" marker-end="url(#c)"/>
+        <rect x="950" y="320" width="120" height="76" class="node"/>
+        <text x="1010" y="344" text-anchor="middle">report.md</text>
+        <text x="1010" y="362" text-anchor="middle" class="t-sm">index.html</text>
+        <text x="1010" y="380" text-anchor="middle" class="t-sm">screenshot</text>
+        <polyline points="730,321 930,321 930,340 948,340" class="ln" marker-end="url(#c)"/>
+        <polyline points="910,395 930,395 930,376 948,376" class="ln" marker-end="url(#c)"/>
+        <rect x="1090" y="320" width="100" height="76" class="node"/>
+        <text x="1140" y="348" text-anchor="middle">rtu-reports</text>
+        <text x="1140" y="366" text-anchor="middle" class="t-sm">공개 · git</text>
+        <line x1="1070" y1="358" x2="1088" y2="358" class="ln" marker-end="url(#c)"/>
+        <text x="845" y="444" class="t-sm" text-anchor="middle">거부된 문장과 이유도 보고서에 남는다</text>
+      </svg>
