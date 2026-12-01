@@ -1,0 +1,21 @@
+# 일일 보고서용 로컬 LLM - 보고서를 만들 때만 띄우고 끝나면 내린다 (run_daily.sh). 내 PC 에서만 (127.0.0.1).
+# 모델은 airgap-rag-lab 에서 받아 둔 볼륨(ollama_models)을 그대로 쓴다 - 처음이면:
+#   docker compose -f reports/ollama.compose.yml run --rm ollama ollama pull qwen2.5:7b-instruct
+# GPU(NVIDIA) 가 없으면 deploy 블록을 지운다 - CPU 로도 돌지만 느리다.
+name: rtu-reports
+services:
+  ollama:
+    image: ollama/ollama@sha256:1cabd20e1762a7a8444bf4a7110b346d923cd77ab6c97c984434140638c913ec   # airgap-rag-lab 과 같은 다이제스트
+    volumes: [ollama_models:/root/.ollama]
+    ports: ["127.0.0.1:11434:11434"]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+volumes:
+  ollama_models:
+    external: true
