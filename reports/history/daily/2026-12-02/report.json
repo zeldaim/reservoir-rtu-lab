@@ -1,0 +1,72 @@
+{
+ "date": "2026-12-02",
+ "collected_at": "2026-12-01T19:31:24Z",
+ "status": "amber",
+ "reasons": [
+  {
+   "level": "amber",
+   "why": "운영 커널이 실제 악용된 커널 CVE(KEV)에 해당한다",
+   "evidence": [
+    "E-KERNEL-KEV-AFFECTED",
+    "E-KERNEL-VERSION"
+   ]
+  },
+  {
+   "level": "amber",
+   "why": "근거를 못 가져온 출처가 1개 있다 - 그 부분은 판단하지 않았다",
+   "evidence": [
+    "M-SERVER"
+   ]
+  }
+ ],
+ "headline": "주의 상태 유지",
+ "claims": [
+  {
+   "text": "운영 커널이 실제 악용된 커널 CVE(KEV)에 해당한다는 점에서 주의 상태가 유지된다(E-KERNEL-KEV-AFFECTED, E-KERNEL-VERSION).",
+   "evidence": [
+    "E-KERNEL-KEV-AFFECTED",
+    "E-KERNEL-VERSION"
+   ]
+  }
+ ],
+ "next_actions": [
+  {
+   "text": "RTU_SERVER_URL, RTU_OPERATOR_TOKEN, RTU_SITE 설정 필요. 설정 후 다시 검토.",
+   "evidence": [
+    "M-SERVER"
+   ]
+  }
+ ],
+ "rejected": [
+  {
+   "text": "근거를 못 가져온 출처가 1개 있어, 해당 부분은 판단하지 않았다(E-SERVER).",
+   "evidence": [
+    "M-SERVER"
+   ],
+   "rejected": "빠진 근거를 인용하며 숫자를 씀"
+  }
+ ],
+ "engine": "local:qwen2.5:7b-instruct",
+ "llm_error": null,
+ "key": {
+  "E-CI-TESTS-PASSED": 383,
+  "E-SEC-VULN-TOTAL": 237,
+  "E-SEC-VULN-HIGH": 82,
+  "E-SEC-VULN-FIXABLE-HIGH": 0,
+  "E-KERNEL-KEV-AFFECTED": 2,
+  "E-NUCLEI-TOTAL": 0,
+  "E-NUCLEI-HIGH": 0,
+  "E-API-COUNT": 10,
+  "E-API-UNAUTH": 1,
+  "E-KISA-EVIDENCE": 16,
+  "E-DEPS-OPEN-PRS": 3
+ },
+ "missing": [
+  {
+   "id": "M-SERVER",
+   "source": "server",
+   "missing": true,
+   "why": "RTU_SERVER_URL · RTU_OPERATOR_TOKEN · RTU_SITE 미설정 (서버 운영 근거 없음)"
+  }
+ ]
+}
