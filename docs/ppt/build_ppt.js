@@ -272,6 +272,25 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
   T(s, "127.0.0.1:3000 (이 PC 에서만) · 룰은 127.0.0.1:9090/alerts", { x: 4.9, y: 4.3, w: 4.7, h: 0.5, fontSize: 11, color: HEX.gray });
 }
 
+// ---- 7i. 생성형 AI 보고서 (3.52) ----
+{
+  const s = slide("생성형 AI 보고서: 쓰게 하고, 믿지는 않는다", "로컬 LLM(Qwen2.5 7B, GPU)이 매일 일일 보고서를 쓰고 일요일마다 종합보고서를 씁니다. 망분리를 가정해 외부 API 를 쓰지 않습니다. 상태와 숫자는 코드가 정하고, LLM 은 근거 ID 를 단 문장만 씁니다. 근거가 없는 문장은 검증기가 버립니다.");
+  const w = 5.5, h = w * 818 / 1280;
+  s.addImage({ path: REPO + "report_dashboard.png", x: 0.35, y: 1.1, w, h, altText: "일일 보고서 대시보드: 상태 주의, 날짜별 상태 띠, 핵심 지표 추세, 오늘 상태 이유, 검증을 통과한 서술, 확인하지 못한 것" });
+  T(s, [
+    { text: "매일 근거 수집: 시험 · 취약점 · API-BOM · 커널 · Nuclei · 서버 탐지", options: { bullet: true, breakLine: true } },
+    { text: "상태(위험 · 주의 · 정상)와 숫자는 코드 규칙 - LLM 이 못 바꾼다", options: { bullet: true, breakLine: true } },
+    { text: "문장마다 근거 ID. 없는 ID · 근거에 없는 숫자는 거부", options: { bullet: true, breakLine: true } },
+    { text: "LLM 이 꺼져도 규칙 기반 보고서가 나온다", options: { bullet: true } },
+  ], { x: 6.05, y: 1.15, w: 3.65, h: 2.4, fontSize: 12, paraSpaceAfter: 6 });
+  s.addShape(pres.shapes.RECTANGLE, { x: 6.05, y: 3.6, w: 3.65, h: 1.05, fill: { color: HEX.pale }, line: { color: HEX.red, width: 1 } });
+  T(s, [
+    { text: "실제로 거부한 문장", options: { bold: true, color: HEX.red, breakLine: true } },
+    { text: "LLM 이 없는 근거 'E-S-2026-12-01' 을 지어내 인용 → 검증기가 거부", options: {} },
+  ], { x: 6.15, y: 3.65, w: 3.45, h: 0.95, fontSize: 11 });
+  T(s, "로컬 GPU(매일) + GitHub Actions(규칙 기반) · 개발 문서 3.52", { x: 0.35, y: 4.75, w: 9.3, h: 0.35, fontSize: 10, color: HEX.gray });
+}
+
 // ---- 8. ML 접근 ----
 {
   const s = slide("ML은 어디에 쓰나", "핵심 메시지: 규칙과 경쟁하지 않고, 규칙이 못 보는 자리를 채운다. 이기는지 증명하는 것이 목적이 아니다.");
