@@ -1,0 +1,86 @@
+{
+  "dataset": "HAI 21.03",
+  "scope": "P3",
+  "label": "attack_P3",
+  "tags": 7,
+  "train_s": 737282,
+  "val_s": 184321,
+  "test_s": 402005,
+  "window_s": 10,
+  "k_rel": 3,
+  "grace_s": 60,
+  "merge_s": 60,
+  "detectors": {
+    "rule": {
+      "fixed_rule": {
+        "attacks": 8,
+        "detected": 8,
+        "recall_event": 1.0,
+        "delay_median_s": 0,
+        "false_alarms": 49,
+        "false_alarms_per_day": 10.57,
+        "precision_point": 0.237,
+        "recall_point": 0.534,
+        "threshold": 0.0,
+        "val_alarm_s": 1
+      }
+    },
+    "baseline": {
+      "val_max": {
+        "attacks": 8,
+        "detected": 7,
+        "recall_event": 0.875,
+        "delay_median_s": 34,
+        "false_alarms": 5,
+        "false_alarms_per_day": 1.08,
+        "precision_point": 0.788,
+        "recall_point": 0.338,
+        "threshold": 2.7274,
+        "val_alarm_s": 0
+      },
+      "val_q999": {
+        "attacks": 8,
+        "detected": 7,
+        "recall_event": 0.875,
+        "delay_median_s": 25,
+        "false_alarms": 32,
+        "false_alarms_per_day": 6.9,
+        "precision_point": 0.346,
+        "recall_point": 0.37,
+        "threshold": 2.6755,
+        "val_alarm_s": 184
+      }
+    },
+    "relation": {
+      "val_max": {
+        "attacks": 8,
+        "detected": 4,
+        "recall_event": 0.5,
+        "delay_median_s": 18,
+        "false_alarms": 1,
+        "false_alarms_per_day": 0.22,
+        "precision_point": 0.96,
+        "recall_point": 0.272,
+        "threshold": 3.6091,
+        "val_alarm_s": 0
+      },
+      "val_q999": {
+        "attacks": 8,
+        "detected": 7,
+        "recall_event": 0.875,
+        "delay_median_s": 26,
+        "false_alarms": 6,
+        "false_alarms_per_day": 1.29,
+        "precision_point": 0.609,
+        "recall_point": 0.374,
+        "threshold": 3.336,
+        "val_alarm_s": 185
+      }
+    }
+  },
+  "relation_examples": [
+    "P3_PIT01 ~ P3_LCP01D, P3_FIT01, P3_LCV01D z=3.8",
+    "P3_LCV01D ~ P3_LCP01D, P3_FIT01, P3_PIT01 z=3.8",
+    "P3_LCP01D ~ P3_PIT01, P3_FIT01, P3_LCV01D z=3.6"
+  ]
+}
