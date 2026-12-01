@@ -54,4 +54,5 @@ python smartgrid/mqtt_security_demo.py        # Docker 필요: 인증 없는 브
 ```
 - 원본 Flask 는 수정하지 않아 익명 `grid/data` 쓰기를 허용한다 → 그 위조는 여전히 통한다.
 - **TLS 포트 + 포트별 정책** (`mosquitto_tls.conf` · `mosquitto_acl_anon` · `mosquitto_acl_tls`, 인증서는 `mqtt_pki.py --out <레포 밖 폴더>`): 인증이 필요한 일은 TLS 8883 에서만. `python smartgrid/mqtt_security_demo.py` 의 단계 C 가 확인한다.
+- `mqtt_pki.py` 는 비밀번호를 명령줄로 넘기지 않는다: 평문 `user:pw` 파일을 `mosquitto_passwd -U` 로 그 자리에서 해시하고, 해시가 안 되면 평문을 지운다 (문서 3.46, 시험 `test_mqtt_pki.py`).
 - **Grafana 에서 보기** (`mqtt_exporter.py`): MQTT 로 받은 값을 Prometheus 지표로 내보낸다. `MQTT_USER=grid_viewer MQTT_PASSWORD=... python smartgrid/mqtt_exporter.py --port 8883 --ca <ca.pem>` → `monitoring/` 의 대시보드 패널 3개. 시험: `test_mqtt_exporter.py`.

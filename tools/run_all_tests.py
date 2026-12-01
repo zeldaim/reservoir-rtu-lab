@@ -26,6 +26,7 @@ SUITES = [
     ("supply-chain", "supply-chain", "공급망 (SBOM · 서명)"),
     ("smartgrid", "smartgrid", "스마트그리드 브리지"),
     ("testbed", "testbed", "Virtual OT 테스트베드 규칙 · 시나리오"),
+    ("calling", "tools/test_calling_programs.py", "다른 프로그램 부르기 규칙 (SQL · 셸 · eval · 명령줄 비밀값, LFD121 9장)"),
 ]
 
 
