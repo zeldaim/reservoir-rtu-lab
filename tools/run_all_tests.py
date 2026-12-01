@@ -39,14 +39,20 @@ def run(name: str, target: str) -> tuple[str, int, int, str, float]:
     failed = int((re.search(r"(\d+) failed", out) or [0, 0])[1])
     if passed == 0 and failed == 0 and re.search(r"ModuleNotFoundError|ImportError", out):
         miss = re.search(r"No module named '([^']+)'", out)
-        return "SKIP", 0, 0, f"필요한 패키지 없음: {miss.group(1) if miss else '?'}", time.time() - t0
+        name = miss.group(1).split(".")[0] if miss else "?"
+        # 레포 안의 모듈을 못 찾은 것은 패키지 미설치가 아니라 고장이다 - SKIP 으로 가리지 않는다
+        # (2026-12-01: plant/test_hai_eval.py 의 import 실수로 plant 시험 42개가 CI 에서 'SKIP' 으로 조용히 빠졌다)
+        if any(ROOT.rglob(f"{name}.py")) or (ROOT / name).is_dir():
+            return "FAIL", 0, 1, f"레포 안 모듈 import 실패: {name}", time.time() - t0
+        return "SKIP", 0, 0, f"필요한 패키지 없음: {name}", time.time() - t0
     errors = int((re.search(r"(\d+) error", out) or [0, 0])[1])
     status = "OK" if p.returncode == 0 else "FAIL"
     return status, passed, failed + errors, "", time.time() - t0
 
 
 def main() -> int:
-    want = set(sys.argv[1:])
+    strict = "--strict" in sys.argv            # CI: 의존성을 다 설치하므로 SKIP 도 실패로 본다
+    want = {a for a in sys.argv[1:] if a != "--strict"}
     rows, bad = [], False
     for name, target, desc in SUITES:
         if want and name not in want:
@@ -58,6 +64,9 @@ def main() -> int:
     total = sum(r[2] for r in rows)
     skipped = [r[0] for r in rows if r[1] == "SKIP"]
     print(f"\n합계: 통과 {total}개" + (f" · 건너뜀: {', '.join(skipped)} (패키지 설치 필요)" if skipped else "") + (" · 실패 있음" if bad else ""))
+    if strict and skipped:
+        print(f"--strict: 건너뛴 묶음이 있으면 실패 ({', '.join(skipped)})")
+        return 1
     return 1 if bad else 0
 
 

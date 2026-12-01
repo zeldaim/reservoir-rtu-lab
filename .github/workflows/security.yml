@@ -32,7 +32,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - run: pip install -r requirements-dev.txt "cyclonedx-python-lib[json-validation]==11.14.0"
+      - run: pip install --require-hashes -r requirements-dev.lock
+      - run: pip install "cyclonedx-python-lib[json-validation]==11.14.0"
       - name: API-BOM 이 코드와 같은가 · 모든 API 에 인증 분류가 있는가
         run: python tools/apibom.py --check
       - name: OpenAPI 명세 드리프트
