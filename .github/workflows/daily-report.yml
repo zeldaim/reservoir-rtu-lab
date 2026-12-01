@@ -48,6 +48,7 @@ jobs:
       - name: 일일 보고서
         run: |
           if [ -n "$MODEL" ]; then OLLAMA_MODEL="$MODEL" python reports/daily.py; else python reports/daily.py --no-llm; fi
+          python reports/dashboard.py            # 아티팩트의 index.html (이 실행 하루치)
           cat "$RTU_REPORT_DIR"/daily/*/report.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

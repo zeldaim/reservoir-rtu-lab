@@ -19,6 +19,7 @@ $PY reports/daily.py
 if [ "$(date +%u)" = 7 ]; then
   $PY reports/comprehensive.py --from "$(date -d '6 days ago' +%F)"
 fi
+$PY reports/dashboard.py                        # $RTU_REPORT_DIR/index.html - 더블클릭으로 연다
 
 docker compose -f reports/ollama.compose.yml stop >/dev/null 2>&1    # GPU · 메모리를 하루 종일 잡고 있지 않게
 echo "== $(date '+%F %T') 끝"
