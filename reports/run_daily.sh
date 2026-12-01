@@ -38,6 +38,7 @@ if [ "${RTU_REPORT_COMMIT:-0}" = 1 ]; then
   REPO=$(git -C "$RTU_REPORT_DIR" rev-parse --show-toplevel 2>/dev/null)
   BR=$(git -C "$REPO" rev-parse --abbrev-ref HEAD 2>/dev/null)
   REL=$(cd "$RTU_REPORT_DIR" && git rev-parse --show-prefix)
+  REL=${REL:-.}                                   # 보고서 폴더가 레포 최상위면 빈 문자열 - git 은 빈 pathspec 을 거부한다 (2026-12-02 실측)
   if [ -z "$REPO" ] || [ "$BR" != main ]; then
     echo "커밋 건너뜀: 레포가 아니거나 main 이 아님 (현재 ${BR:-없음})"
   else
@@ -46,8 +47,17 @@ if [ "${RTU_REPORT_COMMIT:-0}" = 1 ]; then
     if git -C "$REPO" diff --cached --quiet -- "$REL"; then
       echo "바뀐 보고서 없음"
     else
-      git -C "$REPO" commit -q -m "report: $TODAY $(date +%H:%M) ($ST)" -- "$REL" && echo "커밋: $(git -C "$REPO" log -1 --format=%h)"
-      git -C "$REPO" push -q 2>/dev/null || { git -C "$REPO" pull -q --rebase --autostash && git -C "$REPO" push -q; } && echo "push 완료" || echo "push 실패 - 다음 실행 때 다시 시도"
+      if git -C "$REPO" commit -q -m "report: $TODAY $(date +%H:%M) ($ST)" -- "$REL"; then
+        echo "커밋: $(git -C "$REPO" log -1 --format=%h)"
+        # 커밋이 됐을 때만 push (예전엔 커밋이 실패해도 'push 완료'를 찍었다). 실패하면 커밋은 남고 다음 실행의 push 가 함께 올린다
+        if git -C "$REPO" push -q 2>/dev/null || { git -C "$REPO" pull -q --rebase --autostash && git -C "$REPO" push -q; }; then
+          echo "push 완료"
+        else
+          echo "push 실패 - 커밋은 로컬에 남음, 다음 실행 때 함께 올라간다"
+        fi
+      else
+        echo "커밋 실패"
+      fi
     fi
   fi
 fi
