@@ -5,7 +5,6 @@ name: scorecard
 on:
   push:
     branches: [main]
-    paths-ignore: ["reports/history/**"]      # 매일 보고서 커밋으로는 돌지 않는다 (문서 3.52)
   schedule:
     - cron: "17 3 * * 1"         # 매주 월요일
   branch_protection_rule:

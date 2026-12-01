@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 매일 한 번 (문서 3.52): 로컬 LLM 켜기 → 일일 보고서 → 일요일이면 지난 7일 종합보고서 → LLM 끄기.
 #   bash reports/run_daily.sh
-# 보고서 위치: RTU_REPORT_DIR (기본 ~/rtu_reports, 이 PC 에서는 레포의 reports/history). RTU_REPORT_COMMIT=1 이면 그 폴더를 커밋 · push. 서버 운영 근거까지 넣으려면 ~/.rtu_reports.env 에
+# 보고서 위치: RTU_REPORT_DIR (기본 ~/rtu_reports, 이 PC 에서는 별도 공개 레포 D:/rtu-reports = github.com/zeldaim/rtu-reports). RTU_REPORT_COMMIT=1 이면 그 폴더가 속한 레포에 커밋 · push. 서버 운영 근거까지 넣으려면 ~/.rtu_reports.env 에
 #   RTU_SERVER_URL=http://127.0.0.1:8090  RTU_OPERATOR_TOKEN=...  RTU_SITE=site-a   (레포에 두지 않는다)
 # Ollama 가 안 뜨면 규칙 기반 보고서로 그대로 나온다 (보고서가 빠지는 날이 없게).
 set -u
