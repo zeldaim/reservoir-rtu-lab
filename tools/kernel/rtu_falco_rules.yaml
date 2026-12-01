@@ -1,0 +1,54 @@
+# RTU 관제 서버 전용 Falco 룰 (문서 3.49). Falco 기본 룰이 침해 후 행동 10개 중 2개만 봤다 - 이 서버에서 의미 있는 행동을 더한다.
+# compose 프로젝트 라벨이 rtu 인 컨테이너만 본다. 처음에는 컨테이너 '이름'(rtu-*)으로 골랐는데, compose 가 컨테이너를 다시 만들 때
+# 예전 컨테이너 이름을 <id>_rtu-api-1 로 잠깐 바꾸는 순간의 이름이 Falco 에 붙어 RTU 룰이 전부 조용히 꺼졌다 (2026-12-01 실측).
+# 라벨은 다시 만들어도 바뀌지 않는다.
+#   docker run ... -v $PWD/tools/kernel/rtu_falco_rules.yaml:/etc/falco/rules.d/rtu.yaml:ro falcosecurity/falco ...
+
+- macro: rtu_container
+  condition: (container.label[com.docker.compose.project] = "rtu")
+
+- macro: rtu_api
+  condition: (container.label[com.docker.compose.project] = "rtu" and container.label[com.docker.compose.service] = "api")
+
+- list: rtu_shells
+  items: [sh, bash, dash, ash, zsh]
+
+# A2 - 장치 · 운전원 비밀이 환경변수(DEVICES · OPERATORS)에 있다. 서버 자신(uvicorn)이 아닌 프로세스가 환경을 읽으면 비밀 탈취 시도
+- rule: RTU read process environment
+  desc: rtu 컨테이너에서 서버가 아닌 프로세스가 /proc/*/environ 을 읽음 (환경변수의 장치 비밀 탈취)
+  condition: open_read and rtu_container and fd.name glob "/proc/*/environ" and not proc.cmdline contains "uvicorn"
+  output: "RTU 비밀 탈취 시도 - 환경 읽기 (file=%fd.name proc=%proc.cmdline user=%user.name container=%container.name)"
+  priority: CRITICAL
+  tags: [rtu, credential_access, T1552]
+
+# A7 - 침입자가 도구를 설치하려 함
+- rule: RTU package install attempt
+  desc: rtu 컨테이너에서 pip · ensurepip 실행
+  condition: spawned_process and rtu_container and (proc.name in (pip, pip3) or proc.cmdline contains "-m pip" or proc.cmdline contains "ensurepip")
+  output: "RTU 도구 설치 시도 (cmd=%proc.cmdline user=%user.name container=%container.name)"
+  priority: WARNING
+  tags: [rtu, execution]
+
+# A8 - api 는 내부 망만 쓴다 (AI 보고서를 켤 때 빼고). 사설 대역 밖으로의 연결 '시도'를 결과와 상관없이 본다
+- rule: RTU api outbound connection attempt
+  desc: rtu-api 컨테이너가 사설 대역 밖으로 연결을 시도함 (성공 여부 무관)
+  condition: evt.type = connect and rtu_api and fd.typechar in (4, 6) and fd.sip != "0.0.0.0" and not fd.snet in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8")
+  output: "RTU api 외부 연결 시도 (dest=%fd.name res=%evt.res proc=%proc.cmdline container=%container.name)"
+  priority: WARNING
+  tags: [rtu, exfiltration, command_and_control]
+
+# A10 - DB 는 서버 프로세스만 연다
+- rule: RTU database read by unexpected process
+  desc: rtu-api 에서 uvicorn 이 아닌 프로세스가 /data 아래 파일을 읽음
+  condition: open_read and rtu_api and fd.name startswith "/data/" and not proc.cmdline contains "uvicorn"
+  output: "RTU DB 직접 읽기 (file=%fd.name proc=%proc.cmdline user=%user.name container=%container.name)"
+  priority: ERROR
+  tags: [rtu, collection]
+
+# A1 보완 - 기본 룰은 TTY 가 있는 셸만 본다. 웹 취약점으로 얻은 셸은 TTY 가 없다
+- rule: RTU shell spawned without terminal
+  desc: rtu 컨테이너에서 셸 프로세스 시작 (TTY 없음 포함, nginx 시작 스크립트 제외)
+  condition: spawned_process and rtu_container and proc.name in (rtu_shells) and not proc.pname startswith "docker-entrypoi" and not proc.aname[2] startswith "docker-entrypoi"
+  output: "RTU 컨테이너 셸 실행 (cmd=%proc.cmdline parent=%proc.pname user=%user.name tty=%proc.tty container=%container.name)"
+  priority: WARNING
+  tags: [rtu, execution, T1059]

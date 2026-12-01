@@ -27,6 +27,7 @@ SUITES = [
     ("smartgrid", "smartgrid", "스마트그리드 브리지"),
     ("testbed", "testbed", "Virtual OT 테스트베드 규칙 · 시나리오"),
     ("calling", "tools/test_calling_programs.py", "다른 프로그램 부르기 규칙 (SQL · 셸 · eval · 명령줄 비밀값, LFD121 9장)"),
+    ("kernel", "tools/kernel", "커널 분석 도구 (KEV 커널 CVE 판정 · Falco 경보 대조)"),
 ]
 
 

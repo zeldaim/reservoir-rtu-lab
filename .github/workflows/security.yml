@@ -1,0 +1,123 @@
+# 보안 파이프라인 (문서 3.50) - API-BOM · SBOM · 취약점 게이트 · 커널(Falco 룰 · KEV 커널 CVE) → 보고서 한 장.
+#   api-bom       코드에서 API 목록을 만들어 커밋본과 비교(드리프트) · 인증 분류 없는 새 API 면 실패 · CycloneDX 1.6 스키마 검증
+#   supply-chain  서버 이미지 빌드 → SBOM(syft) → 취약점(grype) → 배포 게이트(supply-chain/gate.py: 수정 가능한 Critical/High 면 차단)
+#   kernel        Falco 룰 검증 · 운영 호스트 커널(tools/kernel/target_kernel.txt)이 CISA KEV 커널 CVE 에 해당하는지 (경고만, 막지 않음)
+#   report        위 결과를 docs 형식의 Markdown 한 장으로 (작업 요약 + 아티팩트)
+# 도구 이미지 · 액션은 다이제스트 · 커밋 SHA 로 고정. 주 1회 다시 돈다 (취약점 DB · KEV 목록이 바뀌므로).
+name: security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "23 2 * * 1"          # 매주 월요일
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SYFT: anchore/syft@sha256:e97e20b6e6d1699c60296b66ab337941724f9bd06ac279d893eda89601fc4b2a      # 1.57.2 (supply-chain/run.sh 와 같음)
+  GRYPE: anchore/grype@sha256:661583704a253c0448ed63998b5ea2cd9d5a76ee71eedc4aed439b8ce3e93a1c    # 0.122.1
+  FALCO: falcosecurity/falco@sha256:1562a643953f938e02f47319b5214d93a235f11f646d60e9b8a516fd5a64698e
+
+jobs:
+  api-bom:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt "cyclonedx-python-lib[json-validation]==11.14.0"
+      - name: API-BOM 이 코드와 같은가 · 모든 API 에 인증 분류가 있는가
+        run: python tools/apibom.py --check
+      - name: OpenAPI 명세 드리프트
+        run: |
+          python tools/gen_openapi.py --out /tmp/openapi.json >/dev/null
+          python -c "import json,sys; a=json.load(open('spec/rtu_openapi.json')); b=json.load(open('/tmp/openapi.json')); sys.exit(0 if a==b else 'spec/rtu_openapi.json 이 코드와 다르다: python tools/gen_openapi.py 로 다시 만들 것')"
+      - name: CycloneDX 1.6 스키마 검증
+        run: |
+          python - <<'PY'
+          from cyclonedx.validation.json import JsonStrictValidator
+          from cyclonedx.schema import SchemaVersion
+          e = JsonStrictValidator(SchemaVersion.V1_6).validate_str(open("spec/rtu_api_bom.cdx.json").read())
+          raise SystemExit(f"스키마 오류: {e}" if e else 0)
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-bom
+          path: spec/
+
+  supply-chain:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 서버 이미지 빌드
+        run: docker build -t rtu-server:ci server/
+      - name: SBOM (CycloneDX)
+        run: |
+          mkdir -p out
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$SYFT" docker:rtu-server:ci -o cyclonedx-json > out/sbom.cdx.json
+      - name: 취약점 스캔
+        run: docker run --rm -v "$PWD/out:/w" "$GRYPE" sbom:/w/sbom.cdx.json -o json > out/vulns.json
+      - name: 배포 게이트 (수정 가능한 Critical/High 면 실패)
+        run: python3 supply-chain/gate.py out/vulns.json | tee out/gate.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: supply-chain
+          path: out/
+
+  kernel:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Falco 룰 검증 (기본 룰과 함께 - 기본 매크로를 쓴다)
+        run: |
+          mkdir -p out
+          docker run --rm -v "$PWD/tools/kernel/rtu_falco_rules.yaml:/rules/rtu.yaml:ro" "$FALCO" \
+            falco -V /etc/falco/falco_rules.yaml -V /rules/rtu.yaml
+          echo ok > out/falco_rules.txt
+      - name: 운영 호스트 커널 · CISA KEV 커널 CVE 대조 (경고만)
+        run: |
+          python tools/kernel/kev_kernel_check.py --kernel "$(cat tools/kernel/target_kernel.txt)" --cache /tmp/kev --md out/kev.md > /dev/null
+          n=$(grep -oE "영향 있음 [0-9]+" out/kev.md | grep -oE "[0-9]+")
+          if [ "${n:-0}" -gt 0 ]; then echo "::warning title=커널 KEV::운영 커널이 실제 악용된 커널 CVE ${n}건에 해당 - 커널 업데이트 필요 (보고서 4절)"; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: kernel
+          path: out/
+
+  report:
+    needs: [api-bom, supply-chain, kernel]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: art
+      - name: 보고서 한 장
+        run: |
+          rules=fail; [ -f art/kernel/falco_rules.txt ] && rules=ok
+          python3 tools/security_report.py --sbom art/supply-chain/sbom.cdx.json --vulns art/supply-chain/vulns.json \
+            --apibom art/api-bom/rtu_api_bom.cdx.json --kev art/kernel/kev.md --falco-rules "$rules" --out report.md > /dev/null || true
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: security-report
+          path: report.md
