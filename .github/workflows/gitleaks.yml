@@ -4,7 +4,6 @@ name: gitleaks
 on:
   push:
     branches: [main]
-    paths-ignore: ["reports/history/**"]      # 매일 보고서 커밋으로는 돌지 않는다 (문서 3.52)
   pull_request:
   workflow_dispatch:
 
