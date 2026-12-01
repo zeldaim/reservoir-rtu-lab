@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640" role="img" aria-label="Windows PC 한 대 안에 Docker Desktop 의 compose 묶음 네 개(관제 서버, 테스트베드, 관측과 MQTT, ZenSOC)와 호스트 파이썬 프로세스가 있고, 바깥과는 Wokwi 장치의 HTTPS 사건, GitHub CI, Slack 알림 세 선으로만 닿는다. Rocky VM 은 계획이다.">
+<style>
+svg{--bg:#ffffff;--ink:#111111;--muted:#5e5e5e;--red:#e4002b;--ot:#f2f2f2;--it:#e7e7e7;--atk:#fdeef0;--plan:#fafafa;color:var(--ink)}
+@media (prefers-color-scheme:dark){svg{--bg:#0e0e0e;--ink:#f0f0f0;--muted:#a3a3a3;--red:#ff5266;--ot:#191919;--it:#232323;--atk:#2a1418;--plan:#141414}}
+.bg{fill:var(--bg)}
+text{fill:currentColor;font-family:"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif;font-size:13px;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.t-zone{font-weight:700;font-size:14px}.t-sm{font-size:12px;fill:var(--muted)}.t-red{fill:var(--red)}
+.node{fill:var(--bg);stroke:currentColor;stroke-width:1.5}.node-red{fill:var(--bg);stroke:var(--red);stroke-width:1.5}
+.box{fill:none;stroke:currentColor;stroke-width:1.2}.box-thick{fill:none;stroke:currentColor;stroke-width:2.5}
+.plan{fill:var(--plan);stroke:currentColor;stroke-width:1.2;stroke-dasharray:6 5}
+.z-ot{fill:var(--ot)}.z-it{fill:var(--it)}.z-atk{fill:var(--atk);stroke:var(--red);stroke-width:1.2}
+.ln{fill:none;stroke:currentColor;stroke-width:1.6}.ln-red{fill:none;stroke:var(--red);stroke-width:1.6;stroke-dasharray:6 5}
+.mk{fill:currentColor}.mk-red{fill:var(--red)}
+</style>
+<rect class="bg" x="0" y="0" width="1200" height="640"/>
+        <defs>
+          <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <!-- 바깥 -->
+        <text x="20" y="40" class="t-zone">바깥 (인터넷)</text>
+        <rect x="20" y="60" width="180" height="66" class="node"/>
+        <text x="110" y="88" text-anchor="middle">Wokwi 시뮬레이터</text>
+        <text x="110" y="108" text-anchor="middle" class="t-sm">ESP32 RTU 펌웨어</text>
+        <rect x="20" y="176" width="180" height="56" class="node"/>
+        <text x="110" y="209" text-anchor="middle">Cloudflare 터널 끝</text>
+        <rect x="20" y="404" width="180" height="66" class="node"/>
+        <text x="110" y="432" text-anchor="middle">GitHub Actions</text>
+        <text x="110" y="452" text-anchor="middle" class="t-sm">시험 · 보안 · CodeQL</text>
+        <rect x="20" y="520" width="180" height="52" class="node"/>
+        <text x="110" y="551" text-anchor="middle">Slack</text>
+        <line x1="110" y1="126" x2="110" y2="174" class="ln" marker-end="url(#a)"/>
+        <text x="118" y="155" class="t-sm">HTTPS · HMAC 사건</text>
+
+        <!-- 호스트 -->
+        <rect x="236" y="20" width="944" height="604" class="box-thick"/>
+        <text x="252" y="44" class="t-zone">Windows PC · RAM 16GB · CPU 24</text>
+        <rect x="256" y="58" width="668" height="550" class="box"/>
+        <text x="272" y="82" class="t-zone">Docker Desktop · WSL2 커널 6.18.33</text>
+
+        <!-- S1 관제 서버 -->
+        <rect x="272" y="96" width="316" height="240" class="z-it"/>
+        <text x="286" y="118" class="t-zone">관제 서버 · server/</text>
+        <rect x="290" y="136" width="128" height="44" class="node"/>
+        <text x="354" y="163" text-anchor="middle">cloudflared</text>
+        <rect x="290" y="218" width="128" height="52" class="node"/>
+        <text x="354" y="240" text-anchor="middle">nginx</text>
+        <text x="354" y="258" text-anchor="middle" class="t-sm">127.0.0.1:8090</text>
+        <rect x="446" y="218" width="128" height="52" class="node"/>
+        <text x="510" y="240" text-anchor="middle">FastAPI</text>
+        <text x="510" y="258" text-anchor="middle" class="t-sm">SQLite · 탐지 · 대응</text>
+        <rect x="446" y="136" width="128" height="44" class="plan"/>
+        <text x="510" y="163" text-anchor="middle" class="t-sm">Falco (시험 때)</text>
+        <line x1="354" y1="180" x2="354" y2="216" class="ln" marker-end="url(#a)"/>
+        <line x1="418" y1="244" x2="444" y2="244" class="ln" marker-end="url(#a)"/>
+        <text x="286" y="300" class="t-sm">front 망 · backend 망(internal, 밖으로 못 나감)</text>
+        <text x="286" y="320" class="t-sm">api: 읽기 전용 · 권한 0 · IPv6 끔</text>
+        <polyline points="290,158 236,158 200,198" class="ln" marker-end="url(#a)"/>
+        <text x="110" y="252" class="t-sm" text-anchor="middle">cloudflared 가 밖으로 연 터널</text>
+
+        <!-- S2 테스트베드 -->
+        <rect x="604" y="96" width="304" height="240" class="box"/>
+        <text x="618" y="118" class="t-zone">테스트베드 · testbed/</text>
+        <rect x="620" y="134" width="272" height="56" class="z-it"/>
+        <text x="632" y="158">IT 192.168.20.0/24</text>
+        <text x="632" y="178" class="t-sm">SCADA · 서버 · 침해 PC</text>
+        <rect x="620" y="198" width="134" height="56" class="z-ot"/>
+        <text x="632" y="222">OT .10.0/24</text>
+        <text x="632" y="242" class="t-sm">RTU · 사이드카</text>
+        <rect x="762" y="198" width="130" height="56" class="z-atk"/>
+        <text x="774" y="222" class="t-red">공격 .30.0/24</text>
+        <text x="774" y="242" class="t-sm">공격자 .10</text>
+        <text x="620" y="280">nftables 라우터 .254 가 셋을 잇는다</text>
+        <text x="620" y="300" class="t-sm">자세히: 그림 2</text>
+        <text x="620" y="320" class="t-sm">호스트에 연 포트: 8001 · 8095 · 8110</text>
+
+        <!-- S3 관측 · MQTT -->
+        <rect x="272" y="352" width="316" height="240" class="box"/>
+        <text x="286" y="374" class="t-zone">관측 · monitoring/ · MQTT</text>
+        <rect x="290" y="392" width="128" height="52" class="node"/>
+        <text x="354" y="414" text-anchor="middle">Prometheus</text>
+        <text x="354" y="432" text-anchor="middle" class="t-sm">127.0.0.1:9090</text>
+        <rect x="446" y="392" width="128" height="52" class="node"/>
+        <text x="510" y="414" text-anchor="middle">Grafana</text>
+        <text x="510" y="432" text-anchor="middle" class="t-sm">127.0.0.1:3000</text>
+        <line x1="444" y1="418" x2="420" y2="418" class="ln" marker-end="url(#a)"/>
+        <rect x="290" y="474" width="284" height="52" class="node"/>
+        <text x="432" y="496" text-anchor="middle">MQTT 브로커 mqtt-plant</text>
+        <text x="432" y="514" text-anchor="middle" class="t-sm">TLS 8883 · 인증 · ACL</text>
+        <text x="286" y="560" class="t-sm">사이드카 · 정수장 · MQTT · 탐지 지표를 긁음</text>
+
+        <!-- S4 ZenSOC -->
+        <rect x="604" y="352" width="304" height="240" class="box"/>
+        <text x="618" y="374" class="t-zone">ZenSOC · 다른 레포</text>
+        <rect x="620" y="392" width="128" height="52" class="node"/>
+        <text x="684" y="414" text-anchor="middle">Wazuh 매니저</text>
+        <text x="684" y="432" text-anchor="middle" class="t-sm">4.14.10</text>
+        <rect x="764" y="392" width="128" height="52" class="node"/>
+        <text x="828" y="414" text-anchor="middle">봇</text>
+        <text x="828" y="432" text-anchor="middle" class="t-sm">127.0.0.1:9110</text>
+        <line x1="748" y1="418" x2="762" y2="418" class="ln" marker-end="url(#a)"/>
+        <text x="755" y="462" class="t-sm" text-anchor="middle">alerts.json (파일 공유)</text>
+        <rect x="620" y="480" width="272" height="44" class="node"/>
+        <text x="756" y="507" text-anchor="middle">대시보드 9095 · 3010</text>
+        <polyline points="828,444 828,470" class="ln" marker-end="url(#a)"/>
+        <polyline points="892,418 914,418 914,600 110,600 110,574" class="ln" marker-end="url(#a)"/>
+        <text x="198" y="594" class="t-sm" text-anchor="end">ML 알림 (웹훅)</text>
+
+        <!-- 호스트 프로세스 · VM -->
+        <rect x="940" y="96" width="224" height="240" class="box"/>
+        <text x="954" y="118" class="t-zone">호스트 파이썬 프로세스</text>
+        <text x="954" y="148">정수장 에뮬레이터</text>
+        <text x="954" y="168" class="t-sm">:5030 · 지표 :9103</text>
+        <text x="954" y="200">브리지 · exporter</text>
+        <text x="954" y="220" class="t-sm">MQTT 발행 · 탐지 지표</text>
+        <text x="954" y="252">시험 · 평가 스크립트</text>
+        <text x="954" y="272" class="t-sm">sklearn 은 차단 → Docker 로 우회</text>
+        <rect x="940" y="352" width="224" height="240" class="plan"/>
+        <text x="954" y="374" class="t-zone">VMware · Rocky 9.8 VM</text>
+        <text x="954" y="400" class="t-sm">계획 · 8GB · 4 CPU · 60GB</text>
+        <text x="954" y="432">위 네 묶음을 이쪽으로</text>
+        <text x="954" y="452" class="t-sm">Docker Desktop 은 끈다</text>
+        <text x="954" y="484">KISA Unix 점검 대상</text>
+        <text x="954" y="504" class="t-sm">U-01 ~ U-67</text>
+
+        <!-- CI -->
+        <polyline points="236,437 202,437" class="ln" marker-end="url(#a)"/>
+        <text x="219" y="428" class="t-sm" text-anchor="middle">push</text>
+      </svg>
