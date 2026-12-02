@@ -19,7 +19,15 @@ ROOT = Path(__file__).resolve().parents[1]
 ADVISORIES = ROOT / "supply-chain" / "firmware" / "advisories.json"
 ECU_SBOM = ROOT / "supply-chain" / "firmware" / "fieldbus-ecu.sbom.cdx.json"
 ECU_VERSION = "1.0"
-ECU_FILES = ["bus.py", "codec.py", "secoc.py", "safety.py", "ecu_sensor.py", "ecu_actuator.py", "electrical.py"]
+ECU_FILES = ["bus.py", "codec.py", "secoc.py", "safety.py", "ecu_sensor.py", "ecu_actuator.py", "electrical.py"]      # fieldbus/ 안 (secoc · safety 는 공유 구현을 불러오는 껍데기)
+ECU_SHARED = ["ecu_secoc.py", "ecu_safety.py", "sign.py"]       # firmware/rtu_py/ 안: PC 와 장치가 같이 쓰는 실제 구현 (sign.py = HMAC 제공)
+
+
+def ecu_source_files() -> dict[str, bytes]:
+    """SBOM 에 넣을 소스 {이름: 바이트}. 공유 구현은 'shared/' 접두사로 구분한다."""
+    files = {n: (ROOT / "fieldbus" / n).read_bytes() for n in ECU_FILES}
+    files.update({"shared/" + n: (ROOT / "firmware" / "rtu_py" / n).read_bytes() for n in ECU_SHARED})
+    return files
 
 
 def parse_version(v: str) -> tuple[int, ...] | None:
@@ -60,7 +68,7 @@ def lf(data: bytes) -> bytes:
 def ecu_sbom(version: str, dependencies: dict[str, str], files: dict[str, bytes] | None = None, runtime: tuple[str, str] | None = None) -> bytes:
     """ECU 펌웨어 SBOM(CycloneDX). dependencies = {이름: 버전}. files 를 안 주면 fieldbus/ 의 ECU 소스를 읽는다. 시각 · 경로 같은 비결정 값은 넣지 않는다(같은 소스면 같은 SBOM)."""
     if files is None:
-        files = {n: (ROOT / "fieldbus" / n).read_bytes() for n in ECU_FILES}
+        files = ecu_source_files()
     comps = [{"type": "file", "bom-ref": f"file:{n}", "name": n, "hashes": [{"alg": "SHA-256", "content": hashlib.sha256(lf(d)).hexdigest()}]}
              for n, d in sorted(files.items())]
     if runtime:
