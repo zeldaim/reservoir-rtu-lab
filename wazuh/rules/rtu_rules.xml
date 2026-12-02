@@ -1,0 +1,136 @@
+<!-- 자동 생성: python tools/gen_wazuh_rules.py (원본 rules/catalog.json). 손으로 고치지 않는다. -->
+<group name="rtu,ot,">
+  <rule id="100100" level="10">
+    <decoded_as>json</decoded_as>
+    <field name="source">rtu-server</field>
+    <field name="kind">SLOW_BRUTEFORCE</field>
+    <description>RTU-001 느린 PIN 무차별 대입 (SLOW_BRUTEFORCE)</description>
+    <group>rtu_server,</group>
+  </rule>
+  <rule id="100101" level="12">
+    <decoded_as>json</decoded_as>
+    <field name="source">rtu-server</field>
+    <field name="kind">MODBUS_UNAUTH_WRITE</field>
+    <description>RTU-002 비인가 Modbus 쓰기 (MODBUS_UNAUTH_WRITE)</description>
+    <group>rtu_server,</group>
+  </rule>
+  <rule id="100102" level="10">
+    <decoded_as>json</decoded_as>
+    <field name="source">rtu-server</field>
+    <field name="kind">MODBUS_OFFHOURS</field>
+    <description>RTU-003 운전 시간 밖 제어 명령 (MODBUS_OFFHOURS)</description>
+    <group>rtu_server,</group>
+  </rule>
+  <rule id="100103" level="8">
+    <decoded_as>json</decoded_as>
+    <field name="source">rtu-server</field>
+    <field name="kind">MODBUS_RECON</field>
+    <description>RTU-004 Modbus 읽기 정찰 (MODBUS_RECON)</description>
+    <group>rtu_server,</group>
+  </rule>
+  <rule id="100104" level="8">
+    <decoded_as>json</decoded_as>
+    <field name="source">rtu-server</field>
+    <field name="kind">MODBUS_FLOOD</field>
+    <description>RTU-005 Modbus 요청 폭주 (MODBUS_FLOOD)</description>
+    <group>rtu_server,</group>
+  </rule>
+  <rule id="100105" level="12">
+    <decoded_as>json</decoded_as>
+    <field name="source">rtu-server</field>
+    <field name="kind">HONEYPOT_HIT</field>
+    <description>RTU-006 허니팟 접속 (HONEYPOT_HIT)</description>
+    <group>rtu_server,</group>
+  </rule>
+  <rule id="100106" level="10">
+    <decoded_as>json</decoded_as>
+    <field name="source">rtu-server</field>
+    <field name="kind">PORT_SCAN</field>
+    <description>RTU-007 포트 스캔 (PORT_SCAN)</description>
+    <group>rtu_server,</group>
+  </rule>
+  <rule id="100107" level="12">
+    <decoded_as>json</decoded_as>
+    <field name="source">rtu-server</field>
+    <field name="kind">LATERAL_MOVE</field>
+    <description>RTU-008 IT→OT 이동 시도 (LATERAL_MOVE)</description>
+    <group>rtu_server,</group>
+  </rule>
+  <rule id="100108" level="12">
+    <decoded_as>json</decoded_as>
+    <field name="source">rtu-server</field>
+    <field name="kind">POWER_MISMATCH</field>
+    <description>RTU-009 발전·양수 계량 불일치 (POWER_MISMATCH)</description>
+    <group>rtu_server,</group>
+  </rule>
+  <rule id="100109" level="10">
+    <decoded_as>json</decoded_as>
+    <field name="source">rtu-server</field>
+    <field name="kind">PLANT_SENSOR_TAMPER</field>
+    <description>RTU-010 정수장 센서 이상 반복 (PLANT_SENSOR_TAMPER)</description>
+    <group>rtu_server,</group>
+  </rule>
+  <rule id="100110" level="12">
+    <decoded_as>json</decoded_as>
+    <field name="source">rtu-server</field>
+    <field name="kind">PLANT_RELATION_BREAK</field>
+    <description>RTU-011 센서 사이 물리 관계 깨짐 (PLANT_RELATION_BREAK)</description>
+    <group>rtu_server,</group>
+  </rule>
+  <rule id="100111" level="12">
+    <decoded_as>json</decoded_as>
+    <field name="source">rtu-server</field>
+    <field name="kind">PLANT_BASELINE_DEVIATION</field>
+    <description>RTU-012 시설 평소 범위 이탈 (PLANT_BASELINE_DEVIATION)</description>
+    <group>rtu_server,</group>
+  </rule>
+  <rule id="100112" level="10">
+    <decoded_as>json</decoded_as>
+    <field name="source">rtu-server</field>
+    <field name="kind">DEVICE_AUTH_REJECT</field>
+    <description>RTU-013 장치 구간 인증 거부 (DEVICE_AUTH_REJECT)</description>
+    <group>rtu_server,</group>
+  </rule>
+  <rule id="100113" level="12">
+    <decoded_as>json</decoded_as>
+    <field name="source">rtu-server</field>
+    <field name="kind">BOLA_LEAK</field>
+    <description>RTU-014 다른 사이트 데이터 유출 (취약 경로) (BOLA_LEAK)</description>
+    <group>rtu_server,</group>
+  </rule>
+  <rule id="100114" level="8">
+    <decoded_as>json</decoded_as>
+    <field name="source">rtu-server</field>
+    <field name="kind">CROSS_SITE_DENIED</field>
+    <description>RTU-015 다른 사이트 접근 시도 (차단됨) (CROSS_SITE_DENIED)</description>
+    <group>rtu_server,</group>
+  </rule>
+  <rule id="100115" level="6">
+    <decoded_as>json</decoded_as>
+    <field name="source">rtu-server</field>
+    <field name="kind">SHADOW_API_PROBE</field>
+    <description>RTU-016 명세에 없는 API 호출 (SHADOW_API_PROBE)</description>
+    <group>rtu_server,</group>
+  </rule>
+  <rule id="100126" level="8">
+    <decoded_as>json</decoded_as>
+    <field name="source">ot-ids</field>
+    <field name="type">NET_SCAN</field>
+    <description>RTU 네트워크 센서: 네트워크 센서: 포트 스캔 관측 (NET_SCAN)</description>
+    <group>rtu_sensor,</group>
+  </rule>
+  <rule id="100127" level="10">
+    <decoded_as>json</decoded_as>
+    <field name="source">ot-ids</field>
+    <field name="type">NET_LATERAL</field>
+    <description>RTU 네트워크 센서: 네트워크 센서: 허용되지 않은 IT→OT 연결 시도 관측 (NET_LATERAL)</description>
+    <group>rtu_sensor,</group>
+  </rule>
+  <rule id="100128" level="6">
+    <decoded_as>json</decoded_as>
+    <field name="source">ot-ids</field>
+    <field name="type">MB_WRITE</field>
+    <description>RTU 네트워크 센서: 네트워크 센서: Modbus 쓰기 패킷 관측 (허용 여부는 서버가 판정) (MB_WRITE)</description>
+    <group>rtu_sensor,</group>
+  </rule>
+</group>
