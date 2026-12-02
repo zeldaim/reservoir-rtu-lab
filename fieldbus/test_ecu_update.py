@@ -1,0 +1,119 @@
+"""필드버스 4단계 시험: ECU 펌웨어 SBOM · 취약/구 버전 업데이트 거부 (S3). 서명 검증은 기존 장치 검증기로 확인한다."""
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "firmware" / "rtu_py"))
+
+import ecdsa_p256  # noqa: E402  (장치에 들어가는 순수 파이썬 검증기)
+import fw_pubkey  # noqa: E402
+
+from fieldbus import ecu_update as eu  # noqa: E402
+
+SBOM_DIR = ROOT / "supply-chain" / "firmware"
+ADV = eu.load_advisories()
+
+
+def _bundle(version=3, deps=None, tamper_sbom=False):
+    sbom = eu.ecu_sbom("1.0", deps if deps is not None else {"can-stack-lite": "1.2.0", "mini-hmac": "2.0.1"})
+    manifest = json.dumps({"version": version, "sbom_sha256": hashlib.sha256(sbom).hexdigest()}, sort_keys=True).encode()
+    return manifest, (sbom + b" " if tamper_sbom else sbom)
+
+
+ALWAYS_OK = lambda m, s: True      # noqa: E731  (서명 단계는 따로 시험한다)
+ALWAYS_BAD = lambda m, s: False    # noqa: E731
+
+
+def test_version_parsing():
+    assert eu.parse_version("1.2.3") == (1, 2, 3) and eu.parse_version("v2") == (2,)
+    assert eu.parse_version("unspecified") is None and eu.parse_version("latest") is None
+
+
+def test_clean_update_is_accepted():
+    m, sbom = _bundle()
+    assert eu.decide(m, b"", sbom, 2, ALWAYS_OK, ADV) == (True, [])
+
+
+def test_vulnerable_component_is_rejected_with_advisory_id():
+    m, sbom = _bundle(deps={"can-stack-lite": "1.1.9", "mini-hmac": "2.0.1"})
+    ok, why = eu.decide(m, b"", sbom, 2, ALWAYS_OK, ADV)
+    assert not ok and any("DEMO-2026-0001" in r and "can-stack-lite" in r for r in why)
+
+
+def test_boundary_fixed_version_is_accepted_and_just_below_is_not():
+    for v, expect in (("1.2.0", True), ("1.1.99", False), ("2.0.0", True), ("0.9", False)):
+        m, sbom = _bundle(deps={"can-stack-lite": v, "mini-hmac": "2.0.1"})
+        assert eu.decide(m, b"", sbom, 2, ALWAYS_OK, ADV)[0] is expect, v
+
+
+def test_multiple_problems_are_all_reported():
+    m, sbom = _bundle(version=1, deps={"can-stack-lite": "1.0", "mini-hmac": "1.9"})
+    ok, why = eu.decide(m, b"", sbom, 2, ALWAYS_OK, ADV)
+    assert not ok and len(why) == 3 and any("롤백" in r for r in why)
+
+
+def test_rollback_to_same_or_older_version_is_rejected_even_when_clean():
+    for ver in (1, 2):
+        m, sbom = _bundle(version=ver)
+        ok, why = eu.decide(m, b"", sbom, 2, ALWAYS_OK, ADV)
+        assert not ok and "롤백" in why[0]
+
+
+def test_unpinned_component_is_rejected_in_strict_mode_only():
+    m, sbom = _bundle(deps={"can-stack-lite": "unspecified", "mini-hmac": "2.0.1"})
+    ok, why = eu.decide(m, b"", sbom, 2, ALWAYS_OK, ADV)
+    assert not ok and any("미고정" in r for r in why)
+    assert eu.decide(m, b"", sbom, 2, ALWAYS_OK, ADV, strict_unpinned=False)[0] is True
+
+
+def test_bad_signature_short_circuits():
+    m, sbom = _bundle()
+    assert eu.decide(m, b"", sbom, 2, ALWAYS_BAD, ADV) == (False, ["서명 불일치"])
+
+
+def test_sbom_swapped_after_signing_is_rejected():
+    m, sbom = _bundle(tamper_sbom=True)
+    ok, why = eu.decide(m, b"", sbom, 2, ALWAYS_OK, ADV)
+    assert not ok and "SBOM 해시" in why[-1]
+
+
+def test_malformed_inputs_are_rejected_not_crashed():
+    assert eu.decide(b"not json", b"", b"{}", 2, ALWAYS_OK, ADV)[0] is False
+    m = json.dumps({"version": 3, "sbom_sha256": hashlib.sha256(b"x").hexdigest()}).encode()
+    assert eu.decide(m, b"", b"x", 2, ALWAYS_OK, ADV)[0] is False                # SBOM 이 JSON 이 아니다
+
+
+def test_real_device_verifier_accepts_signed_v2_manifest_and_rejects_tampering():
+    """서명 검증이 가짜가 아님을 확인: 이미 서명된 rtu-py v2 manifest 를 장치 검증기로."""
+    mbytes = (SBOM_DIR / "rtu-py-v2.manifest.json").read_bytes()
+    sig = bytes.fromhex((SBOM_DIR / "rtu-py-v2.manifest.sig").read_text().strip())
+    verify = lambda m, s: ecdsa_p256.verify(fw_pubkey.PUBKEY, m, s)    # noqa: E731
+    assert verify(mbytes, sig) is True
+    assert verify(mbytes.replace(b'"version":2', b'"version":9'), sig) is False
+    sbom = (SBOM_DIR / "rtu-py-v2.sbom.cdx.json").read_bytes()
+    ok, why = eu.decide(mbytes, sig, sbom, 1, verify, ADV, strict_unpinned=False)
+    assert ok, why                                                      # 실제 서명된 v2 는 (v1 이 현재일 때) 규칙을 통과한다
+    assert eu.decide(mbytes, sig, sbom, 2, verify, ADV)[0] is False     # 같은 버전 = 롤백 차단
+    assert eu.decide(mbytes[:-1] + b" ", sig, sbom, 1, verify, ADV) == (False, ["서명 불일치"])
+
+
+def test_existing_cpp_sbom_is_flagged_as_unpinned_a_real_finding():
+    """진짜 발견: C++ 원형 펌웨어는 라이브러리 버전이 고정되지 않아 이 규칙을 통과하지 못한다 (libraries.txt 에 버전 없음)."""
+    comps = json.loads((SBOM_DIR / "rtu-cpp.sbom.cdx.json").read_bytes())["components"]
+    assert eu.unpinned(comps)
+
+
+def test_ecu_sbom_lists_every_ecu_source_with_matching_hash():
+    comps = json.loads(eu.ecu_sbom("1.0", {}))["components"]
+    assert {c["name"] for c in comps} == set(eu.ECU_FILES)
+    for c in comps:
+        assert c["hashes"][0]["content"] == hashlib.sha256((ROOT / "fieldbus" / c["name"]).read_bytes()).hexdigest()
+
+
+def test_advisory_file_is_marked_as_demo_and_ids_are_unique():
+    raw = json.loads((SBOM_DIR / "advisories.json").read_text(encoding="utf-8"))
+    assert "DEMO" in raw["_note"] and all(a["id"].startswith("DEMO-") for a in raw["advisories"])
+    assert len({a["id"] for a in raw["advisories"]}) == len(raw["advisories"])

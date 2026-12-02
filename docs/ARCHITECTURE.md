@@ -54,6 +54,32 @@ PC 한 대(Windows, RAM 16GB, RTX 5060) 안에 묶음 여섯 개(관제 서버 �
 
 그림 원본은 SVG 자체다(좌표를 직접 쓴 파일, 텍스트 편집기로 고친다). 위 1 절의 Mermaid 그림은 글로 쓰는 요약판이다.
 
+### 1.2 필드버스 구역 (가상 CAN, 시뮬레이션 · 2026-12-02)
+실선 = 구현되어 시험을 통과한 부분. IDS 는 버스를 엿보는 수동 탭이고 안전 로직은 IDS 와 독립이다. 상세 · 한계는 개발 문서 3.55.
+```mermaid
+flowchart LR
+  subgraph FIELD["필드 구역 FIELD_BUS (가상 CAN)"]
+    S["센서 ECU<br/>ADC 양자화 · 펌프 전력"]
+    A["액추에이터 ECU<br/>안전 로직: 와치독 · 인터락 · 비상정지"]
+    BUS(("가상 CAN 버스<br/>프레임 = 페이로드+카운터+MAC"))
+    ATK["공격 주입<br/>위조 · 재전송 · 플러딩"]
+    IDS["CAN-IDS (수동 탭)"]
+    S --- BUS
+    A --- BUS
+    ATK -.-> BUS
+    BUS --> IDS
+  end
+  subgraph OT["OT 구역"]
+    GW["게이트웨이 = RTU 에뮬레이터<br/>FIELD_TEL"]
+  end
+  subgraph IT["IT/관제 구역"]
+    SV["서버: 사건으로 저장 (탐지 연결은 아직)"]
+    CAT["rules/catalog.json"] --> WZ["Wazuh 룰 (자동 생성)"]
+  end
+  BUS --> GW --> SV
+  IDS -- "경보 JSON" --> CAT
+```
+
 ## 2. 구성요소
 
 | 계층 | 구성 | 위치 | 역할 |
@@ -61,6 +87,7 @@ PC 한 대(Windows, RAM 16GB, RTX 5060) 안에 묶음 여섯 개(관제 서버 �
 | 장치 | RTU 펌웨어 (MicroPython 제출본, C++ 원형) | `firmware/rtu_py`, `firmware/rtu` | 수위 · 밸브 · 펌프 자동 제어, PIN 출입통제, 센서 위조 래치, 사건 HMAC 서명, 서명된 업데이트만 적용 |
 | 장치 | RTU 에뮬레이터 | `testbed/rtu_emulator` | 펌웨어와 **같은 `logic.py`** + 탱크 물리 모델 + Modbus TCP. 의도적으로 인증 없음 |
 | 정수장 | 정수장 에뮬레이터 · 센서 19개 | `plant/` | pH · 탁도 · 염소 측정 사슬, 관계 탐지, 재생(K-water 실데이터) |
+| 필드버스 | 가상 CAN 버스 · 센서/액추에이터 ECU · CAN-IDS · 메시지 인증 · 안전 로직 · ECU 업데이트 거부 | `fieldbus/` | 프레임 수준 시뮬레이션. 게이트웨이는 RTU 에뮬레이터에 붙는다(`attach_field`), 경보는 카탈로그 · Wazuh 룰로 이어진다 |
 | 현장 방어 | 보안 사이드카 (Modbus 프록시) | `modbus/sidecar.py`, `testbed/sidecar_policy.json` | RTU 앞에서 신원 · 역할 · 쓰기 주소 · 값 범위 · 분당 횟수 검사, `/metrics` |
 | 현장 방어 | 게이트웨이 · 허니팟 | `modbus/gateway.py` | 쓰기 기본 거부, 가짜 포트 접촉 시 선제 차단 |
 | 망 | 라우터 (nftables + IDS) | `testbed/router` | 기본 거부, 허용 통로 2개, 포트 스캔 · 쓰기 · IT→OT 이동 탐지, 서버 차단 목록을 방화벽에 반영 |
