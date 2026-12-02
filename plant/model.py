@@ -53,6 +53,7 @@ class Plant:
     out_flow: float = DESIGN_M3H                   # m3/h (송수, FT-1001)
     pump_a_run: bool = True
     pump_b_run: bool = False
+    pump_inhibit: bool = False                     # 안전 로직(fieldbus/safety.py)이 거는 펌프 차단. True 면 수위와 상관없이 원수 펌프 정지
     alum: float = 0.0                              # mg/L (현재 투입 농도)
     lime: float = 0.0
     chlorine_dose: float = 0.0
@@ -101,6 +102,8 @@ class Plant:
         if self.clear_level < 3.0:
             self.pump_a_run = True
         elif self.clear_level > 4.0:
+            self.pump_a_run = False
+        if self.pump_inhibit:
             self.pump_a_run = False
         target_in = DESIGN_M3H if self.pump_a_run else 0.0
         self.flow = lag(self.flow, target_in, dt, 5.0)
