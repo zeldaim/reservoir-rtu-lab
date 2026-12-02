@@ -1,0 +1,60 @@
+# 계획: 필드버스(CAN) 층 + 하드웨어 IDS
+
+상태: **계획만 있다. 코드는 아직 없다.** (2026-12-02 작성) 다른 컴퓨터에서 이어서 하기 위한 인수인계 문서.
+
+## 목적
+지금 프로젝트는 "서버와 망에서 보는 보안"이다. 장치 바로 아래 버스(CAN)에서 보는 보안을 더하고, 반도체 교육에서 배운
+MCU/펌웨어 · Verilog · 센서/전력 내용을 구현한다. 하드웨어는 사지 않고 시뮬레이션으로만 한다.
+같은 구조로 발전소(밸브 · 터빈 ECU)와 차량(속도 · 브레이크 ECU)을 이름만 바꿔 설명한다.
+
+## 구조
+```
+기존:  plant 에뮬레이터 --Modbus--> 사이드카 --> RTU --HTTPS--> 서버 --> 탐지/룰/Wazuh
+추가:  plant 모델 -> [센서ECU · 액추에이터ECU] --CAN--> [게이트웨이 = testbed/rtu_emulator 확장]
+                                    ^
+                              CAN-IDS (Python 기준 + Verilog)
+```
+위쪽(서버 · 탐지 · 대응 · 룰 카탈로그 · Wazuh)은 그대로 재사용한다.
+
+## 새로 만들 것
+| 만들 것 | 연결되는 기존 것 |
+|---|---|
+| `fieldbus/bus.py` 가상 CAN 버스 | `network/policy.json` 에 "필드" 구역 추가, 게이트웨이만 상위로 연결 |
+| `fieldbus/ecu_sensor.py` · `ecu_actuator.py` | `plant/model.py` 값을 CAN 프레임으로 발행 |
+| `fieldbus/can_ids.py` 기준 IDS | `rules/catalog.json` 에 탐지 종류 추가 (CAN_ID_UNKNOWN, CAN_PERIOD_ANOMALY, CAN_FLOOD, CAN_REPLAY - 이름은 제안) |
+| `fieldbus/attack.py` | `testbed/scenarios/` 와 같은 형식 |
+| `hw/can_ids/*.v` + cocotb 시험 | 같은 시험 벡터(`vectors.json`)를 Python 과 Verilog 가 공유, 결과가 다르면 CI 실패 |
+| ATT&CK for ICS 열 | `rules/catalog.json` -> `tools/gen_wazuh_rules.py` 가 룰 생성 |
+
+새 탐지 종류를 카탈로그에 넣으면 `server/tests/test_rule_catalog.py` 가 코드와의 일치를 강제하고 Wazuh 룰이 자동으로 만들어진다.
+
+## 순서 (단계마다 시험이 통과하는 상태로 끝낸다)
+1. 필드 구역 + 가상 버스 + ECU 2개 + 게이트웨이 연동 (정상 데이터가 기존 서버까지 올라간다)
+2. 공격 주입 + Python CAN-IDS + 카탈로그/Wazuh 연결 (포트폴리오 핵심)
+3. Verilog IDS + cocotb + 벡터 공유 CI
+4. 개발문서 새 절(3.55) + 토폴로지 그림 + ATT&CK 매핑
+
+## 확인하지 못한 것 (시작 전에 확인)
+- `firmware/`, `plant/model.py`, `testbed/rtu_emulator` 의 내부 - 연결 지점을 읽고 확정해야 한다.
+- Windows 에서는 `vcan` 을 못 쓴다. Docker Desktop(WSL2) 커널의 `vcan` 지원 여부도 모른다. `python-can` virtual 인터페이스나 메모리 버스를 쓰면 로컬(Windows)과 CI(리눅스)가 같은 코드로 돈다.
+- Wokwi 의 CAN 컨트롤러 지원 범위 (필요할 때만).
+- Verilog 도구(Icarus Verilog / Verilator / cocotb / Yosys)가 새 컴퓨터에 설치되는지.
+
+## 한계로 문서에 쓸 것
+- CAN 시뮬레이션은 프레임 수준 모델이다. 실제 버스의 중재 · 비트 타이밍 · 오류 프레임은 재현하지 않는다.
+- Verilog 는 시뮬레이션과 합성 가능성까지만 주장한다. 실제 FPGA 합성 결과 · 타이밍은 보증하지 않는다.
+- "발전소/차량 보안을 구현했다"가 아니라 "그 환경의 위협 모델을 축소 재현했다"로 쓴다.
+
+## main 에 합치는 기준
+기술적 제약은 없다. 시험 · CI 통과 + 개발문서 갱신이 같이 되면 합친다. 제출 파일은 태그(`submission-2026-11-29`) 기준으로 따로 만든다.
+브랜치: `feat/fieldbus`. 제출(12/8~14) 전에는 1~2단계까지만 현실적이다.
+
+## 다른 컴퓨터에서 이어서 하기
+```
+git clone https://github.com/zeldaim/reservoir-rtu-lab.git
+cd reservoir-rtu-lab
+git checkout feat/fieldbus
+```
+- 환경 준비와 시험 실행은 `docs/REPLICATE.md` 를 따른다.
+- 서버 시험: `cd server && python -m pytest`
+- 룰 생성 일치 확인: `python tools/gen_wazuh_rules.py --check`
