@@ -1,63 +1,301 @@
 {
-  "version": 1,
-  "note": "탐지 룰의 단일 목록. 코드(server/app)와 어긋나면 server/tests/test_rule_catalog.py 가 실패한다. Wazuh 룰은 이 파일에서 tools/gen_wazuh_rules.py 로 생성한다(손으로 고치지 않는다).",
-  "wazuh_id_base": 100100,
-  "rules": [
-    {"id": "RTU-001", "kind": "SLOW_BRUTEFORCE", "title": "느린 PIN 무차별 대입", "emitted_in": "server/app/detect.py",
-     "input": ["FAIL", "LOCKOUT"], "condition": "30분에 PIN 실패 10회 이상, 또는 24시간에 20회 이상 (장치 잠금 기준 60초 5회 아래)",
-     "response": ["NOTIFY"], "wazuh_level": 10},
-    {"id": "RTU-002", "kind": "MODBUS_UNAUTH_WRITE", "title": "비인가 Modbus 쓰기", "emitted_in": "server/app/modbus_detect.py",
-     "input": ["MB_WRITE"], "condition": "최근 10분, 쓰기 허용 목록(MODBUS_WRITERS) 밖 출발지의 쓰기 (기본 목록은 비어 있음 = 쓰기 전부 의심)",
-     "response": ["BLOCK_SOURCE", "SAFE_MODE"], "wazuh_level": 12},
-    {"id": "RTU-003", "kind": "MODBUS_OFFHOURS", "title": "운전 시간 밖 제어 명령", "emitted_in": "server/app/modbus_detect.py",
-     "input": ["MB_WRITE"], "condition": "허용된 출발지의 쓰기가 운전 시간(기본 06~22시, KST) 밖에 발생",
-     "response": ["NOTIFY"], "wazuh_level": 10},
-    {"id": "RTU-004", "kind": "MODBUS_RECON", "title": "Modbus 읽기 정찰", "emitted_in": "server/app/modbus_detect.py",
-     "input": ["MB_OOB"], "condition": "게이트웨이 지도에 없는 주소를 읽는 출발지",
-     "response": ["NOTIFY"], "wazuh_level": 8},
-    {"id": "RTU-005", "kind": "MODBUS_FLOOD", "title": "Modbus 요청 폭주", "emitted_in": "server/app/modbus_detect.py",
-     "input": ["MB_RATE"], "condition": "한 출발지가 1분에 300건(게이트웨이 기본) 초과 요청",
-     "response": ["NOTIFY"], "wazuh_level": 8},
-    {"id": "RTU-006", "kind": "HONEYPOT_HIT", "title": "허니팟 접속", "emitted_in": "server/app/modbus_detect.py",
-     "input": ["HP_HIT"], "condition": "실제 서비스가 없는 허니팟 포트(2323 · 2404 · 44818)에 접속한 출발지 - 접속만으로 탐지",
-     "response": ["BLOCK_SOURCE", "SAFE_MODE"], "wazuh_level": 12},
-    {"id": "RTU-007", "kind": "PORT_SCAN", "title": "포트 스캔", "emitted_in": "server/app/modbus_detect.py",
-     "input": ["NET_SCAN"], "condition": "네트워크 센서가 한 출발지의 짧은 시간 내 여러 포트 연결 시도를 보고",
-     "response": ["BLOCK_SOURCE"], "wazuh_level": 10},
-    {"id": "RTU-008", "kind": "LATERAL_MOVE", "title": "IT→OT 이동 시도", "emitted_in": "server/app/modbus_detect.py",
-     "input": ["NET_LATERAL"], "condition": "허용되지 않은 IT 출발지가 OT 망으로 연결 시도 (방화벽이 막아도 시도 자체를 탐지)",
-     "response": ["BLOCK_SOURCE", "NOTIFY"], "wazuh_level": 12},
-    {"id": "RTU-009", "kind": "POWER_MISMATCH", "title": "발전·양수 계량 불일치", "emitted_in": "server/app/grid.py",
-     "input": ["CONTROL", "METER"], "condition": "METER 보고 전력이 직전 CONTROL 상태(수위 · 밸브 · 펌프 · 인터록)로 계산한 값과 허용 오차 이상 다름",
-     "response": ["SAFE_MODE"], "wazuh_level": 12},
-    {"id": "RTU-010", "kind": "PLANT_SENSOR_TAMPER", "title": "정수장 센서 이상 반복", "emitted_in": "server/app/plant_detect.py",
-     "input": ["PSENS_ERR", "PLANT_JMP"], "condition": "10분에 센서 단선 · 단락 또는 불가능한 변화가 2건 이상 (고장일 수 있어 알림까지)",
-     "response": ["NOTIFY"], "wazuh_level": 10},
-    {"id": "RTU-011", "kind": "PLANT_RELATION_BREAK", "title": "센서 사이 물리 관계 깨짐", "emitted_in": "server/app/plant_detect.py",
-     "input": ["PLANT_REL"], "condition": "5분 안에 정수장 모니터가 센서 관계 깨짐을 보고 (임계값 안이어도 한 센서가 속여졌을 수 있음)",
-     "response": ["SAFE_MODE", "NOTIFY"], "wazuh_level": 12},
-    {"id": "RTU-012", "kind": "PLANT_BASELINE_DEVIATION", "title": "시설 평소 범위 이탈", "emitted_in": "server/app/plant_detect.py",
-     "input": ["PLANT_BASE"], "condition": "5분 안에 정수장 모니터가 시설별 기준선 이탈을 보고 (규정 범위 안이어도 탐지)",
-     "response": ["SAFE_MODE", "NOTIFY"], "wazuh_level": 12},
-    {"id": "RTU-013", "kind": "DEVICE_AUTH_REJECT", "title": "장치 구간 인증 거부", "emitted_in": "server/app/main.py",
-     "input": ["HTTP"], "condition": "장치 사건 전송이 서명 위조 · 재전송 · 오래된 시각 · 알 수 없는 토큰 · 다른 사이트 등으로 거부됨 (사이트 · 이유별 60초에 한 번 기록)",
-     "response": ["NOTIFY"], "wazuh_level": 10},
-    {"id": "RTU-014", "kind": "BOLA_LEAK", "title": "다른 사이트 데이터 유출 (취약 경로)", "emitted_in": "server/app/main.py",
-     "input": ["HTTP"], "condition": "시연용 취약 경로(LAB_VULN_BOLA=1)에서 다른 사이트 운전원이 응답을 받음",
-     "response": [], "wazuh_level": 12},
-    {"id": "RTU-015", "kind": "CROSS_SITE_DENIED", "title": "다른 사이트 접근 시도 (차단됨)", "emitted_in": "server/app/main.py",
-     "input": ["HTTP"], "condition": "운전원이 담당이 아닌 사이트를 조회하려다 403 으로 막힘",
-     "response": [], "wazuh_level": 8},
-    {"id": "RTU-016", "kind": "SHADOW_API_PROBE", "title": "명세에 없는 API 호출", "emitted_in": "server/app/main.py",
-     "input": ["HTTP"], "condition": "/api/ 아래에서 서버가 모르는 (메서드, 경로) 호출이 404 · 405 로 끝남 (같은 경로는 60초에 한 번 기록)",
-     "response": [], "wazuh_level": 6}
-  ],
-  "sensor_events": [
-    {"type": "NET_SCAN", "maps_to": "PORT_SCAN", "emitted_in": "testbed/router/ids.py", "wazuh_level": 8,
-     "description": "네트워크 센서: 포트 스캔 관측"},
-    {"type": "NET_LATERAL", "maps_to": "LATERAL_MOVE", "emitted_in": "testbed/router/ids.py", "wazuh_level": 10,
-     "description": "네트워크 센서: 허용되지 않은 IT→OT 연결 시도 관측"},
-    {"type": "MB_WRITE", "maps_to": "MODBUS_UNAUTH_WRITE", "emitted_in": "testbed/router/ids.py", "wazuh_level": 6,
-     "description": "네트워크 센서: Modbus 쓰기 패킷 관측 (허용 여부는 서버가 판정)"}
-  ]
+ "version": 1,
+ "note": "탐지 룰의 단일 목록. 코드(server/app)와 어긋나면 server/tests/test_rule_catalog.py 가 실패한다. Wazuh 룰은 이 파일에서 tools/gen_wazuh_rules.py 로 생성한다(손으로 고치지 않는다). sensor_events 의 maps_to 가 null 이면 서버 탐지 종류가 아닌 센서 전용 경보다(필드버스 CAN-IDS: 서버는 CAN_ALERT 를 사건으로만 저장하고 탐지 · 자동 대응은 아직 연결하지 않았다). attack_ics = ATT&CK for ICS 기법 번호(매핑은 작성자 판단).",
+ "wazuh_id_base": 100100,
+ "rules": [
+  {
+   "id": "RTU-001",
+   "kind": "SLOW_BRUTEFORCE",
+   "title": "느린 PIN 무차별 대입",
+   "emitted_in": "server/app/detect.py",
+   "input": [
+    "FAIL",
+    "LOCKOUT"
+   ],
+   "condition": "30분에 PIN 실패 10회 이상, 또는 24시간에 20회 이상 (장치 잠금 기준 60초 5회 아래)",
+   "response": [
+    "NOTIFY"
+   ],
+   "wazuh_level": 10
+  },
+  {
+   "id": "RTU-002",
+   "kind": "MODBUS_UNAUTH_WRITE",
+   "title": "비인가 Modbus 쓰기",
+   "emitted_in": "server/app/modbus_detect.py",
+   "input": [
+    "MB_WRITE"
+   ],
+   "condition": "최근 10분, 쓰기 허용 목록(MODBUS_WRITERS) 밖 출발지의 쓰기 (기본 목록은 비어 있음 = 쓰기 전부 의심)",
+   "response": [
+    "BLOCK_SOURCE",
+    "SAFE_MODE"
+   ],
+   "wazuh_level": 12
+  },
+  {
+   "id": "RTU-003",
+   "kind": "MODBUS_OFFHOURS",
+   "title": "운전 시간 밖 제어 명령",
+   "emitted_in": "server/app/modbus_detect.py",
+   "input": [
+    "MB_WRITE"
+   ],
+   "condition": "허용된 출발지의 쓰기가 운전 시간(기본 06~22시, KST) 밖에 발생",
+   "response": [
+    "NOTIFY"
+   ],
+   "wazuh_level": 10
+  },
+  {
+   "id": "RTU-004",
+   "kind": "MODBUS_RECON",
+   "title": "Modbus 읽기 정찰",
+   "emitted_in": "server/app/modbus_detect.py",
+   "input": [
+    "MB_OOB"
+   ],
+   "condition": "게이트웨이 지도에 없는 주소를 읽는 출발지",
+   "response": [
+    "NOTIFY"
+   ],
+   "wazuh_level": 8
+  },
+  {
+   "id": "RTU-005",
+   "kind": "MODBUS_FLOOD",
+   "title": "Modbus 요청 폭주",
+   "emitted_in": "server/app/modbus_detect.py",
+   "input": [
+    "MB_RATE"
+   ],
+   "condition": "한 출발지가 1분에 300건(게이트웨이 기본) 초과 요청",
+   "response": [
+    "NOTIFY"
+   ],
+   "wazuh_level": 8
+  },
+  {
+   "id": "RTU-006",
+   "kind": "HONEYPOT_HIT",
+   "title": "허니팟 접속",
+   "emitted_in": "server/app/modbus_detect.py",
+   "input": [
+    "HP_HIT"
+   ],
+   "condition": "실제 서비스가 없는 허니팟 포트(2323 · 2404 · 44818)에 접속한 출발지 - 접속만으로 탐지",
+   "response": [
+    "BLOCK_SOURCE",
+    "SAFE_MODE"
+   ],
+   "wazuh_level": 12
+  },
+  {
+   "id": "RTU-007",
+   "kind": "PORT_SCAN",
+   "title": "포트 스캔",
+   "emitted_in": "server/app/modbus_detect.py",
+   "input": [
+    "NET_SCAN"
+   ],
+   "condition": "네트워크 센서가 한 출발지의 짧은 시간 내 여러 포트 연결 시도를 보고",
+   "response": [
+    "BLOCK_SOURCE"
+   ],
+   "wazuh_level": 10
+  },
+  {
+   "id": "RTU-008",
+   "kind": "LATERAL_MOVE",
+   "title": "IT→OT 이동 시도",
+   "emitted_in": "server/app/modbus_detect.py",
+   "input": [
+    "NET_LATERAL"
+   ],
+   "condition": "허용되지 않은 IT 출발지가 OT 망으로 연결 시도 (방화벽이 막아도 시도 자체를 탐지)",
+   "response": [
+    "BLOCK_SOURCE",
+    "NOTIFY"
+   ],
+   "wazuh_level": 12
+  },
+  {
+   "id": "RTU-009",
+   "kind": "POWER_MISMATCH",
+   "title": "발전·양수 계량 불일치",
+   "emitted_in": "server/app/grid.py",
+   "input": [
+    "CONTROL",
+    "METER"
+   ],
+   "condition": "METER 보고 전력이 직전 CONTROL 상태(수위 · 밸브 · 펌프 · 인터록)로 계산한 값과 허용 오차 이상 다름",
+   "response": [
+    "SAFE_MODE"
+   ],
+   "wazuh_level": 12
+  },
+  {
+   "id": "RTU-010",
+   "kind": "PLANT_SENSOR_TAMPER",
+   "title": "정수장 센서 이상 반복",
+   "emitted_in": "server/app/plant_detect.py",
+   "input": [
+    "PSENS_ERR",
+    "PLANT_JMP"
+   ],
+   "condition": "10분에 센서 단선 · 단락 또는 불가능한 변화가 2건 이상 (고장일 수 있어 알림까지)",
+   "response": [
+    "NOTIFY"
+   ],
+   "wazuh_level": 10
+  },
+  {
+   "id": "RTU-011",
+   "kind": "PLANT_RELATION_BREAK",
+   "title": "센서 사이 물리 관계 깨짐",
+   "emitted_in": "server/app/plant_detect.py",
+   "input": [
+    "PLANT_REL"
+   ],
+   "condition": "5분 안에 정수장 모니터가 센서 관계 깨짐을 보고 (임계값 안이어도 한 센서가 속여졌을 수 있음)",
+   "response": [
+    "SAFE_MODE",
+    "NOTIFY"
+   ],
+   "wazuh_level": 12
+  },
+  {
+   "id": "RTU-012",
+   "kind": "PLANT_BASELINE_DEVIATION",
+   "title": "시설 평소 범위 이탈",
+   "emitted_in": "server/app/plant_detect.py",
+   "input": [
+    "PLANT_BASE"
+   ],
+   "condition": "5분 안에 정수장 모니터가 시설별 기준선 이탈을 보고 (규정 범위 안이어도 탐지)",
+   "response": [
+    "SAFE_MODE",
+    "NOTIFY"
+   ],
+   "wazuh_level": 12
+  },
+  {
+   "id": "RTU-013",
+   "kind": "DEVICE_AUTH_REJECT",
+   "title": "장치 구간 인증 거부",
+   "emitted_in": "server/app/main.py",
+   "input": [
+    "HTTP"
+   ],
+   "condition": "장치 사건 전송이 서명 위조 · 재전송 · 오래된 시각 · 알 수 없는 토큰 · 다른 사이트 등으로 거부됨 (사이트 · 이유별 60초에 한 번 기록)",
+   "response": [
+    "NOTIFY"
+   ],
+   "wazuh_level": 10
+  },
+  {
+   "id": "RTU-014",
+   "kind": "BOLA_LEAK",
+   "title": "다른 사이트 데이터 유출 (취약 경로)",
+   "emitted_in": "server/app/main.py",
+   "input": [
+    "HTTP"
+   ],
+   "condition": "시연용 취약 경로(LAB_VULN_BOLA=1)에서 다른 사이트 운전원이 응답을 받음",
+   "response": [],
+   "wazuh_level": 12
+  },
+  {
+   "id": "RTU-015",
+   "kind": "CROSS_SITE_DENIED",
+   "title": "다른 사이트 접근 시도 (차단됨)",
+   "emitted_in": "server/app/main.py",
+   "input": [
+    "HTTP"
+   ],
+   "condition": "운전원이 담당이 아닌 사이트를 조회하려다 403 으로 막힘",
+   "response": [],
+   "wazuh_level": 8
+  },
+  {
+   "id": "RTU-016",
+   "kind": "SHADOW_API_PROBE",
+   "title": "명세에 없는 API 호출",
+   "emitted_in": "server/app/main.py",
+   "input": [
+    "HTTP"
+   ],
+   "condition": "/api/ 아래에서 서버가 모르는 (메서드, 경로) 호출이 404 · 405 로 끝남 (같은 경로는 60초에 한 번 기록)",
+   "response": [],
+   "wazuh_level": 6
+  }
+ ],
+ "sensor_events": [
+  {
+   "type": "NET_SCAN",
+   "maps_to": "PORT_SCAN",
+   "emitted_in": "testbed/router/ids.py",
+   "wazuh_level": 8,
+   "description": "네트워크 센서: 포트 스캔 관측"
+  },
+  {
+   "type": "NET_LATERAL",
+   "maps_to": "LATERAL_MOVE",
+   "emitted_in": "testbed/router/ids.py",
+   "wazuh_level": 10,
+   "description": "네트워크 센서: 허용되지 않은 IT→OT 연결 시도 관측"
+  },
+  {
+   "type": "MB_WRITE",
+   "maps_to": "MODBUS_UNAUTH_WRITE",
+   "emitted_in": "testbed/router/ids.py",
+   "wazuh_level": 6,
+   "description": "네트워크 센서: Modbus 쓰기 패킷 관측 (허용 여부는 서버가 판정)"
+  },
+  {
+   "type": "CAN_ID_UNKNOWN",
+   "maps_to": null,
+   "source": "can-ids",
+   "emitted_in": "fieldbus/can_ids.py",
+   "attack_ics": "T0855",
+   "wazuh_level": 10,
+   "description": "필드버스: 허용 목록에 없는 CAN ID 의 프레임 관측"
+  },
+  {
+   "type": "CAN_PERIOD_ANOMALY",
+   "maps_to": null,
+   "source": "can-ids",
+   "emitted_in": "fieldbus/can_ids.py",
+   "attack_ics": "T0856",
+   "wazuh_level": 9,
+   "description": "필드버스: 주기 프레임이 너무 빠르게(끼어든 프레임) 또는 오래 안 옴(침묵)"
+  },
+  {
+   "type": "CAN_FLOOD",
+   "maps_to": null,
+   "source": "can-ids",
+   "emitted_in": "fieldbus/can_ids.py",
+   "attack_ics": "T0814",
+   "wazuh_level": 10,
+   "description": "필드버스: 1초에 허용량보다 많은 프레임 (서비스 거부)"
+  },
+  {
+   "type": "CAN_AUTH_FAIL",
+   "maps_to": null,
+   "source": "can-ids",
+   "emitted_in": "fieldbus/can_ids.py",
+   "attack_ics": "T0856",
+   "wazuh_level": 12,
+   "description": "필드버스: 메시지 인증(MAC)이 틀린 프레임 (위조)"
+  },
+  {
+   "type": "CAN_REPLAY",
+   "maps_to": null,
+   "source": "can-ids",
+   "emitted_in": "fieldbus/can_ids.py",
+   "attack_ics": "T0830",
+   "wazuh_level": 12,
+   "description": "필드버스: MAC 은 맞지만 카운터가 새롭지 않은 프레임 (재전송)"
+  }
+ ]
 }

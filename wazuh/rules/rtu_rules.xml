@@ -133,4 +133,39 @@
     <description>RTU 네트워크 센서: 네트워크 센서: Modbus 쓰기 패킷 관측 (허용 여부는 서버가 판정) (MB_WRITE)</description>
     <group>rtu_sensor,</group>
   </rule>
+  <rule id="100129" level="10">
+    <decoded_as>json</decoded_as>
+    <field name="source">can-ids</field>
+    <field name="type">CAN_ID_UNKNOWN</field>
+    <description>필드버스: 허용 목록에 없는 CAN ID 의 프레임 관측 (CAN_ID_UNKNOWN) T0855</description>
+    <group>rtu_sensor,</group>
+  </rule>
+  <rule id="100130" level="9">
+    <decoded_as>json</decoded_as>
+    <field name="source">can-ids</field>
+    <field name="type">CAN_PERIOD_ANOMALY</field>
+    <description>필드버스: 주기 프레임이 너무 빠르게(끼어든 프레임) 또는 오래 안 옴(침묵) (CAN_PERIOD_ANOMALY) T0856</description>
+    <group>rtu_sensor,</group>
+  </rule>
+  <rule id="100131" level="10">
+    <decoded_as>json</decoded_as>
+    <field name="source">can-ids</field>
+    <field name="type">CAN_FLOOD</field>
+    <description>필드버스: 1초에 허용량보다 많은 프레임 (서비스 거부) (CAN_FLOOD) T0814</description>
+    <group>rtu_sensor,</group>
+  </rule>
+  <rule id="100132" level="12">
+    <decoded_as>json</decoded_as>
+    <field name="source">can-ids</field>
+    <field name="type">CAN_AUTH_FAIL</field>
+    <description>필드버스: 메시지 인증(MAC)이 틀린 프레임 (위조) (CAN_AUTH_FAIL) T0856</description>
+    <group>rtu_sensor,</group>
+  </rule>
+  <rule id="100133" level="12">
+    <decoded_as>json</decoded_as>
+    <field name="source">can-ids</field>
+    <field name="type">CAN_REPLAY</field>
+    <description>필드버스: MAC 은 맞지만 카운터가 새롭지 않은 프레임 (재전송) (CAN_REPLAY) T0830</description>
+    <group>rtu_sensor,</group>
+  </rule>
 </group>

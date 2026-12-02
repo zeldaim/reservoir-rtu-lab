@@ -17,3 +17,8 @@
 {"expect_rule": 100126, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "NET_SCAN", "detail": "sample"}}
 {"expect_rule": 100127, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "NET_LATERAL", "detail": "sample"}}
 {"expect_rule": 100128, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "MB_WRITE", "detail": "sample"}}
+{"expect_rule": 100129, "log": {"ts": 1700000000.0, "source": "can-ids", "type": "CAN_ID_UNKNOWN", "detail": "sample"}}
+{"expect_rule": 100130, "log": {"ts": 1700000000.0, "source": "can-ids", "type": "CAN_PERIOD_ANOMALY", "detail": "sample"}}
+{"expect_rule": 100131, "log": {"ts": 1700000000.0, "source": "can-ids", "type": "CAN_FLOOD", "detail": "sample"}}
+{"expect_rule": 100132, "log": {"ts": 1700000000.0, "source": "can-ids", "type": "CAN_AUTH_FAIL", "detail": "sample"}}
+{"expect_rule": 100133, "log": {"ts": 1700000000.0, "source": "can-ids", "type": "CAN_REPLAY", "detail": "sample"}}
