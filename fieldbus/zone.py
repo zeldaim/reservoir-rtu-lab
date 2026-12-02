@@ -19,9 +19,10 @@ STEP_MS = 50                         # 내부 걸음 (가장 빠른 발행 주�
 
 
 class FieldZone:
-    def __init__(self, report=None, tel_every_ms: int = 30000, seed: int = 1, key: bytes | None = None, ids: bool = False, safety: bool = False, power_check: bool = False):
+    def __init__(self, report=None, tel_every_ms: int = 30000, seed: int = 1, key: bytes | None = None, ids: bool = False, safety: bool = False, power_check: bool = False, bus=None, realtime: bool = False):
         self.plant = Plant()
-        self.bus = VirtualBus()
+        self.bus = bus if bus is not None else VirtualBus()      # SocketCanBus(fieldbus/bus_socketcan.py) 를 넣으면 실제 CAN 소켓 위에서 돈다
+        self.realtime = realtime                                 # True 면 시뮬레이션 시간을 실제 시간에 맞춘다 (밖에서 cansend 로 공격을 넣을 수 있게)
         self.sensor = SensorECU(self.bus, self.plant, seed, key)
         self.safety = None
         if safety:                                          # IDS 와 독립: IDS 없이도 켜진다
@@ -43,7 +44,13 @@ class FieldZone:
     def tick(self, dt_s: float) -> None:
         end = self.now_ms + int(dt_s * 1000)
         while self.now_ms < end:
-            self.now_ms = min(end, self.now_ms + STEP_MS)
+            step = min(end, self.now_ms + STEP_MS) - self.now_ms
+            self.now_ms += step
+            if self.realtime:
+                import time
+                time.sleep(step / 1000)
+            if hasattr(self.bus, "poll"):
+                self.bus.poll(self.now_ms, self.realtime)         # 소켓으로 들어온 외부 프레임 배달
             if self.now_ms % 1000 < STEP_MS:                 # 공정 모델은 1초 해상도
                 if self.safety:
                     self.plant.pump_inhibit = not self.actuator.pump_allowed     # 안전 로직이 펌프를 막는다

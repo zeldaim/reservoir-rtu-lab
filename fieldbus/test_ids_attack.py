@@ -159,3 +159,19 @@ def test_catalog_has_every_can_ids_alert_with_attack_mapping_and_matching_wazuh_
         assert f'"{s["type"]}"' in src and s["attack_ics"].startswith("T0")
         hits = [r for r in xml.iter("rule") if any(f.get("name") == "type" and f.text == s["type"] for f in r.findall("field"))]
         assert len(hits) == 1 and int(hits[0].get("level")) == s["wazuh_level"]
+
+
+def test_known_limit_forgery_injected_exactly_at_half_period_evades_the_period_rule():
+    """한계: 주기 규칙은 '기대 주기의 절반보다 빨리' 온 프레임만 본다. 정상 프레임 정확히 50ms 뒤(주기 100ms 의 절반)에 끼워 넣으면
+    앞뒤 간격이 모두 50ms 라 걸리지 않는다. 인증이 없을 때의 한계이고, 메시지 인증(E1)이 있으면 MAC 으로 잡힌다."""
+    z = FieldZone(ids=True, tel_every_ms=0)
+    z.tick(2.0)
+    last = z.ids.last_seen[codec.ID_LEVEL]
+    z.bus.send(Frame(codec.ID_LEVEL, codec.enc_level(5.5, 104.0, 3.2), last + 50, "attacker"))      # 정확히 절반 지점
+    z.bus.send(Frame(codec.ID_LEVEL, codec.enc_level(3.6, 104.0, 3.2), last + 100, "sensor_ecu"))  # 다음 정상 프레임
+    assert z.ids.alerts == []
+    z2 = FieldZone(ids=True, tel_every_ms=0)
+    z2.tick(2.0)
+    last2 = z2.ids.last_seen[codec.ID_LEVEL]
+    z2.bus.send(Frame(codec.ID_LEVEL, codec.enc_level(5.5, 104.0, 3.2), last2 + 49, "attacker"))    # 1ms 만 일러도 걸린다
+    assert [a["type"] for a in z2.ids.alerts] == ["CAN_PERIOD_ANOMALY"]

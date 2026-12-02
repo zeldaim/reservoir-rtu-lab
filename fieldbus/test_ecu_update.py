@@ -110,10 +110,40 @@ def test_ecu_sbom_lists_every_ecu_source_with_matching_hash():
     comps = json.loads(eu.ecu_sbom("1.0", {}))["components"]
     assert {c["name"] for c in comps} == set(eu.ECU_FILES)
     for c in comps:
-        assert c["hashes"][0]["content"] == hashlib.sha256((ROOT / "fieldbus" / c["name"]).read_bytes()).hexdigest()
+        assert c["hashes"][0]["content"] == hashlib.sha256(eu.lf((ROOT / "fieldbus" / c["name"]).read_bytes())).hexdigest()
 
 
 def test_advisory_file_is_marked_as_demo_and_ids_are_unique():
     raw = json.loads((SBOM_DIR / "advisories.json").read_text(encoding="utf-8"))
     assert "DEMO" in raw["_note"] and all(a["id"].startswith("DEMO-") for a in raw["advisories"])
     assert len({a["id"] for a in raw["advisories"]}) == len(raw["advisories"])
+
+
+# ── SBOM 관리: 저장소의 SBOM 이 소스와 맞는가 · 권고 대조 게이트 ──
+def test_committed_ecu_sbom_matches_the_current_sources():
+    """ECU 소스를 고쳤는데 SBOM 을 다시 만들지 않으면 실패한다: python -m fieldbus.ecu_update sbom"""
+    expect = eu.ecu_sbom(eu.ECU_VERSION, {}, runtime=("cpython", "3.12"))
+    have = eu.lf(eu.ECU_SBOM.read_bytes())
+    assert have == expect, "ECU SBOM 이 소스와 다르다 - python -m fieldbus.ecu_update sbom 으로 다시 만들 것"
+
+
+def test_ecu_sbom_is_deterministic_and_line_ending_independent():
+    a = eu.ecu_sbom("1.0", {}, files={"x.py": b"a\nb\n"})
+    b = eu.ecu_sbom("1.0", {}, files={"x.py": b"a\r\nb\r\n"})
+    assert a == b and b"timestamp" not in a
+
+
+def test_gate_passes_the_ecu_and_python_firmware_sboms_and_fails_the_cpp_one_known():
+    ok_ecu = eu.check_sbom(eu.ECU_SBOM)
+    ok_py = eu.check_sbom(SBOM_DIR / "rtu-py-v2.sbom.cdx.json")
+    cpp = eu.check_sbom(SBOM_DIR / "rtu-cpp.sbom.cdx.json")
+    assert ok_ecu == [] and ok_py == []
+    assert cpp and all("미고정" in p for p in cpp)                 # C++ 원형은 라이브러리 버전이 고정되지 않았다 (알려진 결함)
+
+
+def test_gate_cli_exit_codes(tmp_path, capsys):
+    assert eu.main(["check", str(eu.ECU_SBOM)]) == 0
+    bad = tmp_path / "bad.sbom.cdx.json"
+    bad.write_text(json.dumps({"components": [{"type": "library", "name": "can-stack-lite", "version": "1.0.0"}]}))
+    assert eu.main(["check", str(bad)]) == 1
+    assert "DEMO-2026-0001" in capsys.readouterr().out

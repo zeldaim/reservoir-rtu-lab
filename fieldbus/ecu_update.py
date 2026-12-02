@@ -17,6 +17,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ADVISORIES = ROOT / "supply-chain" / "firmware" / "advisories.json"
+ECU_SBOM = ROOT / "supply-chain" / "firmware" / "fieldbus-ecu.sbom.cdx.json"
+ECU_VERSION = "1.0"
 ECU_FILES = ["bus.py", "codec.py", "secoc.py", "safety.py", "ecu_sensor.py", "ecu_actuator.py", "electrical.py"]
 
 
@@ -50,12 +52,20 @@ def unpinned(components: list[dict]) -> list[str]:
     return [c["name"] for c in components if c.get("type") != "file" and parse_version(c.get("version", "")) is None]
 
 
-def ecu_sbom(version: str, dependencies: dict[str, str], files: dict[str, bytes] | None = None) -> bytes:
-    """ECU 펌웨어 SBOM(CycloneDX). dependencies = {이름: 버전}. files 를 안 주면 fieldbus/ 의 ECU 소스를 읽는다."""
+def lf(data: bytes) -> bytes:
+    """줄바꿈을 LF 로 정규화한다 - Windows 작업 사본(CRLF)과 리눅스 CI(LF)에서 같은 해시가 나오게."""
+    return data.replace(b"\r\n", b"\n")
+
+
+def ecu_sbom(version: str, dependencies: dict[str, str], files: dict[str, bytes] | None = None, runtime: tuple[str, str] | None = None) -> bytes:
+    """ECU 펌웨어 SBOM(CycloneDX). dependencies = {이름: 버전}. files 를 안 주면 fieldbus/ 의 ECU 소스를 읽는다. 시각 · 경로 같은 비결정 값은 넣지 않는다(같은 소스면 같은 SBOM)."""
     if files is None:
         files = {n: (ROOT / "fieldbus" / n).read_bytes() for n in ECU_FILES}
-    comps = [{"type": "file", "bom-ref": f"file:{n}", "name": n, "hashes": [{"alg": "SHA-256", "content": hashlib.sha256(d).hexdigest()}]}
+    comps = [{"type": "file", "bom-ref": f"file:{n}", "name": n, "hashes": [{"alg": "SHA-256", "content": hashlib.sha256(lf(d)).hexdigest()}]}
              for n, d in sorted(files.items())]
+    if runtime:
+        comps.append({"type": "framework", "bom-ref": f"runtime:{runtime[0]}", "name": runtime[0], "version": runtime[1],
+                      "properties": [{"name": "version-evidence", "value": "선언값 (CI 의 setup-python 버전). 실제 ECU 칩의 런타임이 아니다 - 이 ECU 는 파이썬 모델이다"}]})
     comps += [{"type": "library", "bom-ref": f"lib:{n}", "name": n, "version": v} for n, v in sorted(dependencies.items())]
     doc = {"bomFormat": "CycloneDX", "specVersion": "1.5", "version": 1,
            "metadata": {"component": {"type": "firmware", "bom-ref": "app:ecu", "name": "fieldbus-ecu", "version": version}},
@@ -90,3 +100,41 @@ def decide(manifest_bytes: bytes, signature: bytes, sbom_bytes: bytes, current_v
     if strict_unpinned:
         reasons += [f"버전 미고정 구성요소: {n}" for n in unpinned(comps)]
     return not reasons, reasons
+
+
+# ── 명령줄: SBOM 만들기 · 점검 ──
+def write_ecu_sbom(path: Path = ECU_SBOM) -> bytes:
+    data = ecu_sbom(ECU_VERSION, {}, runtime=("cpython", "3.12"))
+    path.write_bytes(data)
+    return data
+
+
+def check_sbom(path: Path, strict_unpinned: bool = True) -> list[str]:
+    """SBOM 의 구성요소를 권고와 대조한다. 문제 목록(비어 있으면 통과)."""
+    comps = json.loads(path.read_bytes())["components"]
+    probs = [f"취약 구성요소: {h['component']} {h['version']} ({h['advisory']}, {h['severity']}, {h['fixed_in']} 이상으로)" for h in find_vulnerable(comps, load_advisories())]
+    if strict_unpinned:
+        probs += [f"버전 미고정 구성요소: {n}" for n in unpinned(comps)]
+    return probs
+
+
+def main(argv: list[str]) -> int:
+    """  python -m fieldbus.ecu_update sbom            ECU SBOM 을 supply-chain/firmware/ 에 쓴다
+      python -m fieldbus.ecu_update check [경로...]  SBOM 들을 권고와 대조 (기본: 저장소의 SBOM 전부). 문제가 있으면 종료 코드 1"""
+    cmd = argv[0] if argv else "check"
+    if cmd == "sbom":
+        write_ecu_sbom()
+        print(f"쓴 파일: {ECU_SBOM.relative_to(ROOT)}")
+        return 0
+    paths = [Path(a) for a in argv[1:]] or sorted((ROOT / "supply-chain" / "firmware").glob("*.sbom.cdx.json"))
+    bad = 0
+    for p in paths:
+        probs = check_sbom(p)
+        print(f"{'FAIL' if probs else 'OK  '} {p.name}" + "".join(f"\n     - {x}" for x in probs))
+        bad += bool(probs)
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    import sys
+    sys.exit(main(sys.argv[1:]))

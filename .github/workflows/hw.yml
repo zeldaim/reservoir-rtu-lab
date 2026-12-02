@@ -23,3 +23,17 @@ jobs:
       - run: python hw/can_ids/gen_vectors.py --check
       - run: python -m pytest hw/can_ids/test_hw.py -q
       - run: cd hw/can_ids && make
+  socketcan:
+    # 리눅스 SocketCAN(vcan0) 위 필드버스 시험. 주의: 이 작업도 Actions 에서 아직 실행해 보지 않았다 (로컬 WSL2 Ubuntu 에서는 통과).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y linux-modules-extra-$(uname -r) can-utils
+      - run: sudo modprobe vcan && sudo ip link add dev vcan0 type vcan && sudo ip link set vcan0 mtu 72 && sudo ip link set up vcan0
+      - run: pip install pytest python-can
+      - run: REQUIRE_VCAN=1 python -m pytest fieldbus/test_socketcan.py -q
