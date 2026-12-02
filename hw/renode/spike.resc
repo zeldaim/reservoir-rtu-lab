@@ -1,0 +1,11 @@
+using sysbus
+$bin=@https://dl.antmicro.com/projects/renode/nucleo_h743zi--zephyr-samples-net-sockets-can.elf-s_2243040-d8ba11b258437935c3880cf3e162f448f55c6f17
+mach create "nucleo_h743zi"
+include @platforms/boards/nucleo_h753zi.repl
+sysbus LoadELF $bin
+emulation CreateCANHub "canHub"
+connector Connect fdcan1 canHub
+machine CreateSocketCANBridge "socketcan"
+connector Connect socketcan canHub
+emulation RunFor "00:00:20"
+quit
