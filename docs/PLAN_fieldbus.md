@@ -16,6 +16,41 @@ MCU/펌웨어 · Verilog · 센서/전력 내용을 구현한다. 하드웨어�
 ```
 위쪽(서버 · 탐지 · 대응 · 룰 카탈로그 · Wazuh)은 그대로 재사용한다.
 
+## 토폴로지 (계획 - 아직 만들지 않은 구성. 기존 토폴로지 그림은 docs/img/topology_*.svg)
+GitHub 에서 그림으로 보인다. 점선 = 새로 추가할 부분.
+```mermaid
+flowchart LR
+  subgraph FIELD["필드 구역 (신규, 가상 CAN)"]
+    S["센서 ECU<br/>수위 · 전력"]
+    A["액추에이터 ECU<br/>밸브 · 차단기"]
+    BUS(("가상 CAN 버스"))
+    ATK["공격 주입<br/>스푸핑 · 재전송 · 플러딩"]
+    HW["CAN-IDS<br/>Python 기준 + Verilog"]
+    S --- BUS
+    A --- BUS
+    ATK -.-> BUS
+    BUS -.-> HW
+  end
+  subgraph OT["OT 구역 (기존)"]
+    GW["게이트웨이 = RTU 에뮬레이터<br/>(CAN 수신 확장)"]
+    SC["Modbus 사이드카"]
+    PL["플랜트 에뮬레이터"]
+  end
+  subgraph IT["IT/관제 구역 (기존)"]
+    SV["FastAPI 서버<br/>탐지 · 자동 대응"]
+    CAT["rules/catalog.json"]
+    WZ["Wazuh 룰 (자동 생성)"]
+  end
+  PL -. "값 발행" .-> S
+  BUS --> GW
+  GW --> SC
+  SC --> SV
+  HW -. "탐지 JSON" .-> SV
+  SV --> CAT --> WZ
+```
+- 필드 구역은 `network/policy.json` 에 새 구역으로 추가하고, 게이트웨이만 상위 구역과 연결한다.
+- 실선은 기존 경로를 그대로 쓰는 부분, 점선은 신규 구현이다.
+
 ## 새로 만들 것
 | 만들 것 | 연결되는 기존 것 |
 |---|---|
