@@ -1,5 +1,5 @@
 # 하드웨어(Verilog) 시험: Yosys 합성 + 게이트 넷리스트 시뮬레이션 + cocotb(Icarus) RTL 시뮬레이션. 같은 vectors.json 으로 파이썬 기준과 대조한다.
-# 주의: 이 워크플로는 작성만 했고 GitHub Actions 에서 아직 실행해 보지 않았다 (로컬 PC 에 Icarus · cocotb 없음). 첫 실행 결과를 확인할 것.
+# 2026-12-03 Actions 에서 통과 확인 (hw · socketcan 두 작업). 로컬 PC 에는 Icarus · cocotb 가 없어 이 워크플로가 RTL 시뮬레이션의 유일한 실행처다.
 name: hw
 on:
   push:
@@ -24,7 +24,7 @@ jobs:
       - run: python -m pytest hw/can_ids/test_hw.py -q
       - run: cd hw/can_ids && make
   socketcan:
-    # 리눅스 SocketCAN(vcan0) 위 필드버스 시험. 주의: 이 작업도 Actions 에서 아직 실행해 보지 않았다 (로컬 WSL2 Ubuntu 에서는 통과).
+    # 리눅스 SocketCAN(vcan0) 위 필드버스 시험 (WSL2 Ubuntu 와 Actions 모두 통과).
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
