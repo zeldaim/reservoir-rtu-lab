@@ -8,3 +8,4 @@ numpy
 scikit-learn
 cryptography
 paho-mqtt
+yowasp-yosys==0.71.0.0.post1285    # hw/ 합성 시험 (Verilog -> 넷리스트). WebAssembly 판이라 별도 설치가 없다

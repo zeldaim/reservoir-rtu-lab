@@ -1,6 +1,6 @@
 # 계획: 필드버스(CAN) 층 + 하드웨어 IDS
 
-상태: **MVP 1~5단계 구현 완료(시험 통과, 2026-12-02). 6단계(Verilog) 이후는 하지 않았다.** 단계별 시험 로그: `docs/test_logs/phase-N.txt`, 태그 `phase-N-complete`, 결과 요약은 개발 문서 3.55. 1단계는 가상 CAN 프레임 수준 시뮬레이션이며 실제 장비 검증이 아니다. (2026-12-02 작성) 다른 컴퓨터에서 이어서 하기 위한 인수인계 문서.
+상태: **1~8단계 구현 완료(시험 통과, 2026-12-02). E6 · E8 은 하지 않았다. 단, 6단계의 cocotb(RTL) 시험은 이 PC 에 도구가 없어 로컬 미실행(CI 용으로만 작성)이다.** 단계별 시험 로그: `docs/test_logs/phase-N.txt`, 태그 `phase-N-complete`, 결과 요약은 개발 문서 3.55. 1단계는 가상 CAN 프레임 수준 시뮬레이션이며 실제 장비 검증이 아니다. (2026-12-02 작성) 다른 컴퓨터에서 이어서 하기 위한 인수인계 문서.
 
 ## 목적
 지금 프로젝트는 "서버와 망에서 보는 보안"이다. 장치 바로 아래 버스(CAN)에서 보는 보안을 더하고, 반도체 교육에서 배운
@@ -71,9 +71,9 @@ flowchart LR
 4. **[완료]** 펌웨어 SBOM + 취약 버전 업데이트 거부 (S3) - 기존 `supply-chain/` 재사용이라 싸다
 5. **[완료]** 개발문서 새 절(3.55) + 토폴로지 그림 + ATT&CK 매핑
 **그 다음 (시간이 남을 때)**
-6. Verilog CAN-IDS + 하드웨어 인터록 + cocotb + 벡터 공유 CI
-7. Secure Boot + 롤백 방지 (E4)
-8. FreeRTOS 태스크 구조 (E5), 합성 가능성 검사(Yosys)
+6. **[완료]** Verilog CAN-IDS + 하드웨어 인터록 + cocotb + 벡터 공유 CI
+7. **[완료]** Secure Boot + 롤백 방지 (E4)
+8. **[완료(모델)]** FreeRTOS 태스크 구조 (E5), 합성 가능성 검사(Yosys)
 
 ## 외부 제안 검토 (2026-12-02)
 다른 AI 가 낸 "8개 영역 + 8단계" 제안을 읽고 판단한 결과. 항목은 대부분 유효하지만 그대로 채택하지 않는다.
@@ -124,7 +124,7 @@ flowchart LR
 - **플랜트는 발전소가 아니라 정수장 모델**이다(`plant/model.py`, 센서 19개, `plant/regmap.py` 가 Modbus 레지스터 지도). 전력 모델은 새로 만든다 - 펌프 모터 전류 · 소비전력(원수 펌프 P-101, 송수 펌프 P-1001)이 자연스럽다.
 - 센서 값이 장치로 들어오는 기존 경로: `plant/rtu_feed.py`(RTU 가 보낸 PLANT_TEL 3개 태그를 에뮬레이터에 반영). 필드버스는 이 앞단(센서 -> ECU -> CAN -> 게이트웨이)에 끼운다.
 - **새 시험은 `tools/run_all_tests.py` 의 `SUITES` 에 등록해야** CI(`--strict`)가 돌린다. 등록 안 하면 조용히 빠진다.
-- 이 PC(2026-12-02)에는 Icarus Verilog · Verilator · Yosys 가 없다. Verilog 단계는 다른 컴퓨터나 CI 에서 한다.
+- 이 PC(2026-12-02)에는 Icarus Verilog · Verilator 가 없다. Yosys 는 `pip install yowasp-yosys`(WebAssembly 판)로 쓸 수 있어 합성 + 넷리스트 시뮬레이션은 로컬에서 돌렸고, RTL 시뮬레이션(cocotb)만 CI 용이다.
 
 ## 시작하는 법
 1. `git clone https://github.com/zeldaim/reservoir-rtu-lab.git && cd reservoir-rtu-lab && git checkout feat/fieldbus`

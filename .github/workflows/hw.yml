@@ -1,0 +1,25 @@
+# 하드웨어(Verilog) 시험: Yosys 합성 + 게이트 넷리스트 시뮬레이션 + cocotb(Icarus) RTL 시뮬레이션. 같은 vectors.json 으로 파이썬 기준과 대조한다.
+# 주의: 이 워크플로는 작성만 했고 GitHub Actions 에서 아직 실행해 보지 않았다 (로컬 PC 에 Icarus · cocotb 없음). 첫 실행 결과를 확인할 것.
+name: hw
+on:
+  push:
+    paths: ["hw/**", "fieldbus/**", ".github/workflows/hw.yml"]
+  pull_request:
+    paths: ["hw/**", "fieldbus/**", ".github/workflows/hw.yml"]
+permissions:
+  contents: read
+jobs:
+  hw:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - run: pip install pytest yowasp-yosys cocotb
+      - run: python hw/can_ids/gen_vectors.py --check
+      - run: python -m pytest hw/can_ids/test_hw.py -q
+      - run: cd hw/can_ids && make
