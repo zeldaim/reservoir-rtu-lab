@@ -22,6 +22,7 @@ class FieldGateway:
         self.rx = secoc.Receiver(key) if key else None
         self.tx = secoc.Sender(key) if key else None
         self.rejected = 0                                # 인증 실패로 버린 프레임 수
+        self.observers = []                              # 값이 갱신될 때마다 observer(can_id, t_ms) 를 부른다 (수동 검사기용)
         self.report = report or (lambda etype, detail: None)
         self.tel_every_ms = tel_every_ms
         self.values: dict = {}
@@ -40,6 +41,8 @@ class FieldGateway:
         if dec and len(data) >= 2:
             self.values[frame.can_id] = dec(data)
             self.seen_at[frame.can_id] = frame.t_ms
+            for ob in self.observers:
+                ob(frame.can_id, frame.t_ms)
 
     def command(self, valve: bool, pump: bool, now_ms: int) -> None:
         d = codec.enc_onoff(valve, pump)

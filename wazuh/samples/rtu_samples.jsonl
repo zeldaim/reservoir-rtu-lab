@@ -22,3 +22,4 @@
 {"expect_rule": 100131, "log": {"ts": 1700000000.0, "source": "can-ids", "type": "CAN_FLOOD", "detail": "sample"}}
 {"expect_rule": 100132, "log": {"ts": 1700000000.0, "source": "can-ids", "type": "CAN_AUTH_FAIL", "detail": "sample"}}
 {"expect_rule": 100133, "log": {"ts": 1700000000.0, "source": "can-ids", "type": "CAN_REPLAY", "detail": "sample"}}
+{"expect_rule": 100134, "log": {"ts": 1700000000.0, "source": "field-gw", "type": "FIELD_POWER_ANOMALY", "detail": "sample"}}
