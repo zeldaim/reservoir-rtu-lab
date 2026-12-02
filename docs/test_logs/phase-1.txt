@@ -1,0 +1,14 @@
+firmware      OK    통과 117 실패  0 ( 44.6s) 
+modbus        OK    통과  61 실패  0 ( 12.1s) 
+plant         OK    통과  45 실패  0 (  1.3s) 
+network       OK    통과  10 실패  0 (  0.8s) 
+supply-chain  OK    통과   4 실패  0 (  0.4s) 
+smartgrid     OK    통과  14 실패  0 (  0.4s) 
+testbed       OK    통과  19 실패  0 (  2.2s) 
+fieldbus      OK    통과  11 실패  0 (  0.4s) 
+calling       OK    통과   3 실패  0 (  0.7s) 
+kernel        OK    통과   5 실패  0 (  0.4s) 
+locks         OK    통과   3 실패  0 (  0.4s) 
+reports       OK    통과   6 실패  0 (  0.4s) 
+
+합계: 통과 298개

@@ -1,0 +1,38 @@
+"""필드 구역 한 묶음: 정수장 모델 + 가상 버스 + 센서 ECU + 액추에이터 ECU + 게이트웨이. tick 에 시간을 넣어 돌린다."""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from plant.model import Plant  # noqa: E402
+
+from .bus import VirtualBus  # noqa: E402
+from .ecu_actuator import ActuatorECU  # noqa: E402
+from .ecu_sensor import SensorECU  # noqa: E402
+from .gateway import FieldGateway  # noqa: E402
+
+STEP_MS = 50                         # 내부 걸음 (가장 빠른 발행 주기 100ms 보다 짧게)
+
+
+class FieldZone:
+    def __init__(self, report=None, tel_every_ms: int = 30000, seed: int = 1):
+        self.plant = Plant()
+        self.bus = VirtualBus()
+        self.sensor = SensorECU(self.bus, self.plant, seed)
+        self.actuator = ActuatorECU(self.bus)
+        self.gateway = FieldGateway(self.bus, report, tel_every_ms)
+        self.now_ms = 0
+
+    def tick(self, dt_s: float) -> None:
+        end = self.now_ms + int(dt_s * 1000)
+        while self.now_ms < end:
+            self.now_ms = min(end, self.now_ms + STEP_MS)
+            if self.now_ms % 1000 < STEP_MS:                 # 공정 모델은 1초 해상도
+                self.plant.step(1.0)
+            self.sensor.tick(self.now_ms)
+            self.actuator.tick(self.now_ms)
+            self.gateway.tick(self.now_ms)

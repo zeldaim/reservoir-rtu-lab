@@ -83,6 +83,9 @@ def nft(policy: dict) -> str:
             out.append(f"    # {c['id']} 거부: {c['from']} -> {c['to']}  ({c['why'][:50]})")
             continue
         zf, zt = zone_of(policy, c["from"]).lower(), zone_of(policy, c["to"]).lower()
+        if c["proto"] == "can":                                   # IP 가 아닌 필드버스 - nftables 규칙이 없다 (구역 분리는 게이트웨이가 유일한 연결로 맡는다)
+            out.append(f"    # {c['id']} CAN: {c['from']}->{c['to']} (nftables 대상 아님)")
+            continue
         out.append(f"    ip saddr @{zf}_addrs ip daddr @{zt}_addrs {c['proto']} dport {c['port']} ct state new accept   # {c['id']} {c['from']}->{c['to']}")
     out += ['    log prefix "zones-drop " counter drop', "  }", "}"]
     return "\n".join(out)

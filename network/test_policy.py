@@ -55,7 +55,7 @@ def test_ot_initiates_toward_it_never_the_reverse(policy):
 def test_nft_ruleset_is_default_drop_and_one_rule_per_allowed_conduit(policy):
     text = render.nft(policy)
     assert "policy drop" in text and "ct state established,related accept" in text
-    n_allowed = sum(1 for c in policy["conduits"] if c["dir"] != "none")
+    n_allowed = sum(1 for c in policy["conduits"] if c["dir"] != "none" and c["proto"] != "can")
     assert len(re.findall(r"ct state new accept", text)) == n_allowed
     for c in policy["conduits"]:
         if c["dir"] == "none":

@@ -3,6 +3,7 @@
   "default": "deny",
   "zones": {
     "OT_FIELD":   {"level": 0, "desc": "현장 장치 (RTU: ESP32 · 센서 · 밸브 · 펌프). 물리 공정을 직접 제어한다", "members": ["rtu"]},
+    "FIELD_BUS":  {"level": 0, "desc": "필드버스 구역 (가상 CAN: 센서 ECU · 액추에이터 ECU). 게이트웨이(rtu)만 상위와 연결한다 - 시뮬레이션", "members": ["sensor_ecu", "actuator_ecu"]},
     "OT_CONTROL": {"level": 2, "desc": "OT 감시 · 제어 구역 (Modbus 게이트웨이 · 허니팟 · SCADA). 인증 없는 산업 프로토콜은 이 안에만 둔다", "members": ["modbus_gw", "honeypot", "scada"]},
     "DMZ":        {"level": 3, "desc": "비무장지대. IT 와 OT 사이 · 인터넷과 서버 사이의 중계만 한다 (역방향 프록시, 터널). 업무 데이터를 저장하지 않는다", "members": ["nginx", "tunnel"]},
     "IT":         {"level": 4, "desc": "관제 서버 구역 (API · DB · AI 보고서 · 스마트그리드 연계 · 운전원 PC)", "members": ["api", "db", "llm_local", "grid_bridge", "operator_pc"]},
@@ -22,11 +23,14 @@
     {"id": "C10", "from": "api", "to": "grid_bridge", "proto": "tcp", "port": 5000, "dir": "out-only", "auth": "없음(스마트그리드 스택에 인증 없음 - 3.14)", "why": "RTU 상태를 스마트그리드 모사 스택에 전달한다", "impl": "구현 - smartgrid/bridge.py (127.0.0.1)"},
     {"id": "C11", "from": "internet", "to": "api", "proto": "tcp", "port": 0, "dir": "none", "auth": "-", "why": "인터넷에서 서버 API 로 직접 오는 길은 없다 (터널 → nginx 만)", "impl": "통로 없음 (거부)"},
     {"id": "C12", "from": "internet", "to": "modbus_gw", "proto": "tcp", "port": 0, "dir": "none", "auth": "-", "why": "인터넷에서 Modbus · 허니팟 포트로 오는 길은 없다 (게이트웨이는 127.0.0.1 바인딩)", "impl": "통로 없음 (거부)"},
-    {"id": "C13", "from": "internet", "to": "rtu", "proto": "tcp", "port": 0, "dir": "none", "auth": "-", "why": "현장 장치로 들어오는 연결은 없다 (장치는 인바운드 서비스를 열지 않는다)", "impl": "통로 없음 (거부)"}
+    {"id": "C13", "from": "internet", "to": "rtu", "proto": "tcp", "port": 0, "dir": "none", "auth": "-", "why": "현장 장치로 들어오는 연결은 없다 (장치는 인바운드 서비스를 열지 않는다)", "impl": "통로 없음 (거부)"},
+    {"id": "C14", "from": "sensor_ecu", "to": "rtu", "proto": "can", "port": 0, "dir": "out-only", "auth": "없음(CAN 의 한계) - 1단계는 인증 없음, 메시지 인증은 2단계(E1)", "why": "센서 ECU 가 수위 · 유량 · 압력 · 펌프 전력을 CAN 프레임으로 게이트웨이(rtu)에 발행한다", "impl": "구현(시뮬레이션) - fieldbus/ecu_sensor.py · gateway.py"},
+    {"id": "C15", "from": "rtu", "to": "actuator_ecu", "proto": "can", "port": 0, "dir": "out-only", "auth": "없음(CAN 의 한계) - 메시지 인증은 2단계(E1)", "why": "게이트웨이가 밸브 · 펌프 명령을 액추에이터 ECU 에 보낸다", "impl": "구현(시뮬레이션) - fieldbus/gateway.py command()"}
   ],
   "must_deny": [
     {"from": "internet", "to": "api"}, {"from": "internet", "to": "db"}, {"from": "internet", "to": "modbus_gw"}, {"from": "internet", "to": "rtu"},
     {"from": "tunnel", "to": "api"}, {"from": "api", "to": "rtu"}, {"from": "api", "to": "modbus_gw"}, {"from": "operator_pc", "to": "modbus_gw"},
-    {"from": "rtu", "to": "api"}, {"from": "rtu", "to": "modbus_gw"}, {"from": "scada", "to": "api"}
+    {"from": "rtu", "to": "api"}, {"from": "rtu", "to": "modbus_gw"}, {"from": "scada", "to": "api"},
+    {"from": "internet", "to": "sensor_ecu"}, {"from": "internet", "to": "actuator_ecu"}, {"from": "modbus_gw", "to": "sensor_ecu"}, {"from": "modbus_gw", "to": "actuator_ecu"}, {"from": "api", "to": "actuator_ecu"}
   ]
 }

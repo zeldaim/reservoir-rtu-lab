@@ -74,6 +74,12 @@ class RtuEmulator:
         self.slave.setValues(3, 0, list(DEFAULT_SP))
         self._last_rx: dict[tuple[str, bool], float] = {}
         self._state_at: int | None = None
+        self.field = None                                         # 필드버스 구역(fieldbus.zone.FieldZone) - 연결하면 게이트웨이 역할도 한다
+
+    def attach_field(self, zone) -> None:
+        """필드 구역을 붙인다. 구역의 FIELD_TEL 사건이 이 RTU 의 보고 경로로 나간다."""
+        self.field = zone
+        zone.gateway.report = lambda t, d: self.report(t, d)
 
     # ── 판단 로직 어댑터(_Fx)가 부르는 것들 ──
     def log(self, etype, detail):
@@ -133,6 +139,8 @@ class RtuEmulator:
     def tick(self, dt_s: float, now_ms: int):
         """물리를 dt_s 만큼 진행하고 판단 로직을 한 번 돌린다."""
         self.now_ms = now_ms
+        if self.field is not None:
+            self.field.tick(dt_s)
         self._sync_in()
         # 물리: 펌프 +2.0 cm/s · 밸브 -1.5 cm/s · 기본 소비 -0.2 cm/s. 모터는 펌프가 돌면 55도 쪽으로 데워지고 아니면 25도 쪽으로 식는다 (정상 운전에서는 인터록 70도에 안 닿는다)
         d = (2.0 if self.pump else 0.0) - (1.5 if self.valve else 0.0) - 0.2
