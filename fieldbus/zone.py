@@ -19,12 +19,16 @@ STEP_MS = 50                         # 내부 걸음 (가장 빠른 발행 주�
 
 
 class FieldZone:
-    def __init__(self, report=None, tel_every_ms: int = 30000, seed: int = 1, key: bytes | None = None, ids: bool = False):
+    def __init__(self, report=None, tel_every_ms: int = 30000, seed: int = 1, key: bytes | None = None, ids: bool = False, safety: bool = False):
         self.plant = Plant()
         self.bus = VirtualBus()
         self.sensor = SensorECU(self.bus, self.plant, seed, key)
-        self.actuator = ActuatorECU(self.bus, key)
-        self.gateway = FieldGateway(self.bus, report, tel_every_ms, key)
+        self.safety = None
+        if safety:                                          # IDS 와 독립: IDS 없이도 켜진다
+            from .safety import SafetyLogic
+            self.safety = SafetyLogic(report=lambda t, d: self.gateway.report(t, d))
+        self.actuator = ActuatorECU(self.bus, key, self.safety)
+        self.gateway = FieldGateway(self.bus, report, tel_every_ms, key, keepalive_ms=1000 if safety else 0)
         self.key = key
         self.ids = None
         if ids:                                              # IDS 는 버스를 엿보는 수동 탭이다 - 제어 경로 밖
@@ -37,6 +41,8 @@ class FieldZone:
         while self.now_ms < end:
             self.now_ms = min(end, self.now_ms + STEP_MS)
             if self.now_ms % 1000 < STEP_MS:                 # 공정 모델은 1초 해상도
+                if self.safety:
+                    self.plant.pump_inhibit = not self.actuator.pump_allowed     # 안전 로직이 펌프를 막는다
                 self.plant.step(1.0)
             self.sensor.tick(self.now_ms)
             self.actuator.tick(self.now_ms)

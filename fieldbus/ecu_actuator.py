@@ -13,8 +13,11 @@ PERIOD_MS = 500
 class ActuatorECU:
     name = "actuator_ecu"
 
-    def __init__(self, bus: VirtualBus, key: bytes | None = None):
+    def __init__(self, bus: VirtualBus, key: bytes | None = None, safety=None):
         self.bus = bus
+        self.safety = safety                              # SafetyLogic 또는 None(1~2단계 동작 그대로)
+        self.pump_allowed = True
+        self.valve_allowed = True
         self.rx = secoc.Receiver(key) if key else None
         self.tx = secoc.Sender(key) if key else None
         self.rejected = 0
@@ -23,7 +26,22 @@ class ActuatorECU:
         self._next = 0
         bus.attach(self)
 
+    def _sensor_frame(self, frame: Frame) -> None:
+        data = frame.data
+        if self.rx:                                       # 안전 로직의 입력도 인증된 프레임만 쓴다 (위조 입력으로 인터락이 속지 않게)
+            data, _why = self.rx.verify(frame.can_id, frame.data)
+            if data is None:
+                return
+        if frame.can_id == codec.ID_LEVEL:
+            v = codec.dec_level(data)
+            self.safety.feed(frame.t_ms, level_m=v["level_m"], pressure_bar=v["pressure_bar"])
+        elif frame.can_id == codec.ID_POWER:
+            self.safety.feed(frame.t_ms, amps=codec.dec_power(data)["amps"])
+
     def on_frame(self, frame: Frame) -> None:
+        if self.safety and frame.can_id in (codec.ID_LEVEL, codec.ID_POWER):
+            self._sensor_frame(frame)
+            return
         if frame.can_id != codec.ID_CMD:
             return
         data = frame.data
@@ -32,11 +50,20 @@ class ActuatorECU:
             if data is None:
                 self.rejected += 1
                 return
+        if self.safety:
+            self.safety.on_command_ok(frame.t_ms)             # 유효한 명령이 왔다 = 와치독 갱신
         if len(data) >= 2:
             c = codec.dec_onoff(data)
             self.valve, self.pump = c["valve"], c["pump"]
 
     def tick(self, now_ms: int) -> None:
+        if self.safety:
+            r = self.safety.evaluate(now_ms)
+            self.pump_allowed, self.valve_allowed = r["pump_allowed"], r["valve_allowed"]
+            if not self.pump_allowed:
+                self.pump = False                         # 안전 상태: 명령이 뭐든 펌프는 꺼진다
+            if not self.valve_allowed:
+                self.valve = False
         if now_ms >= self._next:
             self._next = now_ms + PERIOD_MS
             d = codec.enc_onoff(self.valve, self.pump)

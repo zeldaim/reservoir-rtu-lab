@@ -15,8 +15,10 @@ STALE_MS = 2000                       # 이보다 오래된 값은 보고에 '-'
 class FieldGateway:
     name = "gateway"
 
-    def __init__(self, bus: VirtualBus, report=None, tel_every_ms: int = TEL_EVERY_MS, key: bytes | None = None):
+    def __init__(self, bus: VirtualBus, report=None, tel_every_ms: int = TEL_EVERY_MS, key: bytes | None = None, keepalive_ms: int = 0):
         self.bus = bus
+        self.keepalive_ms = keepalive_ms                 # >0 이면 이 주기로 '운전 허용' 명령을 보낸다 (액추에이터 와치독 갱신)
+        self._next_keepalive = 0
         self.rx = secoc.Receiver(key) if key else None
         self.tx = secoc.Sender(key) if key else None
         self.rejected = 0                                # 인증 실패로 버린 프레임 수
@@ -51,6 +53,9 @@ class FieldGateway:
         return (f"L{lv['level_m']:.2f} " if lv else "L- ") + (f"I{pw['amps']:.1f}" if pw else "I-")
 
     def tick(self, now_ms: int) -> None:
+        if self.keepalive_ms > 0 and now_ms >= self._next_keepalive:
+            self._next_keepalive = now_ms + self.keepalive_ms
+            self.command(False, True, now_ms)
         if now_ms >= self._next_tel and self.tel_every_ms > 0:
             self._next_tel = now_ms + self.tel_every_ms
             self.report("FIELD_TEL", self.telemetry(now_ms)[:31])
