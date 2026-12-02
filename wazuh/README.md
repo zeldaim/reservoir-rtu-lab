@@ -1,0 +1,38 @@
+# Wazuh 룰 (자동 생성)
+
+`rules/catalog.json`(탐지 룰의 단일 목록)에서 `tools/gen_wazuh_rules.py` 가 만든다. **손으로 고치지 않는다** — 탐지 코드를 바꾸면 카탈로그를, 카탈로그를 바꾸면 이 파일을 다시 만든다.
+
+```
+python tools/gen_wazuh_rules.py            # wazuh/rules/rtu_rules.xml · wazuh/samples/rtu_samples.jsonl 다시 만들기
+python tools/gen_wazuh_rules.py --check    # 저장소 파일이 카탈로그와 같은지 (다르면 종료 코드 1)
+cd server && python -m pytest tests/test_rule_catalog.py
+```
+
+## 무엇이 들어 있나
+| 파일 | 내용 |
+|---|---|
+| `rules/rtu_rules.xml` | 서버 탐지 16개(`rtu-server` 로그, 룰 번호 100100~) + 네트워크 센서 3개(`ot-ids` 로그) |
+| `samples/rtu_samples.jsonl` | 룰마다 로그 한 줄과 기대하는 룰 번호 (`wazuh-logtest` 용) |
+
+## 로그 원본 (둘 다 JSON 한 줄)
+- **서버 탐지**: 환경변수 `DETECTION_LOG=/var/log/rtu/detections.json` 을 주면 서버가 탐지를 저장할 때마다 한 줄 덧붙인다(`server/app/store.py`). 안 주면 아무것도 안 쓴다.
+- **네트워크 센서**: `testbed/router/ids.py` 가 `EVENT_LOG`(기본 `/var/log/ot-ids/events.json`)에 쓴다.
+
+## Wazuh 에 붙이는 방법 (에이전트가 로그 파일이 있는 호스트에서)
+1. 에이전트 `ossec.conf` 에 로그 파일을 읽게 한다.
+```xml
+<localfile>
+  <log_format>json</log_format>
+  <location>/var/log/rtu/detections.json</location>
+</localfile>
+<localfile>
+  <log_format>json</log_format>
+  <location>/var/log/ot-ids/events.json</location>
+</localfile>
+```
+2. 매니저의 `/var/ossec/etc/rules/` 에 `rtu_rules.xml` 을 복사하고 `systemctl restart wazuh-manager`.
+3. 확인: 매니저에서 `/var/ossec/bin/wazuh-logtest` 를 실행하고 `samples/rtu_samples.jsonl` 의 `log` 값을 한 줄씩 붙여 넣어 룰 번호(`expect_rule`)가 나오는지 본다.
+
+## 확인한 것과 못 한 것 (숨기지 않는다)
+- **한 것**: 생성된 XML 이 올바른 형식이고 룰 번호가 겹치지 않는다. 서버가 **실제로 쓰는** 로그 줄(카탈로그의 16종 모두)과 센서 샘플이 자기 룰 하나에만 맞는다 — 이 확인은 Wazuh 가 아니라 `decoded_as=json` + `field` 일치를 파이썬으로 흉내 낸 것이다(`server/tests/test_rule_catalog.py`). 카탈로그가 코드와 어긋나면 시험이 실패한다.
+- **못 한 것**: 실제 Wazuh 매니저에서 `wazuh-logtest` 를 돌려 보지 못했다. 룰 레벨(6~12)은 대응 강도에 맞춘 내 판단이지 검증된 기준이 아니다. 네트워크 센서 로그는 컨테이너 안 경로라 에이전트와 같은 호스트로 옮겨야 읽힌다. 알림을 Slack 으로 보내는 부분(`wazuh-slack-alertbot`)과의 연결은 하지 않았다.
