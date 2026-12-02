@@ -296,6 +296,15 @@
    "attack_ics": "T0830",
    "wazuh_level": 12,
    "description": "필드버스: MAC 은 맞지만 카운터가 새롭지 않은 프레임 (재전송)"
+  },
+  {
+   "type": "FIELD_POWER_ANOMALY",
+   "maps_to": null,
+   "source": "field-gw",
+   "emitted_in": "fieldbus/power_check.py",
+   "attack_ics": "T0831",
+   "wazuh_level": 9,
+   "description": "필드 게이트웨이: 전력 · 부하 이상 (물리 불일치 · 정지 명령 뒤에도 전류 · 과부하 지속)"
   }
  ]
 }

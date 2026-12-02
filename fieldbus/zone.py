@@ -19,7 +19,7 @@ STEP_MS = 50                         # 내부 걸음 (가장 빠른 발행 주�
 
 
 class FieldZone:
-    def __init__(self, report=None, tel_every_ms: int = 30000, seed: int = 1, key: bytes | None = None, ids: bool = False, safety: bool = False):
+    def __init__(self, report=None, tel_every_ms: int = 30000, seed: int = 1, key: bytes | None = None, ids: bool = False, safety: bool = False, power_check: bool = False):
         self.plant = Plant()
         self.bus = VirtualBus()
         self.sensor = SensorECU(self.bus, self.plant, seed, key)
@@ -34,6 +34,10 @@ class FieldZone:
         if ids:                                              # IDS 는 버스를 엿보는 수동 탭이다 - 제어 경로 밖
             from .can_ids import CanIds
             self.ids = CanIds(self.bus, key=key, report=lambda t, d: self.gateway.report(t, d))
+        self.power = None
+        if power_check:                                     # 전력 · 부하 이상 (E6): 게이트웨이 쪽 수동 검사
+            from .power_check import PowerCheck
+            self.power = PowerCheck(self.gateway, lambda: self.actuator.pump_allowed, lambda t, d: self.gateway.report(t, d))
         self.now_ms = 0
 
     def tick(self, dt_s: float) -> None:
@@ -49,3 +53,5 @@ class FieldZone:
             self.gateway.tick(self.now_ms)
             if self.ids:
                 self.ids.tick(self.now_ms)
+            if self.power:
+                self.power.tick(self.now_ms)

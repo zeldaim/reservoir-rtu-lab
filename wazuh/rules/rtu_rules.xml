@@ -168,4 +168,11 @@
     <description>필드버스: MAC 은 맞지만 카운터가 새롭지 않은 프레임 (재전송) (CAN_REPLAY) T0830</description>
     <group>rtu_sensor,</group>
   </rule>
+  <rule id="100134" level="9">
+    <decoded_as>json</decoded_as>
+    <field name="source">field-gw</field>
+    <field name="type">FIELD_POWER_ANOMALY</field>
+    <description>필드 게이트웨이: 전력 · 부하 이상 (물리 불일치 · 정지 명령 뒤에도 전류 · 과부하 지속) (FIELD_POWER_ANOMALY) T0831</description>
+    <group>rtu_sensor,</group>
+  </rule>
 </group>
