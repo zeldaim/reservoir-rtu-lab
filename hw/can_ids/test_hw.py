@@ -22,6 +22,17 @@ from fieldbus.safety import Limits, SafetyLogic  # noqa: E402
 VEC = json.loads((HERE / "vectors.json").read_text(encoding="utf-8"))
 
 
+@pytest.fixture
+def mut_dir():
+    """변형 하드웨어를 둘 폴더. YoWASP(WebAssembly) 은 리눅스에서 작업 폴더 밖 파일(/tmp)을 못 보므로 레포 안(build/, gitignore)에 둔다 (CI 에서 발견)."""
+    import shutil
+    import tempfile
+    (HERE / "build").mkdir(exist_ok=True)
+    d = Path(tempfile.mkdtemp(dir=HERE / "build", prefix="mut_"))
+    yield d
+    shutil.rmtree(d, ignore_errors=True)
+
+
 @pytest.fixture(scope="module")
 def can_ids():
     return ns.load("can_ids_hw", ["can_ids_hw.v"])
@@ -89,12 +100,12 @@ def test_vectors_file_is_up_to_date():
 # ── 시험의 감도: 하드웨어를 일부러 틀리게 하면 벡터가 잡아낸다 ──
 @pytest.mark.parametrize("old,new", [("HALF_LEVEL = 16'd50", "HALF_LEVEL = 16'd60"), ("FLOOD_MAX = 8'd100", "FLOOD_MAX = 8'd101"),
                                      ("(gap_p < HALF_POWER)", "(gap_p <= HALF_POWER)")])
-def test_mutated_can_ids_hardware_is_caught_by_the_vectors(tmp_path, old, new):
+def test_mutated_can_ids_hardware_is_caught_by_the_vectors(mut_dir, old, new):
     src = (HERE / "can_ids_hw.v").read_text(encoding="utf-8")
     assert old in src
-    (tmp_path / "m.v").write_text(src.replace(old, new), encoding="utf-8")
-    ns.synthesize("can_ids_hw", [tmp_path / "m.v"], tmp_path / "m.json")
-    sim = ns.Sim(json.loads((tmp_path / "m.json").read_text()), "can_ids_hw")
+    (mut_dir / "m.v").write_text(src.replace(old, new), encoding="utf-8")
+    ns.synthesize("can_ids_hw", [mut_dir / "m.v"], mut_dir / "m.json")
+    sim = ns.Sim(json.loads((mut_dir / "m.json").read_text()), "can_ids_hw")
     _reset(sim)
     diff = 0
     for v in VEC["can_ids"]:
@@ -104,13 +115,13 @@ def test_mutated_can_ids_hardware_is_caught_by_the_vectors(tmp_path, old, new):
     assert diff > 0, "변형(고장난) 하드웨어를 벡터가 못 잡았다"
 
 
-def test_mutated_interlock_hardware_is_caught_by_the_vectors(tmp_path):
+def test_mutated_interlock_hardware_is_caught_by_the_vectors(mut_dir):
     src = (HERE / "interlock_hw.v").read_text(encoding="utf-8")
     old = "wire clear   = reset_btn & ~hazard & ~estop;"
     assert old in src
-    (tmp_path / "m.v").write_text(src.replace(old, "wire clear   = reset_btn;"), encoding="utf-8")      # 위험이 남아도 리셋되는 결함
-    ns.synthesize("interlock_hw", [tmp_path / "m.v"], tmp_path / "m.json")
-    sim = ns.Sim(json.loads((tmp_path / "m.json").read_text()), "interlock_hw")
+    (mut_dir / "m.v").write_text(src.replace(old, "wire clear   = reset_btn;"), encoding="utf-8")      # 위험이 남아도 리셋되는 결함
+    ns.synthesize("interlock_hw", [mut_dir / "m.v"], mut_dir / "m.json")
+    sim = ns.Sim(json.loads((mut_dir / "m.json").read_text()), "interlock_hw")
     _reset(sim)
     diff = 0
     for v in VEC["interlock"]:

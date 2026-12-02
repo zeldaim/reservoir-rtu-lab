@@ -33,7 +33,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: sudo apt-get update && sudo apt-get install -y linux-modules-extra-$(uname -r) can-utils
-      - run: sudo modprobe vcan && sudo ip link add dev vcan0 type vcan && sudo ip link set vcan0 mtu 72 && sudo ip link set up vcan0
+      - name: vcan 준비 (모듈이 이미 있으면 그대로, 없으면 추가 모듈 패키지 설치)
+        run: |
+          uname -r
+          sudo modprobe vcan || { sudo apt-get update && sudo apt-get install -y "linux-modules-extra-$(uname -r)" && sudo modprobe vcan; }
+          sudo ip link add dev vcan0 type vcan
+          sudo ip link set vcan0 mtu 72
+          sudo ip link set up vcan0
+          ip -br link show vcan0
       - run: pip install pytest python-can
       - run: REQUIRE_VCAN=1 python -m pytest fieldbus/test_socketcan.py -q
