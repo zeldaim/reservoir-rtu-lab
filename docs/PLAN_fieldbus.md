@@ -119,6 +119,19 @@ flowchart LR
 **우선순위**: E1~E3 을 필드버스 1~2단계와 함께 한다(같은 ECU 코드 안에서 "막고 · 알아채고 · 안전하게 멈춘다"가 한 이야기로 이어진다). E4 는 기존 서명 체계의 확장이라 그 다음, E5~E8 은 시간이 남을 때.
 **위험**: 전부 하면 1/15 지원 마감 전에 끝나지 않을 수 있다. 단계마다 시험이 통과한 상태로 끝내고, 못 한 항목은 문서의 "한계/향후" 에 정직하게 남긴다.
 
+## 코드를 읽고 확인한 것 (2026-12-02)
+- **S3 는 상당 부분 이미 있다.** `firmware/rtu_py/updater.py` 에 롤백 차단(`ver <= cur_version` 이면 서명이 맞아도 거부)이 있고, `supply-chain/firmware/build_release.py` 가 매니페스트 · SBOM(CycloneDX) · ECDSA P-256 서명을 만든다. 남은 일 = "취약 버전 거부"(SBOM 의 취약 라이브러리를 막는 규칙)와 ECU 펌웨어로의 확장.
+- **플랜트는 발전소가 아니라 정수장 모델**이다(`plant/model.py`, 센서 19개, `plant/regmap.py` 가 Modbus 레지스터 지도). 전력 모델은 새로 만든다 - 펌프 모터 전류 · 소비전력(원수 펌프 P-101, 송수 펌프 P-1001)이 자연스럽다.
+- 센서 값이 장치로 들어오는 기존 경로: `plant/rtu_feed.py`(RTU 가 보낸 PLANT_TEL 3개 태그를 에뮬레이터에 반영). 필드버스는 이 앞단(센서 -> ECU -> CAN -> 게이트웨이)에 끼운다.
+- **새 시험은 `tools/run_all_tests.py` 의 `SUITES` 에 등록해야** CI(`--strict`)가 돌린다. 등록 안 하면 조용히 빠진다.
+- 이 PC(2026-12-02)에는 Icarus Verilog · Verilator · Yosys 가 없다. Verilog 단계는 다른 컴퓨터나 CI 에서 한다.
+
+## 시작하는 법
+1. `git clone https://github.com/zeldaim/reservoir-rtu-lab.git && cd reservoir-rtu-lab && git checkout feat/fieldbus`
+2. 이 문서를 읽는다. Claude Code 를 그 폴더에서 열고 첫 말로 "docs/PLAN_fieldbus.md 읽고 1단계부터 시작해" 라고 한다.
+3. 새 세션에는 이전 대화 · 기억이 없다. 처음에 알려 줄 것: 직설적 평가를 원한다 · 커밋과 PR 에 Claude 표기를 넣지 않는다 · 호칭은 편한 대로.
+4. 단계 하나가 끝날 때마다: 시험 통과(`python tools/run_all_tests.py --strict`) -> 커밋 -> 푸시. 시험이 안 통과한 기능은 영상 · PPT · 문서에 넣지 않는다.
+
 ## 확인하지 못한 것 (시작 전에 확인)
 - `firmware/`, `plant/model.py`, `testbed/rtu_emulator` 의 내부 - 연결 지점을 읽고 확정해야 한다.
 - Windows 에서는 `vcan` 을 못 쓴다. Docker Desktop(WSL2) 커널의 `vcan` 지원 여부도 모른다. `python-can` virtual 인터페이스나 메모리 버스를 쓰면 로컬(Windows)과 CI(리눅스)가 같은 코드로 돈다.
