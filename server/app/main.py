@@ -68,6 +68,22 @@ def create_app(store: Store | None = None, devices: dict | None = None, operator
         app.state.store.add_detection(site_id, det, dedupe_s=0)
         log.warning("cross-site op=%s site=%s allowed=%s path=%s", op.get("name"), site_id, allowed, path)
 
+    def record_auth_reject(site_id: str, err: AuthError, ip: str) -> None:
+        """장치 구간 거부(서명 위조 · 재전송 · 오래된 시각 · 알 수 없는 토큰 ...)를 탐지로 남긴다.
+        예전에는 401/409 로 거부만 하고 서버 로그에만 남아서, 공격자가 계속 시도해도 운전원 화면에는 아무것도 안 떴다
+        (Validation Report §3: 거부 10/10 · 탐지 기록 0/10). 막는 것과 알아채는 것은 다르다.
+
+        저장소가 공격으로 부풀지 않게: ① 알려진 사이트만 기록한다(아무 사이트 이름으로 지어내 보내도 기록이 늘지 않음)
+        ② 창(window)을 '이유'로만 정해 사이트 · 이유 조합마다 60초에 한 번 남긴다(출발지 IP 는 detail 에만 넣음)."""
+        if site_id not in {d.site_id for d in app.state.devices.values()}:
+            return
+        det = {"kind": "DEVICE_AUTH_REJECT", "window": err.reason, "reason": err.reason, "status": err.status,
+               "src_ip": ip,
+               "detail": f"장치 구간 인증 거부: {err.reason} (HTTP {err.status}) 출발지 {ip}"}
+        if app.state.store.add_detection(site_id, det, dedupe_s=60):
+            for act in respond.apply(app.state.store, site_id, det, time.time()):
+                log.warning("response site=%s %s %s", site_id, act["action"], act["detail"])
+
     def operator_for(request: Request, site_id: str) -> dict:
         auth = request.headers.get("authorization", "")
         op = app.state.operators.get(auth[7:].strip()) if auth.startswith("Bearer ") else None
@@ -96,7 +112,8 @@ def create_app(store: Store | None = None, devices: dict | None = None, operator
             dev = verify(app.state.devices, app.state.last_seq, site_id, headers, body)
         except AuthError as e:
             log.warning("reject device request site=%s reason=%s ip=%s", site_id, e.reason, headers.get("x-client-ip", "-"))
-            return JSONResponse({"error": "rejected"}, status_code=e.status)   # 이유는 로그에만
+            record_auth_reject(site_id, e, ip)
+            return JSONResponse({"error": "rejected"}, status_code=e.status)   # 이유는 응답에 주지 않고 탐지 기록에만
         try:
             data = json.loads(body)
             events = data["events"]
