@@ -9,3 +9,4 @@ scikit-learn
 cryptography
 paho-mqtt
 yowasp-yosys==0.71.0.0.post1285    # hw/ 합성 시험 (Verilog -> 넷리스트). WebAssembly 판이라 별도 설치가 없다
+mpy-cross==1.29.0.post2    # firmware/rtu_py 의 MicroPython 문법 컴파일 시험 (CI 에서는 없으면 실패)

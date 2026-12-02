@@ -108,9 +108,10 @@ def test_existing_cpp_sbom_is_flagged_as_unpinned_a_real_finding():
 
 def test_ecu_sbom_lists_every_ecu_source_with_matching_hash():
     comps = json.loads(eu.ecu_sbom("1.0", {}))["components"]
-    assert {c["name"] for c in comps} == set(eu.ECU_FILES)
+    assert {c["name"] for c in comps} == set(eu.ECU_FILES) | {"shared/" + n for n in eu.ECU_SHARED}
     for c in comps:
-        assert c["hashes"][0]["content"] == hashlib.sha256(eu.lf((ROOT / "fieldbus" / c["name"]).read_bytes())).hexdigest()
+        path = ROOT / "firmware" / "rtu_py" / c["name"][len("shared/"):] if c["name"].startswith("shared/") else ROOT / "fieldbus" / c["name"]
+        assert c["hashes"][0]["content"] == hashlib.sha256(eu.lf(path.read_bytes())).hexdigest()
 
 
 def test_advisory_file_is_marked_as_demo_and_ids_are_unique():
