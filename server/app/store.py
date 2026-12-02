@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import threading
 import time
@@ -91,7 +92,21 @@ class Store:
         with self.db:
             self.db.execute("INSERT INTO detections(site_id, created_at, kind, win, detail_json) VALUES (?,?,?,?,?)",
                             (site_id, now, det["kind"], det["window"], json.dumps(det, ensure_ascii=False)))
+        self._log_detection(site_id, now, det)
         return True
+
+    @staticmethod
+    def _log_detection(site_id: str, now: float, det: dict) -> None:
+        """DETECTION_LOG 가 정해져 있으면 탐지를 JSON 한 줄로 덧붙인다 - Wazuh 같은 SIEM 이 읽는 원본 (wazuh/ 참고).
+        꺼져 있으면 아무것도 안 한다. 로그를 못 써도 탐지 저장은 이미 끝났으니 예외는 삼킨다(탐지가 로그 때문에 죽지 않게)."""
+        path = os.environ.get("DETECTION_LOG")
+        if not path:
+            return
+        try:
+            with open(path, "a", encoding="utf-8") as f:
+                f.write(json.dumps({"ts": now, "source": "rtu-server", "site_id": site_id, **det}, ensure_ascii=False) + "\n")
+        except OSError:
+            pass
 
     def detections(self, site_id: str, since: float) -> list[dict]:
         cur = self.db.execute("SELECT created_at, detail_json FROM detections WHERE site_id=? AND created_at>=? "

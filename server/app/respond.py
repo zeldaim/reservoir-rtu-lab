@@ -73,6 +73,9 @@ def plan(det: dict) -> list[dict]:
     if kind == "PLANT_SENSOR_TAMPER":     # 3.39 - 고장과 구분이 안 되어 사람이 본다
         return [{"action": "NOTIFY", "target": "operator", "ttl": 0,
                  "detail": f"{det.get('detail', kind)} → 운전원 확인 필요 (고장일 수도 있어 자동으로 막지 않음)"}]
+    if kind == "DEVICE_AUTH_REJECT":      # 장치 구간 위조 · 재전송 시도 - 이미 거부됐으니 막을 것은 없고 사람이 알아야 한다
+        return [{"action": "NOTIFY", "target": "operator", "ttl": 0,
+                 "detail": f"{det.get('detail', kind)} → 운전원 알림 (요청은 이미 거부됨, 장치 비밀값 · 토큰 유출 여부 확인)"}]
     if kind == "SLOW_BRUTEFORCE":
         return [{"action": "NOTIFY", "target": "operator", "ttl": 0,
                  "detail": "느린 무차별 대입 탐지 → 운전원 알림 (서버가 막을 수단 없음, 현장 확인 필요)"}]
