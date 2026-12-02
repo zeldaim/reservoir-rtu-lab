@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-MAX_DLC = 8
+MAX_DLC = 64                        # CAN FD 프레임 크기까지 (메시지 인증 태그를 실을 자리). 고전 CAN 은 8바이트라 이 모델은 CAN FD 에 가깝다
 MAX_ID = 0x7FF                      # 표준 11비트 식별자
 
 

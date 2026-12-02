@@ -52,12 +52,12 @@ def build(catalog: dict) -> tuple[str, str]:
         rid = sensor_base + j
         xml += [f'  <rule id="{rid}" level="{s["wazuh_level"]}">',
                 '    <decoded_as>json</decoded_as>',
-                '    <field name="source">ot-ids</field>',
+                f'    <field name="source">{escape(s.get("source", "ot-ids"))}</field>',
                 f'    <field name="type">{escape(s["type"])}</field>',
-                f'    <description>RTU 네트워크 센서: {escape(s["description"])} ({escape(s["type"])})</description>',
+                f'    <description>{"RTU 네트워크 센서: " if s.get("source", "ot-ids") == "ot-ids" else ""}{escape(s["description"])} ({escape(s["type"])}){" " + s["attack_ics"] if s.get("attack_ics") else ""}</description>',
                 '    <group>rtu_sensor,</group>',
                 '  </rule>']
-        samples.append({"expect_rule": rid, "log": {"ts": SAMPLE_TS, "source": "ot-ids", "type": s["type"],
+        samples.append({"expect_rule": rid, "log": {"ts": SAMPLE_TS, "source": s.get("source", "ot-ids"), "type": s["type"],
                                                       "detail": "sample"}})
     xml.append('</group>')
     return "\n".join(xml) + "\n", "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in samples)

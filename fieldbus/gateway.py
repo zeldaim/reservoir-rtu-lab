@@ -5,7 +5,7 @@
 """
 from __future__ import annotations
 
-from . import codec
+from . import codec, secoc
 from .bus import Frame, VirtualBus
 
 TEL_EVERY_MS = 30000
@@ -15,8 +15,11 @@ STALE_MS = 2000                       # 이보다 오래된 값은 보고에 '-'
 class FieldGateway:
     name = "gateway"
 
-    def __init__(self, bus: VirtualBus, report=None, tel_every_ms: int = TEL_EVERY_MS):
+    def __init__(self, bus: VirtualBus, report=None, tel_every_ms: int = TEL_EVERY_MS, key: bytes | None = None):
         self.bus = bus
+        self.rx = secoc.Receiver(key) if key else None
+        self.tx = secoc.Sender(key) if key else None
+        self.rejected = 0                                # 인증 실패로 버린 프레임 수
         self.report = report or (lambda etype, detail: None)
         self.tel_every_ms = tel_every_ms
         self.values: dict = {}
@@ -25,13 +28,20 @@ class FieldGateway:
         bus.attach(self)
 
     def on_frame(self, frame: Frame) -> None:
+        data = frame.data
+        if self.rx and frame.can_id in (codec.ID_LEVEL, codec.ID_POWER, codec.ID_ACT):
+            data, _why = self.rx.verify(frame.can_id, frame.data)
+            if data is None:                             # 위조 · 재전송은 값에 반영하지 않는다 (낡아 가면 '-' 로 보고된다)
+                self.rejected += 1
+                return
         dec = {codec.ID_LEVEL: codec.dec_level, codec.ID_POWER: codec.dec_power, codec.ID_ACT: codec.dec_onoff}.get(frame.can_id)
-        if dec and len(frame.data) >= 2:
-            self.values[frame.can_id] = dec(frame.data)
+        if dec and len(data) >= 2:
+            self.values[frame.can_id] = dec(data)
             self.seen_at[frame.can_id] = frame.t_ms
 
     def command(self, valve: bool, pump: bool, now_ms: int) -> None:
-        self.bus.send(Frame(codec.ID_CMD, codec.enc_onoff(valve, pump), now_ms, self.name))
+        d = codec.enc_onoff(valve, pump)
+        self.bus.send(Frame(codec.ID_CMD, self.tx.sign(codec.ID_CMD, d) if self.tx else d, now_ms, self.name))
 
     def _fresh(self, can_id: int, now_ms: int):
         return self.values.get(can_id) if now_ms - self.seen_at.get(can_id, -10**9) <= STALE_MS else None

@@ -56,11 +56,11 @@ def test_catalog_response_matches_respond_plan():
 
 
 def test_sensor_events_exist_in_the_network_sensor():
-    src = (ROOT / "testbed" / "router" / "ids.py").read_text(encoding="utf-8")
     kinds = {r["kind"] for r in RULES}
     for s in CATALOG["sensor_events"]:
-        assert f'"type": "{s["type"]}"' in src, f'센서가 {s["type"]} 를 보고하지 않는다'
-        assert s["maps_to"] in kinds
+        src = (ROOT / s["emitted_in"]).read_text(encoding="utf-8")
+        assert f'"{s["type"]}"' in src, f'센서가 {s["type"]} 를 보고하지 않는다'
+        assert s["maps_to"] is None or s["maps_to"] in kinds        # null = 센서 전용 경보 (필드버스 CAN-IDS)
 
 
 def test_input_event_types_are_known_to_the_code():

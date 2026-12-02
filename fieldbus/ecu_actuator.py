@@ -4,7 +4,7 @@
 """
 from __future__ import annotations
 
-from . import codec
+from . import codec, secoc
 from .bus import Frame, VirtualBus
 
 PERIOD_MS = 500
@@ -13,19 +13,31 @@ PERIOD_MS = 500
 class ActuatorECU:
     name = "actuator_ecu"
 
-    def __init__(self, bus: VirtualBus):
+    def __init__(self, bus: VirtualBus, key: bytes | None = None):
         self.bus = bus
+        self.rx = secoc.Receiver(key) if key else None
+        self.tx = secoc.Sender(key) if key else None
+        self.rejected = 0
         self.valve = False
         self.pump = False
         self._next = 0
         bus.attach(self)
 
     def on_frame(self, frame: Frame) -> None:
-        if frame.can_id == codec.ID_CMD and len(frame.data) >= 2:
-            c = codec.dec_onoff(frame.data)
+        if frame.can_id != codec.ID_CMD:
+            return
+        data = frame.data
+        if self.rx:                                       # 인증이 켜져 있으면 MAC · 카운터가 틀린 명령은 받지 않는다
+            data, _why = self.rx.verify(frame.can_id, frame.data)
+            if data is None:
+                self.rejected += 1
+                return
+        if len(data) >= 2:
+            c = codec.dec_onoff(data)
             self.valve, self.pump = c["valve"], c["pump"]
 
     def tick(self, now_ms: int) -> None:
         if now_ms >= self._next:
             self._next = now_ms + PERIOD_MS
-            self.bus.send(Frame(codec.ID_ACT, codec.enc_onoff(self.valve, self.pump), now_ms, self.name))
+            d = codec.enc_onoff(self.valve, self.pump)
+            self.bus.send(Frame(codec.ID_ACT, self.tx.sign(codec.ID_ACT, d) if self.tx else d, now_ms, self.name))

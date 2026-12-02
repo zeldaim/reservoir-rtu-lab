@@ -17,7 +17,7 @@ def test_frame_rejects_bad_id_and_length():
     with pytest.raises(ValueError):
         Frame(0x800, b"")
     with pytest.raises(ValueError):
-        Frame(0x100, bytes(9))
+        Frame(0x100, bytes(65))
 
 
 def test_bus_delivers_to_others_not_sender_and_taps_are_receive_only():
