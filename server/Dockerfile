@@ -1,5 +1,5 @@
 # 태그가 아니라 다이제스트로 고정 (python:3.12-slim, 2026-11-26 기준)
-FROM python:3.12-slim@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b
+FROM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
 WORKDIR /srv
 COPY requirements.lock .
 # requirements.txt → pip-compile --generate-hashes → requirements.lock. 해시가 하나라도 다르면 설치가 실패한다
