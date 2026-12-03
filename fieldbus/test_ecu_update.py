@@ -100,10 +100,30 @@ def test_real_device_verifier_accepts_signed_v2_manifest_and_rejects_tampering()
     assert eu.decide(mbytes[:-1] + b" ", sig, sbom, 1, verify, ADV) == (False, ["서명 불일치"])
 
 
-def test_existing_cpp_sbom_is_flagged_as_unpinned_a_real_finding():
-    """진짜 발견: C++ 원형 펌웨어는 라이브러리 버전이 고정되지 않아 이 규칙을 통과하지 못한다 (libraries.txt 에 버전 없음)."""
+def test_cpp_sbom_is_now_pinned_to_the_versions_we_compiled_with():
+    """예전에는 라이브러리 5개가 버전 미고정이라 게이트가 실패했다(진짜 발견). 컴파일로 확인한 버전을 기록해 해소했다 - 단 Wokwi 가 받는 버전과의 일치는 보장하지 않는다."""
     comps = json.loads((SBOM_DIR / "rtu-cpp.sbom.cdx.json").read_bytes())["components"]
-    assert eu.unpinned(comps)
+    assert eu.unpinned(comps) == []
+    libs = {c["name"]: c["version"] for c in comps if c["type"] in ("library", "framework")}
+    assert libs["arduino-esp32"] == "3.2.0" and libs["ESP32Servo"] == "3.2.1" and libs["DHT sensor library"] == "1.4.7"
+    ev = [p["value"] for c in comps if c["type"] in ("library", "framework") for p in c["properties"] if p["name"] == "version-evidence"]
+    assert ev and all("보장은 없다" in e for e in ev)                  # 한계가 SBOM 에 같이 적혀 있다
+
+
+def test_committed_cpp_sbom_matches_the_current_firmware_sources():
+    """rtu.ino · sensor_guard 복사본이 바뀌었는데 SBOM 을 다시 만들지 않으면 실패한다 (supply-chain/firmware/build_release.py 의 sbom_cpp)."""
+    comps = json.loads((SBOM_DIR / "rtu-cpp.sbom.cdx.json").read_bytes())["components"]
+    files = {c["name"]: c["hashes"][0]["content"] for c in comps if c["type"] == "file"}
+    assert set(files) == {"rtu.ino", "sensor_guard.c", "sensor_guard.h", "safety_types.h"}
+    for name, h in files.items():
+        data = eu.lf((ROOT / "firmware" / "rtu" / name).read_bytes())
+        assert hashlib.sha256(data).hexdigest() == h, f"{name} 이 SBOM 과 다르다 - SBOM 을 다시 만들 것"
+
+
+def test_gate_passes_every_committed_firmware_sbom():
+    for name in ("fieldbus-ecu", "rtu-py-v2", "rtu-cpp"):
+        path = eu.ECU_SBOM if name == "fieldbus-ecu" else SBOM_DIR / f"{name}.sbom.cdx.json"
+        assert eu.check_sbom(path) == [], name
 
 
 def test_ecu_sbom_lists_every_ecu_source_with_matching_hash():
@@ -132,14 +152,6 @@ def test_ecu_sbom_is_deterministic_and_line_ending_independent():
     a = eu.ecu_sbom("1.0", {}, files={"x.py": b"a\nb\n"})
     b = eu.ecu_sbom("1.0", {}, files={"x.py": b"a\r\nb\r\n"})
     assert a == b and b"timestamp" not in a
-
-
-def test_gate_passes_the_ecu_and_python_firmware_sboms_and_fails_the_cpp_one_known():
-    ok_ecu = eu.check_sbom(eu.ECU_SBOM)
-    ok_py = eu.check_sbom(SBOM_DIR / "rtu-py-v2.sbom.cdx.json")
-    cpp = eu.check_sbom(SBOM_DIR / "rtu-cpp.sbom.cdx.json")
-    assert ok_ecu == [] and ok_py == []
-    assert cpp and all("미고정" in p for p in cpp)                 # C++ 원형은 라이브러리 버전이 고정되지 않았다 (알려진 결함)
 
 
 def test_gate_cli_exit_codes(tmp_path, capsys):

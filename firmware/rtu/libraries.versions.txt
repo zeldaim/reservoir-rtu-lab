@@ -1,0 +1,8 @@
+# rtu.ino 를 실제로 컴파일해서 확인한 버전 (arduino-cli 1.6.0 · esp32 코어 3.2.0 · WSL Ubuntu 26.04 · 2026-12-03). SBOM(rtu-cpp.sbom.cdx.json)이 이 파일을 읽는다.
+# 주의: Wokwi 가 libraries.txt 로 실제로 받는 버전이 이것과 같다는 보장은 없다 (libraries.txt 에는 버전 고정 문법을 쓰지 않았고, Wokwi 의 고정 문법 지원은 확인하지 못했다).
+# 형식: <core|lib> <이름> <버전>
+core arduino-esp32 3.2.0
+lib LiquidCrystal I2C 1.1.2
+lib ESP32Servo 3.2.1
+lib DHT sensor library 1.4.7
+lib Adafruit Unified Sensor 1.1.15
