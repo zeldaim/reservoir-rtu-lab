@@ -29,6 +29,7 @@ python embedded-security/tools/mutation_demo.py [--list|--pick N]   # 시연: C 
 - **C 단위시험 5개 묶음**(`tests/*.c`): SHA-256 · HMAC 표준 답, 프레임 검증(경계 · 오류 코드), 안전 로직, 센서 가드, 이벤트 로그. 일반 빌드와 AddressSanitizer + UndefinedBehaviorSanitizer 빌드 둘 다 통과.
 - **동등성**(`tests/test_equivalence.py`): 공통 벡터 58개(약 5,200줄)를 Python 기준 구현과 C 실행기(`tools/ecu_runner.c`)가 각각 처리해 출력이 글자 단위로 같아야 한다. 기대 출력(golden)은 Python 기준 구현이 만든다.
 - **고장 낸 C 감지**: 비교 연산자 한 글자를 바꾼 C 7종을 벡터가 모두 잡는지 시험한다 (시험이 헛돌지 않는다는 증거).
+  - **시연 도구 확장(2026-12-03, `tools/mutation_demo.py`, 브랜치 `feat/more-mutants`)**: 비교 연산자 밖의 결함 5종을 더해 12종이 됐다(`--list` · `--pick N`). CI 시험(`test_equivalence.py`)은 여전히 7종이다. 새 5종의 결과: **잡힘 3종** - 카운터 16비트 wrap 처리 오류(#9) · 같은 시각 샘플의 0 으로 나누기(#10) · 인터락 해제 조건 완화(#12). **동등 뮤턴트 2종(못 잡는 게 정상)** - 전류 유효 하한 제거(#8, `amps > max` 가 먼저라 음수 전류는 원래 트립하지 않음) · 센서 초기 상태 우회(#11, 0 초기화와 `now_ms > stale_ms` 조건 때문에 결과가 같음). 동등하다는 판단은 코드를 읽고 한 것이고 형식적으로 증명하지 않았다. 요청받은 '시각 역행 허용'은 이 소스에 시각 역행을 거부하는 코드가 없어 그대로는 만들 수 없었다(재생 방어는 시각이 아니라 카운터가 맡음) - 대신 시각 가드 `>` → `>=` 로 바꿨다.
 - **펌웨어 연결**(`tests/test_firmware_sync.py`): `firmware/rtu/` 의 복사본이 원본과 같은지, 설정값이 Python 제출본과 같은지, (도구가 있으면) ESP32 컴파일.
 
 벡터는 `vectors/{normal,sensor_spoof,overflow,malformed_frame}.json` 이고 `verification/gen_vectors.py` 로 다시 만든다 (`--check` 로 최신인지 확인).
