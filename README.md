@@ -43,7 +43,7 @@ pip install -r requirements-dev.txt
 python tools/run_all_tests.py        # 묶음별 통과 수 (필요한 패키지 · 도구가 없으면 SKIP 으로 표시). 이 PC(Windows)는 489개, server · ml · C 빌드는 CI(Ubuntu)에서
 ```
 
-**정직하게:** 모든 값은 시뮬레이터(Wokwi)와 합성 데이터이며 실제 시설이 아니다. MicroPython 장치의 Wokwi → 서버 TLS 전송은 11-29 에 한 번 성공(200, 개발 문서 3.15.1)했지만 11-30 같은 경로에서 재현되지 않았다(정수장 측정 사슬은 C++ 장치로 확인, 3.38). GitHub Actions 에서 서버 · ml · C 빌드까지 전부 `--strict` 로 통과한다 (2026-12-03, 전체 729개, 커밋 `4116294`). 아직 확인하지 못한 것: Wokwi 에서 `rtu.ino` 의 C 센서 가드 연결 실행 · MicroPython 공유 로직 자가시험 실행, 실제 Wazuh 매니저, 실물 CAN/MCU([시나리오 매트릭스](docs/시나리오_매트릭스.md) §4).
+**정직하게:** 모든 값은 시뮬레이터(Wokwi)와 합성 데이터이며 실제 시설이 아니다. MicroPython 장치의 Wokwi → 서버 TLS 전송은 11-29 에 한 번 성공(200, 개발 문서 3.15.1)했지만 11-30 같은 경로에서 재현되지 않았다(정수장 측정 사슬은 C++ 장치로 확인, 3.38). GitHub Actions 에서 서버 · ml · C 빌드까지 전부 `--strict` 로 통과한다 (2026-12-03, 전체 729개, 커밋 `4116294`). Wokwi 에서 확인한 것: MicroPython 공유 로직 자가시험 32/32 통과(2026-12-03, 수동 실행). 아직 확인하지 못한 것: Wokwi 에서 `rtu.ino` 의 C 센서 가드 연결 실행, 실제 Wazuh 매니저, 실물 CAN/MCU([시나리오 매트릭스](docs/시나리오_매트릭스.md) §4).
 
 ## 관련 저장소
 
@@ -102,7 +102,7 @@ python tools/run_all_tests.py        # 묶음별 통과 수 (필요한 패키지
 | 12 | 보강 5종(2026-11-29): 쓰기 기본 거부(3.21) · 구역 분리 정책 + 컨테이너 검증(3.22, `network/`) · 안전성 검증과 센서 위조 방어(3.24) · 공격 · 방어 측정(3.25, `tools/measure_defense.py`) · SCADA 화면(`modbus/scada_hmi.py`) | 완료 - 한계는 각 절에 |
 | 13 | **Virtual OT 테스트베드**(2026-11-29): 실제 IP 대역 3개 · nftables 라우터 · 네트워크 센서 · RTU 에뮬레이터(펌웨어와 같은 `logic.py`) · 공격 · 방어 8단계 + 추가 시나리오 자동 실행 | 11/11 통과 (문서 3.26, `testbed/`). 한 PC 의 도커이며 OPNsense · Wazuh · OpenPLC · Kali 는 쓰지 않음 |
 | 14 | **룰 카탈로그 · Wazuh 룰 생성 · 인증 거부 탐지**(2026-12-02): 탐지 16종을 `rules/catalog.json` 한 곳에 모으고(코드와 어긋나면 시험 실패) Wazuh 룰 XML 을 거기서 생성(`tools/gen_wazuh_rules.py`, `wazuh/`), 서버 탐지를 JSON 로그로 내보냄(`DETECTION_LOG`), 장치 구간 서명 위조 · 재전송 거부를 탐지로 기록 | 서버 시험 84 → 104개 (문서 3.54). **실제 Wazuh 매니저 `wazuh-logtest` 는 못 돌림** |
-| 15 | **필드버스(가상 CAN) · C 안전 라이브러리 · 하드웨어 · 공급망 확장**(2026-12-02~03): 가상 CAN 버스 · 센서/액추에이터 ECU · 메시지 인증 · CAN-IDS(경보 5종 → 카탈로그 → Wazuh 룰) · IDS 와 독립인 안전 로직(와치독 · 인터락 · 비상정지) · 전력 이상 탐지 · 리눅스 SocketCAN · Verilog CAN-IDS/인터락(Yosys 넷리스트 + cocotb) · Secure Boot/롤백/전원 차단 모델 · RTOS 태스크 모델 · 펌웨어 SBOM 게이트 · **C 안전 라이브러리와 Python/C 동등성 검증(공통 벡터 58개)** · rtu.ino 연결. **전부 시뮬레이션**, CI 통과. 미확인: Wokwi 에서 rtu.ino 연결 · MicroPython 자가시험 실행, 실제 Wazuh 매니저, 실물 CAN/MCU ([개발문서](docs/개발문서_필드버스.md) · [시나리오 매트릭스](docs/시나리오_매트릭스.md) · [검증 보고서](docs/검증_보고서_동등성.md)) | **구현 · CI 통과** |
+| 15 | **필드버스(가상 CAN) · C 안전 라이브러리 · 하드웨어 · 공급망 확장**(2026-12-02~03): 가상 CAN 버스 · 센서/액추에이터 ECU · 메시지 인증 · CAN-IDS(경보 5종 → 카탈로그 → Wazuh 룰) · IDS 와 독립인 안전 로직(와치독 · 인터락 · 비상정지) · 전력 이상 탐지 · 리눅스 SocketCAN · Verilog CAN-IDS/인터락(Yosys 넷리스트 + cocotb) · Secure Boot/롤백/전원 차단 모델 · RTOS 태스크 모델 · 펌웨어 SBOM 게이트 · **C 안전 라이브러리와 Python/C 동등성 검증(공통 벡터 58개)** · rtu.ino 연결. **전부 시뮬레이션**, CI 통과. Wokwi 확인: MicroPython 공유 로직 자가시험 32/32 통과(수동). 미확인: Wokwi 에서 rtu.ino 연결 실행, 실제 Wazuh 매니저, 실물 CAN/MCU ([개발문서](docs/개발문서_필드버스.md) · [시나리오 매트릭스](docs/시나리오_매트릭스.md) · [검증 보고서](docs/검증_보고서_동등성.md)) | **구현 · CI 통과** |
 | 11 | 개발 문서(PDF) · 시연 영상(5~10분) · 스마트그리드(AMI) 적용 절 | |
 
 ## 실행 (단계 1~2)
