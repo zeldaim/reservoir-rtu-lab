@@ -149,6 +149,50 @@ jobs:
           name: nuclei
           path: out/
 
+  sign:
+    # cosign keyless (GitHub OIDC) - 개인키가 없다. 서명 인증서에 "이 저장소 · 이 워크플로 · main" 이 박히고 투명성 로그(Rekor)에 시각이 남는다.
+    # 장치의 신뢰 기준(펌웨어에 박힌 ECDSA 공개키 · supply-chain/firmware)은 그대로다 - 이 서명은 장치가 검증하지 않고, 산출물의 출처와 시각을 증명한다.
+    # id-token 권한은 이 작업에만 준다. PR(포크 포함) 에서는 돌지 않는다.
+    needs: [supply-chain]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      COSIGN: ghcr.io/sigstore/cosign/cosign@sha256:f1946d0f30fc8e3777b02f2201e02efdba9fe38f4918162f937052fac98e083f   # v2.5.3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: supply-chain
+          path: art
+      - name: 서명할 파일 모으기 (SBOM · 취약점 결과 · 최신 펌웨어 manifest)
+        run: |
+          mkdir -p signed
+          cp art/sbom.cdx.json art/vulns.json signed/
+          cp "$(ls supply-chain/firmware/*.manifest.json | sort -V | tail -1)" signed/firmware.manifest.json
+      - name: 서명 (keyless)
+        run: |
+          for f in sbom.cdx.json vulns.json firmware.manifest.json; do
+            docker run --rm -v "$PWD/signed:/w" -w /w \
+              -e ACTIONS_ID_TOKEN_REQUEST_URL -e ACTIONS_ID_TOKEN_REQUEST_TOKEN \
+              "$COSIGN" sign-blob --yes --bundle "$f.bundle" "$f"
+          done
+      - name: 검증 (이 워크플로 · main 이 서명한 것만 통과)
+        run: |
+          for f in sbom.cdx.json vulns.json firmware.manifest.json; do
+            docker run --rm -v "$PWD/signed:/w" -w /w "$COSIGN" verify-blob --bundle "$f.bundle" \
+              --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/security.yml@refs/heads/main" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com "$f"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed
+          path: signed/
+
   report:
     needs: [api-bom, supply-chain, kernel, nuclei]
     if: always()
