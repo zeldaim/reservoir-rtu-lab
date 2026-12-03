@@ -36,6 +36,14 @@
 #define NET_IN_LOOP 0
 #endif
 
+// 1 이면 수위 · 모터 판단(제어 · 급변 · 위조 의심 래치 · 모터 인터락)을 embedded-security 의 C 센서 가드(sensor_guard.c)가 한다.
+// 이 판단은 MicroPython 제출본(firmware/rtu_py/logic.py)과 같은 규칙이고, Python 과 같은 답을 내는지 공통 벡터로 검증한다 (docs/개발문서_필드버스.md).
+// 0 이면 예전의 인라인 로직(아래 #else 쪽)을 그대로 쓴다 - 문제가 생기면 이 한 줄만 0 으로.
+// 달라지는 동작(1 일 때): 수위 급변(100cm 이상) · 모터 센서 범위 밖/급냉이면 SENSOR_SUSPECT 로 펌프를 끈 채 래치, 조작반 PIN 이 맞아야 풀린다 (예전 C++ 에는 기록만 있었다).
+#ifndef USE_ECU_CORE
+#define USE_ECU_CORE 1
+#endif
+
 // 진단용: 1 이면 서버 인증서 확인을 끔(setInsecure). TLS 가 느린 원인이 인증서 체인 확인인지 가르는 한 번짜리 시험.
 // 끝나면 반드시 0 으로 — 확인을 끄면 가짜 서버에 사건을 보내도 모른다 (서명 · 일련번호는 그대로라 위조 · 재전송은 막힘)
 #ifndef NET_TLS_INSECURE_TEST
@@ -95,6 +103,11 @@ const int ALARM_DEADBAND = 5;              // 경보 해제는 기준에서 이�
 const uint32_t PROCESS_MS = 200;
 const float MOTOR_HOT_C   = 70.0;          // 인터록: 펌프 모터가 이 위면 펌프 강제 정지
 const float MOTOR_RESET_C = 60.0;          //   이 아래로 식어야 다시 돌 수 있음 (히스테리시스)
+// 센서 위조 · 고장 의심 (USE_ECU_CORE 1 일 때만 쓰임) - 값은 firmware/rtu_py/config.py 와 같다
+const int   JUMP_LATCH_CM = 100;           // 급변 중 이만큼(cm) 이상 한 번에 바뀌면 위조로 보고 래치 (탱크 깊이의 절반)
+const float MOTOR_MIN_C   = -30.0;         // LM35 정상 범위 밖 = 단선 · 단락 · 위조
+const float MOTOR_MAX_C   = 150.0;
+const float MOTOR_DROP_C  = 40.0;          // 인터록 중 한 샘플(200ms)에 이만큼 넘게 식으면 위조
 
 // ── 설비실 환경 설정 ─────────────────────────────────
 const float ENV_HOT_C      = 40.0;         // 이 위면 설비(펌프 · 제어반) 과열 위험
@@ -112,7 +125,7 @@ Servo door, valve;
 DHT dht(PIN_DHT, DHT_TYPE);
 
 // ── 작업 사이 통로 ───────────────────────────────────
-struct Event { uint32_t ms; char type[12]; char detail[32]; };
+struct Event { uint32_t ms; char type[16]; char detail[32]; };   // type 은 15자까지 (SENSOR_SUSPECT 14자가 잘리지 않게 12 -> 16)
 struct Sound { uint16_t freq; uint16_t ms; uint8_t count; };
 
 QueueHandle_t eventQ, soundQ;
@@ -261,6 +274,18 @@ float readMotorTempC() {
   return analogReadMilliVolts(PIN_LM35) / 10.0;
 }
 
+#if USE_ECU_CORE
+#include "sensor_guard.h"                  // embedded-security 의 C 센서 가드 (firmware/rtu/ 에 복사본, 원본과 같은지 시험이 확인)
+static sg_t guardSg;                       // processTask 만 만진다 (다른 작업은 아래 플래그로 요청)
+static volatile bool ackRequested = false; // inputTask: 조작반 PIN 이 맞았다 -> processTask 가 위조 의심 래치를 푼다
+static bool ecuReady = false;
+static void ecuEvent(void*, const char* type, const char* detail) {
+  logEvent(type, detail);                  // 사건 기록 (서버 전송 포함)
+  if (!strcmp(type, "SENSOR_SUSPECT")) sound(2200, 250, 4);
+  else if (!strcmp(type, "INTERLOCK") && strstr(detail, "forced off")) sound(1500, 400, 3);
+}
+#endif
+
 // process 작업 (우선순위 4, 가장 중요): 수위 측정 → 밸브 · 펌프 자동 제어 → 경보 · 급변 감지 → 모터 과열 인터록 → LCD 2줄.
 // 통신이 느려도 이 작업은 멈추지 않는다 (vTaskDelayUntil 로 일정한 주기를 지킴).
 void processTask(void*) {
@@ -275,12 +300,82 @@ void processTask(void*) {
   int64_t lastIter = esp_timer_get_time();
   TickType_t lastWake = xTaskGetTickCount();
   char d[32];
+#if USE_ECU_CORE
+  {
+    sg_config_t cfg;
+    sg_config_default(&cfg);
+    cfg.tank_cm = TANK_CM;  cfg.level_high = LEVEL_HIGH;  cfg.level_low = LEVEL_LOW;  cfg.level_hh = LEVEL_HH;
+    cfg.jump_cm_per_s = JUMP_CM_PER_S;  cfg.jump_window_ms = (int64_t)JUMP_WINDOW_MS;  cfg.jump_latch_cm = JUMP_LATCH_CM;
+    cfg.sensor_latch = 1;  cfg.level_freeze_ms = 0;  cfg.level_median_n = 1;     // 수위 고정 검사 · 중앙값 필터는 예전 C++ 에도 없었다 (끔)
+    cfg.motor_min_c = MOTOR_MIN_C;  cfg.motor_max_c = MOTOR_MAX_C;  cfg.motor_drop_c = MOTOR_DROP_C;
+    cfg.motor_hot_c = MOTOR_HOT_C;  cfg.motor_reset_c = MOTOR_RESET_C;
+    ecuReady = (sg_init(&guardSg, &cfg, ecuEvent, nullptr) == ECU_OK);
+    if (!ecuReady) logEvent("ECU_INIT_ERR", "sensor guard init failed");   // 판단 로직을 못 쓰면 펌프를 끈 채로 둔다 (아래)
+  }
+#endif
 
   for (;;) {
     trackGap(gapProcessUs, lastIter);
     uint32_t now = millis();
     long dist = readDistanceCm();
 
+#if USE_ECU_CORE
+    if (!ecuReady) {
+      digitalWrite(PIN_PUMP, LOW);         // 안전 쪽으로: 판단 로직이 없으면 펌프를 켜지 않는다
+    } else {
+      if (ackRequested) {                  // 조작반 PIN 이 맞았다 - 센서 위조 의심 래치를 푼다 (값이 계속 위조면 다시 걸린다)
+        ackRequested = false;
+        sg_operator_ack(&guardSg);
+      }
+      float motor = readMotorTempC();
+      bool wasErr = guardSg.sensor_err;
+      sg_step(&guardSg, esp_timer_get_time() / 1000, (double)dist, (double)motor);
+      sensorErr = guardSg.sensor_err;
+      if (sensorErr) {
+        if (!wasErr) {                     // 들어갈 때 한 번
+          showLine(1, "LEVEL SENSOR ERR");
+          lastLine[0] = '\0';
+        }
+        digitalWrite(PIN_PUMP, LOW);       // 수위를 모르면 펌프를 끈다 (sg_step 이 SENSOR_ERR 를 기록했다)
+      } else {
+        int level = guardSg.level_now;
+        levelNow = level;
+        motorNow = motor;
+        valveOpen = guardSg.valve_open;
+        pumpOn = guardSg.pump_on;
+        interlock = guardSg.interlock;
+        valve.write(guardSg.valve_cmd ? 90 : 0);
+        digitalWrite(PIN_PUMP, guardSg.pump_cmd ? HIGH : LOW);
+
+        // 공정 경보 (HH/LL) - 예전과 같다
+        if (level >= LEVEL_HH && !hhActive) {
+          snprintf(d, sizeof(d), "HH %dcm overflow risk", level);
+          logEvent("ALARM", d);
+          sound(1800, 300, 2);
+          hhActive = true;
+        } else if (hhActive && level < LEVEL_HH - ALARM_DEADBAND) {
+          hhActive = false;
+        }
+        if (level <= LEVEL_LL && !llActive) {
+          snprintf(d, sizeof(d), "LL %dcm tank low", level);
+          logEvent("ALARM", d);
+          sound(500, 300, 2);
+          llActive = true;
+        } else if (llActive && level > LEVEL_LL + ALARM_DEADBAND) {
+          llActive = false;
+        }
+
+        // LCD 2줄 - SU = 센서 위조 의심(래치), IL = 인터록으로 정지
+        char l2[17];
+        snprintf(l2, sizeof(l2), "L%3d V%s P%s", level, valveOpen ? "OPN" : "SHT",
+                 guardSg.suspect != SG_SUSPECT_NONE ? "SU" : (interlock ? "IL" : (pumpOn ? "ON" : "OF")));
+        if (strcmp(l2, lastLine) != 0) {
+          showLine(1, l2);
+          strlcpy(lastLine, l2, sizeof(lastLine));
+        }
+      }
+    }
+#else
     if (dist < 0) {
       if (!sensorErr) {                    // 들어갈 때 한 번
         logEvent("SENSOR_ERR", "level sensor no echo");
@@ -374,6 +469,7 @@ void processTask(void*) {
         strlcpy(lastLine, l2, sizeof(lastLine));
       }
     }
+#endif  // USE_ECU_CORE
     // 고정 주기: vTaskDelay(200) 은 "일한 뒤 200ms 쉼"이라 주기 = 200 + 일한 시간 (Wokwi 실측 256~261ms).
     // vTaskDelayUntil 은 "지난번 깨어난 때부터 200ms" — 일이 200ms 안에 끝나면 주기가 정확히 200ms
     vTaskDelayUntil(&lastWake, pdMS_TO_TICKS(PROCESS_MS));
@@ -463,6 +559,9 @@ void onKey(int key, uint32_t now) {
     lastAuthAt = now;
     doorOpen = true;
     logEvent("OPEN", "pin ok");
+#if USE_ECU_CORE
+    ackRequested = true;                   // 조작반 PIN 이 맞으면 센서 위조 의심 래치도 푼다 (현장 운전원 확인) - processTask 가 처리
+#endif
     door.write(90);
     digitalWrite(PIN_LED_OK, HIGH);
     sound(2000, 100, 1);
