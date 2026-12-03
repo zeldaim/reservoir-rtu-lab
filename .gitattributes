@@ -1,5 +1,7 @@
 # 서명·해시로 검증하는 파일은 줄바꿈을 바꾸지 않는다 (Windows 클론에서 LF→CRLF 로 바뀌면 서명 검증이 실패한다)
 supply-chain/** -text
+# 장치 펌웨어 소스는 manifest 에 SHA-256 으로 묶여 서명된다 - Windows 클론에서 LF->CRLF 로 바뀌면 소스 해시 검증이 실패한다 (2026-12-03 v3 재서명 때 확인)
+firmware/rtu_py/*.py -text
 server/requirements.* -text
 server/Dockerfile -text
 server/docker-compose.yml -text
@@ -8,6 +10,6 @@ server/docker-compose.yml -text
 *.nft text eol=lf
 *.sh text eol=lf
 
-# 컨테이너(mosquitto)가 읽는 설정은 LF 여야 한다 (CRLF 면 ACL 줄 끝에  이 붙어 깨진다)
+# 컨테이너(mosquitto)가 읽는 설정은 LF 여야 한다 (CRLF 면 ACL 줄 끝에 이 붙어 깨진다)
 smartgrid/mosquitto* text eol=lf
 smartgrid/mosquitto_acl text eol=lf

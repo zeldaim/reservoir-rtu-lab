@@ -96,7 +96,7 @@ flowchart LR
   VEC --> LG --> CMP
   VEC --> CL --> CMP
   CL -. "복사 (어긋나면 시험 실패)" .-> INO
-  INO -. "ESP32 컴파일 확인 · Wokwi 실행 미확인" .-> DEV["Wokwi ESP32"]
+  INO -. "ESP32 컴파일 확인 · Wokwi 부분 확인(래치 · PIN 단계 출력 미수신)" .-> DEV["Wokwi ESP32"]
 ```
 실선 = 자동 시험이 확인한 연결, 점선 = 컴파일까지만 확인했거나 미확인인 연결.
 

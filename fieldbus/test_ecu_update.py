@@ -86,18 +86,18 @@ def test_malformed_inputs_are_rejected_not_crashed():
     assert eu.decide(m, b"", b"x", 2, ALWAYS_OK, ADV)[0] is False                # SBOM 이 JSON 이 아니다
 
 
-def test_real_device_verifier_accepts_signed_v2_manifest_and_rejects_tampering():
-    """서명 검증이 가짜가 아님을 확인: 이미 서명된 rtu-py v2 manifest 를 장치 검증기로."""
-    mbytes = (SBOM_DIR / "rtu-py-v2.manifest.json").read_bytes()
-    sig = bytes.fromhex((SBOM_DIR / "rtu-py-v2.manifest.sig").read_text().strip())
+def test_real_device_verifier_accepts_signed_v3_manifest_and_rejects_tampering():
+    """서명 검증이 가짜가 아님을 확인: 이미 서명된 rtu-py v3 manifest 를 장치 검증기로 (2026-12-03 키 교체 뒤의 릴리스)."""
+    mbytes = (SBOM_DIR / "rtu-py-v3.manifest.json").read_bytes()
+    sig = bytes.fromhex((SBOM_DIR / "rtu-py-v3.manifest.sig").read_text().strip())
     verify = lambda m, s: ecdsa_p256.verify(fw_pubkey.PUBKEY, m, s)    # noqa: E731
     assert verify(mbytes, sig) is True
-    assert verify(mbytes.replace(b'"version":2', b'"version":9'), sig) is False
-    sbom = (SBOM_DIR / "rtu-py-v2.sbom.cdx.json").read_bytes()
-    ok, why = eu.decide(mbytes, sig, sbom, 1, verify, ADV, strict_unpinned=False)
-    assert ok, why                                                      # 실제 서명된 v2 는 (v1 이 현재일 때) 규칙을 통과한다
-    assert eu.decide(mbytes, sig, sbom, 2, verify, ADV)[0] is False     # 같은 버전 = 롤백 차단
-    assert eu.decide(mbytes[:-1] + b" ", sig, sbom, 1, verify, ADV) == (False, ["서명 불일치"])
+    assert verify(mbytes.replace(b'"version":3', b'"version":9'), sig) is False
+    sbom = (SBOM_DIR / "rtu-py-v3.sbom.cdx.json").read_bytes()
+    ok, why = eu.decide(mbytes, sig, sbom, 2, verify, ADV, strict_unpinned=False)
+    assert ok, why                                                      # 실제 서명된 v3 는 (v2 가 현재일 때) 규칙을 통과한다
+    assert eu.decide(mbytes, sig, sbom, 3, verify, ADV)[0] is False     # 같은 버전 = 롤백 차단
+    assert eu.decide(mbytes[:-1] + b" ", sig, sbom, 2, verify, ADV) == (False, ["서명 불일치"])
 
 
 def test_cpp_sbom_is_now_pinned_to_the_versions_we_compiled_with():
@@ -121,7 +121,7 @@ def test_committed_cpp_sbom_matches_the_current_firmware_sources():
 
 
 def test_gate_passes_every_committed_firmware_sbom():
-    for name in ("fieldbus-ecu", "rtu-py-v2", "rtu-cpp"):
+    for name in ("fieldbus-ecu", "rtu-py-v3", "rtu-cpp"):
         path = eu.ECU_SBOM if name == "fieldbus-ecu" else SBOM_DIR / f"{name}.sbom.cdx.json"
         assert eu.check_sbom(path) == [], name
 
@@ -160,3 +160,16 @@ def test_gate_cli_exit_codes(tmp_path, capsys):
     bad.write_text(json.dumps({"components": [{"type": "library", "name": "can-stack-lite", "version": "1.0.0"}]}))
     assert eu.main(["check", str(bad)]) == 1
     assert "DEMO-2026-0001" in capsys.readouterr().out
+
+
+def test_latest_signed_release_matches_the_current_device_firmware_sources():
+    """서명된 릴리스(manifest)가 지금 펌웨어 소스와 일치한다. 펌웨어를 고치고 재서명하지 않으면 실패한다.
+    (2026-12-03 이전에는 이런 시험이 없어 11-30 의 펌웨어 변경 뒤 v2 서명이 소스와 어긋난 채로 며칠간 아무도 몰랐다.)
+    줄바꿈은 LF 로 정규화해 Windows 작업 사본과 리눅스 CI 가 같은 결과가 나오게 한다."""
+    mans = sorted(SBOM_DIR.glob("rtu-py-v*.manifest.json"), key=lambda p: int(p.name.split("-v")[1].split(".")[0]))      # 정규식 대신 문자열로 버전을 읽는다
+    assert mans, "릴리스가 없다"
+    m = json.loads(mans[-1].read_bytes())
+    assert m["files"]
+    for f in m["files"]:
+        data = eu.lf((ROOT / "firmware" / "rtu_py" / f["path"]).read_bytes())
+        assert hashlib.sha256(data).hexdigest() == f["sha256"], f"{f['path']} 가 서명된 릴리스 v{m['version']} 와 다르다 - python supply-chain/firmware/build_release.py build --version {m['version'] + 1}"
