@@ -177,14 +177,14 @@ jobs:
       - name: 서명 (keyless)
         run: |
           for f in sbom.cdx.json vulns.json firmware.manifest.json; do
-            docker run --rm -v "$PWD/signed:/w" -w /w \
+            docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/signed:/w" -w /w \
               -e ACTIONS_ID_TOKEN_REQUEST_URL -e ACTIONS_ID_TOKEN_REQUEST_TOKEN \
               "$COSIGN" sign-blob --yes --bundle "$f.bundle" "$f"
           done
       - name: 검증 (이 워크플로 · main 이 서명한 것만 통과)
         run: |
           for f in sbom.cdx.json vulns.json firmware.manifest.json; do
-            docker run --rm -v "$PWD/signed:/w" -w /w "$COSIGN" verify-blob --bundle "$f.bundle" \
+            docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/signed:/w" -w /w "$COSIGN" verify-blob --bundle "$f.bundle" \
               --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/security.yml@refs/heads/main" \
               --certificate-oidc-issuer https://token.actions.githubusercontent.com "$f"
           done
