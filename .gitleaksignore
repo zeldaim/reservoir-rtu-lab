@@ -3,3 +3,6 @@
 9538b998d781cecce130e84935ee9d7221904dc2:ml/agent/logs_spec/run2.txt:generic-api-key:32
 b665c00f18f93350eb5656cbb5a560ea846cabfe:ml/agent/analyze.py:generic-api-key:17
 da275885202470180d04dac14016c56ccaf16547:ml/agent/logs/run1.jsonl:generic-api-key:11
+# fieldbus/zone.py: 코드 한 줄 'FieldGateway(self.bus, report, tel_every_ms, key, keepalive_ms=...)' 의 변수 이름 key 를 generic-api-key 규칙이 비밀 할당으로 읽은 오탐 (2026-12-03, 엔트로피 3.53).
+#   비밀 값이 아니라 함수 인자 이름이다 (이 줄의 key 는 호출자가 넘기는 MAC 키 변수). 규칙을 끄지 않고 이 한 건만 예외로 둔다.
+0034c73421bb8d41265cba6d1d3ad4728ad42417:fieldbus/zone.py:generic-api-key:31
