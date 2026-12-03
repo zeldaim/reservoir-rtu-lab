@@ -80,6 +80,26 @@ flowchart LR
   IDS -- "경보 JSON" --> CAT
 ```
 
+### 1.3 안전 판단의 이중 구현 (Python ⇄ C) 과 공통 검증 층 (2026-12-03)
+같은 안전 판단(센서 위조 래치 · 모터 인터락 · 안전 인터락 · 프레임 검증)을 Python 과 C 로 구현하고, **공통 벡터**로 출력이 글자 단위로 같은지 자동으로 확인한다. 기대 출력은 Python 기준 구현이 만든다. 상세: `docs/검증_보고서_동등성.md`.
+```mermaid
+flowchart LR
+  subgraph PY["Python (제출 펌웨어 · 기준 구현)"]
+    LG["firmware/rtu_py/logic.py<br>ecu_safety.py · ecu_secoc.py"]
+  end
+  subgraph CC["C (embedded-security/, 호스트에서 시험)"]
+    CL["sensor_guard · ecu_safety<br>frame_validator · sha256_hmac"]
+  end
+  VEC["공통 벡터 58개<br>(정상 · 위조 · 넘침 · 깨진 프레임 · 무작위)"]
+  CMP["출력 글자 단위 비교<br>+ 새니타이저 + 고장 낸 C 7종 감지"]
+  INO["rtu.ino (C++ 원형)<br>USE_ECU_CORE · 복사본"]
+  VEC --> LG --> CMP
+  VEC --> CL --> CMP
+  CL -. "복사 (어긋나면 시험 실패)" .-> INO
+  INO -. "ESP32 컴파일 확인 · Wokwi 실행 미확인" .-> DEV["Wokwi ESP32"]
+```
+실선 = 자동 시험이 확인한 연결, 점선 = 컴파일까지만 확인했거나 미확인인 연결.
+
 ## 2. 구성요소
 
 | 계층 | 구성 | 위치 | 역할 |
@@ -88,6 +108,7 @@ flowchart LR
 | 장치 | RTU 에뮬레이터 | `testbed/rtu_emulator` | 펌웨어와 **같은 `logic.py`** + 탱크 물리 모델 + Modbus TCP. 의도적으로 인증 없음 |
 | 정수장 | 정수장 에뮬레이터 · 센서 19개 | `plant/` | pH · 탁도 · 염소 측정 사슬, 관계 탐지, 재생(K-water 실데이터) |
 | 필드버스 | 가상 CAN 버스 · 센서/액추에이터 ECU · CAN-IDS · 메시지 인증 · 안전 로직 · ECU 업데이트 거부 | `fieldbus/` | 프레임 수준 시뮬레이션. 게이트웨이는 RTU 에뮬레이터에 붙는다(`attach_field`), 경보는 카탈로그 · Wazuh 룰로 이어진다 |
+| 안전 판단 C 구현 | C 안전 라이브러리 · Python/C 동등성 검증 | `embedded-security/` | 센서 가드 · 안전 인터락 · 프레임 검증 · SHA-256/HMAC. 공통 벡터 58개로 Python 기준 구현과 대조(일반 + 새니타이저 빌드), `rtu.ino` 에 `USE_ECU_CORE` 로 연결 |
 | 현장 방어 | 보안 사이드카 (Modbus 프록시) | `modbus/sidecar.py`, `testbed/sidecar_policy.json` | RTU 앞에서 신원 · 역할 · 쓰기 주소 · 값 범위 · 분당 횟수 검사, `/metrics` |
 | 현장 방어 | 게이트웨이 · 허니팟 | `modbus/gateway.py` | 쓰기 기본 거부, 가짜 포트 접촉 시 선제 차단 |
 | 망 | 라우터 (nftables + IDS) | `testbed/router` | 기본 거부, 허용 통로 2개, 포트 스캔 · 쓰기 · IT→OT 이동 탐지, 서버 차단 목록을 방화벽에 반영 |

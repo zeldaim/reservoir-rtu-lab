@@ -105,17 +105,44 @@ def sbom_py(version: int, files: dict[str, bytes], built_at: str) -> dict:
         "components": comps, "dependencies": [{"ref": "app:rtu-py", "dependsOn": [c["bom-ref"] for c in comps]}]}
 
 
+def _cpp_versions() -> dict[str, str]:
+    """firmware/rtu/libraries.versions.txt: 컴파일로 확인한 라이브러리 버전 {이름: 버전}. 없으면 비어 있다(= 버전 미고정)."""
+    path = ROOT / "firmware" / "rtu" / "libraries.versions.txt"
+    out: dict[str, str] = {}
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            kind, rest = line.split(" ", 1)
+            name, _, ver = rest.rpartition(" ")
+            out[name] = ver
+    return out
+
+
+CPP_SOURCES = ["rtu.ino", "sensor_guard.c", "sensor_guard.h", "safety_types.h"]      # 스케치 폴더 안의 우리 소스 (sensor_guard · safety_types 는 embedded-security 의 복사본)
+VERSION_EVIDENCE = "arduino-cli 1.6.0 · esp32 코어 3.2.0 으로 컴파일해 확인한 버전 (firmware/rtu/libraries.versions.txt, WSL 2026-12-03). Wokwi 가 실제로 받는 버전과 같다는 보장은 없다"
+
+
 def sbom_cpp(built_at: str) -> dict:
-    ino = ROOT / "firmware" / "rtu" / "rtu.ino"
+    ver = _cpp_versions()
     libs = [l.strip() for l in (ROOT / "firmware" / "rtu" / "libraries.txt").read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("#")]
-    comps = [{"type": "file", "bom-ref": "file:rtu.ino", "name": "rtu.ino", "hashes": [{"alg": "SHA-256", "content": sha256_hex(ino.read_bytes())}]}]
-    comps += [{"type": "library", "bom-ref": f"lib:{l}", "name": l, "version": "unspecified",
-               "properties": [{"name": "pinned", "value": "false"}, {"name": "note", "value": "libraries.txt 에 버전이 없다 - Wokwi 가 그 시점의 최신을 받는다 (재현 불가)"}]} for l in libs]
-    comps.append({"type": "framework", "bom-ref": "core:arduino-esp32", "name": "arduino-esp32", "version": "unspecified",
-                  "properties": [{"name": "note", "value": "Wokwi 가 고르는 보드 패키지 버전 - 고정하지 못했다"}]})
+    comps = []
+    for n in CPP_SOURCES:
+        data = (ROOT / "firmware" / "rtu" / n).read_bytes().replace(bytes([13, 10]), bytes([10]))      # CRLF -> LF 정규화 (Windows 사본과 리눅스 CI 가 같은 해시)
+        comps.append({"type": "file", "bom-ref": f"file:{n}", "name": n, "hashes": [{"alg": "SHA-256", "content": sha256_hex(data)}]})
+    for l in libs:
+        pinned = l in ver
+        props = [{"name": "pinned", "value": str(pinned).lower()}]
+        props.append({"name": "version-evidence", "value": VERSION_EVIDENCE} if pinned else {"name": "note", "value": "libraries.versions.txt 에 버전이 없다 - 재현 불가"})
+        comps.append({"type": "library", "bom-ref": f"lib:{l}", "name": l, "version": ver.get(l, "unspecified"), "properties": props})
+    core = ver.get("arduino-esp32")
+    comps.append({"type": "framework", "bom-ref": "core:arduino-esp32", "name": "arduino-esp32", "version": core or "unspecified",
+                  "properties": [{"name": "pinned", "value": str(bool(core)).lower()},
+                                 {"name": "version-evidence" if core else "note", "value": VERSION_EVIDENCE if core else "Wokwi 가 고르는 보드 패키지 버전 - 고정하지 못했다"}]})
     return {"bomFormat": "CycloneDX", "specVersion": "1.5", "version": 1, "metadata": {
         "timestamp": built_at, "component": {"type": "firmware", "bom-ref": "app:rtu-cpp", "name": "rtu-cpp", "version": "unversioned"},
-        "properties": [{"name": "scope", "value": "C++ 원형 펌웨어. 라이브러리 버전이 고정되지 않아 이 SBOM 은 '무엇을 쓰는가'까지만 말한다"}]},
+        "properties": [{"name": "scope", "value": "C++ 원형 펌웨어(+ C 센서 가드 복사본). 라이브러리 버전은 컴파일로 확인한 값이며 Wokwi 가 받는 버전과의 일치는 보장하지 않는다"}]},
         "components": comps, "dependencies": [{"ref": "app:rtu-cpp", "dependsOn": [c["bom-ref"] for c in comps]}]}
 
 

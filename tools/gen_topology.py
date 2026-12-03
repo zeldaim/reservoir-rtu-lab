@@ -8,7 +8,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 OUT = Path(__file__).resolve().parents[1] / "docs" / "img" / "topology.svg"
-W, H = 1500, 960
+W, H = 1500, 1345
 C = {"ok": "#1a7f37", "bad": "#cf222e", "off": "#8c959f", "ink": "#1f2328", "zone": "#f6f8fa", "zoneb": "#d0d7de"}
 
 parts: list[str] = []
@@ -109,9 +109,35 @@ arrow([(815, 820), (870, 820)], "HTTP", "bad", lx=842, ly=812)
 arrow([(1050, 792), (1100, 792)], "저장", "bad", lx=1075, ly=784)
 arrow([(1050, 850), (1100, 862)], "발행", "bad", lx=1075, ly=840)
 
+
+# ⑦ 필드버스 · ⑧ C 안전 라이브러리와 동등성 검증 (2026-12-03 추가: 문서 3.55)
+zone(20, 950, 700, 355, "⑦ 필드버스 (가상 CAN · 리눅스 SocketCAN vcan0 — 시뮬레이션, 실물 CAN 아님)")
+zone(740, 950, 740, 355, "⑧ C 안전 라이브러리 · Python/C 동등성 검증 (embedded-security/)")
+box(45, 990, 200, 112, "센서 ECU", ["수위·유량·압력 12비트 ADC", "펌프 전압·전류·전력 모델", "100·200ms 주기 발행"])
+box(260, 990, 200, 112, "액추에이터 ECU", ["안전 로직(IDS 와 독립)", "와치독 · 인터락 · 비상정지", "과전류·과압·고수위 래치"])
+box(475, 990, 220, 112, "게이트웨이 (RTU 에뮬레이터)", ["FIELD_TEL · 경보 → RTU 보고 경로", "→ ③ 서버 (사건 저장, 단위 시험)", "메시지 인증(카운터+MAC 4B)"])
+box(45, 1130, 650, 56, "가상 CAN 버스 — 메모리 버스 / SocketCAN vcan0 (candump · cansend · cangen)", ["공격 주입 5종: 위조·재전송·플러딩·모르는 ID·위조 명령 (인증 켬/끔 비교)"], "bad")
+box(45, 1205, 316, 76, "CAN-IDS 소프트웨어 (Python, 수동 탭)", ["경보 5종 → rules/catalog.json → Wazuh 룰 자동 생성"])
+box(380, 1205, 315, 76, "CAN-IDS · 인터락 하드웨어 (Verilog)", ["Yosys 합성 넷리스트 + cocotb(CI) 공통 벡터 대조"])
+arrow([(145, 1102), (145, 1130)])
+arrow([(360, 1102), (360, 1130)], "", "ok", both=True)
+arrow([(585, 1102), (585, 1130)], "", "ok", both=True)
+arrow([(203, 1186), (203, 1205)])
+arrow([(537, 1186), (537, 1205)])
+arrow([(475, 1046), (460, 1046)], "", "ok")
+
+box(765, 990, 330, 112, "C 라이브러리 (호스트 · 동적 할당 없음)", ["센서 가드 · 안전 인터락 · 프레임 검증", "SHA-256/HMAC (NIST·RFC 4231 값 확인)", "이벤트 로그 · gcc/clang -Wall -Werror"])
+box(1115, 990, 345, 112, "Python 기준 구현 (제출 펌웨어와 같은 파일)", ["logic.Process · ecu_safety · ecu_secoc", "MicroPython 호환(mpy-cross 컴파일)", "장치용 자가시험 32개(Wokwi 실행은 미확인)"])
+box(765, 1130, 695, 70, "공통 벡터 58개(5,200줄) — 출력이 글자 단위로 같아야 통과", ["일반 + AddressSanitizer/UBSan 빌드 · 고장 낸 C 7종을 벡터가 잡는지 시험 · CI(Ubuntu)에서 자동"])
+box(765, 1215, 330, 76, "rtu.ino (C++ 원형) 연결", ["→ ① ESP32 펌웨어 · 복사본 일치 시험 · 컴파일 확인", "Wokwi 실행은 미확인(사용자 확인 필요)"], "off")
+box(1115, 1215, 345, 76, "SBOM · 서명 · 롤백 · Secure Boot 모델", ["펌웨어 SBOM 게이트(3종 통과)", "전원 차단 시험 (동작 모델, 실물 아님)"])
+arrow([(930, 1102), (930, 1130)], "", "ok", both=True)
+arrow([(1287, 1102), (1287, 1130)], "", "ok", both=True)
+arrow([(930, 1200), (930, 1215)], "", "off")
+
 # 제목 · 범례 · 정직한 표시
 header = (f'<text x="20" y="34" font-size="22" font-weight="800" fill="{C["ink"]}">무인 배수지 RTU 보안 관제 — 인프라 토폴로지</text>'
-          f'<text x="20" y="56" font-size="13" fill="#57606a">실제로 만들고 실행해 본 구성만 그림. 모든 구간이 이 PC 안(127.0.0.1)이거나 Wokwi 시뮬레이터 — 실제 시설 아님. 2026-11-30</text>')
+          f'<text x="20" y="56" font-size="13" fill="#57606a">실제로 만들고 실행해 본 구성만 그림. 모든 구간이 이 PC 안(127.0.0.1)이거나 Wokwi 시뮬레이터 — 실제 시설 아님. 2026-12-03 (⑦ 필드버스 · ⑧ C 안전 라이브러리 추가)</text>')
 legend = (f'<g transform="translate(20,{H - 14})"><line x1="0" y1="-4" x2="40" y2="-4" stroke="{C["ok"]}" stroke-width="2.2"/><text x="48" y="0" font-size="12" fill="#57606a">인증 · 서명 있음</text>'
           f'<line x1="170" y1="-4" x2="210" y2="-4" stroke="{C["bad"]}" stroke-width="2.2" stroke-dasharray="8 6"/><text x="218" y="0" font-size="12" fill="#57606a">인증 없음 (공격 표면)</text>'
           f'<line x1="370" y1="-4" x2="410" y2="-4" stroke="{C["off"]}" stroke-width="2.2" stroke-dasharray="8 6"/><text x="418" y="0" font-size="12" fill="#57606a">미연결 · 미구현</text></g>')
