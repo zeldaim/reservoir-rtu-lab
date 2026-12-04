@@ -2,176 +2,176 @@
 <group name="rtu,ot,">
   <rule id="100100" level="10">
     <decoded_as>json</decoded_as>
-    <field name="source">rtu-server</field>
-    <field name="kind">SLOW_BRUTEFORCE</field>
+    <field name="source" type="pcre2">(?-i)^rtu-server$</field>
+    <field name="kind" type="pcre2">(?-i)^SLOW_BRUTEFORCE$</field>
     <description>RTU-001 느린 PIN 무차별 대입 (SLOW_BRUTEFORCE)</description>
     <group>rtu_server,</group>
   </rule>
   <rule id="100101" level="12">
     <decoded_as>json</decoded_as>
-    <field name="source">rtu-server</field>
-    <field name="kind">MODBUS_UNAUTH_WRITE</field>
+    <field name="source" type="pcre2">(?-i)^rtu-server$</field>
+    <field name="kind" type="pcre2">(?-i)^MODBUS_UNAUTH_WRITE$</field>
     <description>RTU-002 비인가 Modbus 쓰기 (MODBUS_UNAUTH_WRITE)</description>
     <group>rtu_server,</group>
   </rule>
   <rule id="100102" level="10">
     <decoded_as>json</decoded_as>
-    <field name="source">rtu-server</field>
-    <field name="kind">MODBUS_OFFHOURS</field>
+    <field name="source" type="pcre2">(?-i)^rtu-server$</field>
+    <field name="kind" type="pcre2">(?-i)^MODBUS_OFFHOURS$</field>
     <description>RTU-003 운전 시간 밖 제어 명령 (MODBUS_OFFHOURS)</description>
     <group>rtu_server,</group>
   </rule>
   <rule id="100103" level="8">
     <decoded_as>json</decoded_as>
-    <field name="source">rtu-server</field>
-    <field name="kind">MODBUS_RECON</field>
+    <field name="source" type="pcre2">(?-i)^rtu-server$</field>
+    <field name="kind" type="pcre2">(?-i)^MODBUS_RECON$</field>
     <description>RTU-004 Modbus 읽기 정찰 (MODBUS_RECON)</description>
     <group>rtu_server,</group>
   </rule>
   <rule id="100104" level="8">
     <decoded_as>json</decoded_as>
-    <field name="source">rtu-server</field>
-    <field name="kind">MODBUS_FLOOD</field>
+    <field name="source" type="pcre2">(?-i)^rtu-server$</field>
+    <field name="kind" type="pcre2">(?-i)^MODBUS_FLOOD$</field>
     <description>RTU-005 Modbus 요청 폭주 (MODBUS_FLOOD)</description>
     <group>rtu_server,</group>
   </rule>
   <rule id="100105" level="12">
     <decoded_as>json</decoded_as>
-    <field name="source">rtu-server</field>
-    <field name="kind">HONEYPOT_HIT</field>
+    <field name="source" type="pcre2">(?-i)^rtu-server$</field>
+    <field name="kind" type="pcre2">(?-i)^HONEYPOT_HIT$</field>
     <description>RTU-006 허니팟 접속 (HONEYPOT_HIT)</description>
     <group>rtu_server,</group>
   </rule>
   <rule id="100106" level="10">
     <decoded_as>json</decoded_as>
-    <field name="source">rtu-server</field>
-    <field name="kind">PORT_SCAN</field>
+    <field name="source" type="pcre2">(?-i)^rtu-server$</field>
+    <field name="kind" type="pcre2">(?-i)^PORT_SCAN$</field>
     <description>RTU-007 포트 스캔 (PORT_SCAN)</description>
     <group>rtu_server,</group>
   </rule>
   <rule id="100107" level="12">
     <decoded_as>json</decoded_as>
-    <field name="source">rtu-server</field>
-    <field name="kind">LATERAL_MOVE</field>
+    <field name="source" type="pcre2">(?-i)^rtu-server$</field>
+    <field name="kind" type="pcre2">(?-i)^LATERAL_MOVE$</field>
     <description>RTU-008 IT→OT 이동 시도 (LATERAL_MOVE)</description>
     <group>rtu_server,</group>
   </rule>
   <rule id="100108" level="12">
     <decoded_as>json</decoded_as>
-    <field name="source">rtu-server</field>
-    <field name="kind">POWER_MISMATCH</field>
+    <field name="source" type="pcre2">(?-i)^rtu-server$</field>
+    <field name="kind" type="pcre2">(?-i)^POWER_MISMATCH$</field>
     <description>RTU-009 발전·양수 계량 불일치 (POWER_MISMATCH)</description>
     <group>rtu_server,</group>
   </rule>
   <rule id="100109" level="10">
     <decoded_as>json</decoded_as>
-    <field name="source">rtu-server</field>
-    <field name="kind">PLANT_SENSOR_TAMPER</field>
+    <field name="source" type="pcre2">(?-i)^rtu-server$</field>
+    <field name="kind" type="pcre2">(?-i)^PLANT_SENSOR_TAMPER$</field>
     <description>RTU-010 정수장 센서 이상 반복 (PLANT_SENSOR_TAMPER)</description>
     <group>rtu_server,</group>
   </rule>
   <rule id="100110" level="12">
     <decoded_as>json</decoded_as>
-    <field name="source">rtu-server</field>
-    <field name="kind">PLANT_RELATION_BREAK</field>
+    <field name="source" type="pcre2">(?-i)^rtu-server$</field>
+    <field name="kind" type="pcre2">(?-i)^PLANT_RELATION_BREAK$</field>
     <description>RTU-011 센서 사이 물리 관계 깨짐 (PLANT_RELATION_BREAK)</description>
     <group>rtu_server,</group>
   </rule>
   <rule id="100111" level="12">
     <decoded_as>json</decoded_as>
-    <field name="source">rtu-server</field>
-    <field name="kind">PLANT_BASELINE_DEVIATION</field>
+    <field name="source" type="pcre2">(?-i)^rtu-server$</field>
+    <field name="kind" type="pcre2">(?-i)^PLANT_BASELINE_DEVIATION$</field>
     <description>RTU-012 시설 평소 범위 이탈 (PLANT_BASELINE_DEVIATION)</description>
     <group>rtu_server,</group>
   </rule>
   <rule id="100112" level="10">
     <decoded_as>json</decoded_as>
-    <field name="source">rtu-server</field>
-    <field name="kind">DEVICE_AUTH_REJECT</field>
+    <field name="source" type="pcre2">(?-i)^rtu-server$</field>
+    <field name="kind" type="pcre2">(?-i)^DEVICE_AUTH_REJECT$</field>
     <description>RTU-013 장치 구간 인증 거부 (DEVICE_AUTH_REJECT)</description>
     <group>rtu_server,</group>
   </rule>
   <rule id="100113" level="12">
     <decoded_as>json</decoded_as>
-    <field name="source">rtu-server</field>
-    <field name="kind">BOLA_LEAK</field>
+    <field name="source" type="pcre2">(?-i)^rtu-server$</field>
+    <field name="kind" type="pcre2">(?-i)^BOLA_LEAK$</field>
     <description>RTU-014 다른 사이트 데이터 유출 (취약 경로) (BOLA_LEAK)</description>
     <group>rtu_server,</group>
   </rule>
   <rule id="100114" level="8">
     <decoded_as>json</decoded_as>
-    <field name="source">rtu-server</field>
-    <field name="kind">CROSS_SITE_DENIED</field>
+    <field name="source" type="pcre2">(?-i)^rtu-server$</field>
+    <field name="kind" type="pcre2">(?-i)^CROSS_SITE_DENIED$</field>
     <description>RTU-015 다른 사이트 접근 시도 (차단됨) (CROSS_SITE_DENIED)</description>
     <group>rtu_server,</group>
   </rule>
   <rule id="100115" level="6">
     <decoded_as>json</decoded_as>
-    <field name="source">rtu-server</field>
-    <field name="kind">SHADOW_API_PROBE</field>
+    <field name="source" type="pcre2">(?-i)^rtu-server$</field>
+    <field name="kind" type="pcre2">(?-i)^SHADOW_API_PROBE$</field>
     <description>RTU-016 명세에 없는 API 호출 (SHADOW_API_PROBE)</description>
     <group>rtu_server,</group>
   </rule>
   <rule id="100126" level="8">
     <decoded_as>json</decoded_as>
-    <field name="source">ot-ids</field>
-    <field name="type">NET_SCAN</field>
+    <field name="source" type="pcre2">(?-i)^ot-ids$</field>
+    <field name="type" type="pcre2">(?-i)^NET_SCAN$</field>
     <description>RTU 네트워크 센서: 네트워크 센서: 포트 스캔 관측 (NET_SCAN)</description>
     <group>rtu_sensor,</group>
   </rule>
   <rule id="100127" level="10">
     <decoded_as>json</decoded_as>
-    <field name="source">ot-ids</field>
-    <field name="type">NET_LATERAL</field>
+    <field name="source" type="pcre2">(?-i)^ot-ids$</field>
+    <field name="type" type="pcre2">(?-i)^NET_LATERAL$</field>
     <description>RTU 네트워크 센서: 네트워크 센서: 허용되지 않은 IT→OT 연결 시도 관측 (NET_LATERAL)</description>
     <group>rtu_sensor,</group>
   </rule>
   <rule id="100128" level="6">
     <decoded_as>json</decoded_as>
-    <field name="source">ot-ids</field>
-    <field name="type">MB_WRITE</field>
+    <field name="source" type="pcre2">(?-i)^ot-ids$</field>
+    <field name="type" type="pcre2">(?-i)^MB_WRITE$</field>
     <description>RTU 네트워크 센서: 네트워크 센서: Modbus 쓰기 패킷 관측 (허용 여부는 서버가 판정) (MB_WRITE)</description>
     <group>rtu_sensor,</group>
   </rule>
   <rule id="100129" level="10">
     <decoded_as>json</decoded_as>
-    <field name="source">can-ids</field>
-    <field name="type">CAN_ID_UNKNOWN</field>
+    <field name="source" type="pcre2">(?-i)^can-ids$</field>
+    <field name="type" type="pcre2">(?-i)^CAN_ID_UNKNOWN$</field>
     <description>필드버스: 허용 목록에 없는 CAN ID 의 프레임 관측 (CAN_ID_UNKNOWN) T0855</description>
     <group>rtu_sensor,</group>
   </rule>
   <rule id="100130" level="9">
     <decoded_as>json</decoded_as>
-    <field name="source">can-ids</field>
-    <field name="type">CAN_PERIOD_ANOMALY</field>
+    <field name="source" type="pcre2">(?-i)^can-ids$</field>
+    <field name="type" type="pcre2">(?-i)^CAN_PERIOD_ANOMALY$</field>
     <description>필드버스: 주기 프레임이 너무 빠르게(끼어든 프레임) 또는 오래 안 옴(침묵) (CAN_PERIOD_ANOMALY) T0856</description>
     <group>rtu_sensor,</group>
   </rule>
   <rule id="100131" level="10">
     <decoded_as>json</decoded_as>
-    <field name="source">can-ids</field>
-    <field name="type">CAN_FLOOD</field>
+    <field name="source" type="pcre2">(?-i)^can-ids$</field>
+    <field name="type" type="pcre2">(?-i)^CAN_FLOOD$</field>
     <description>필드버스: 1초에 허용량보다 많은 프레임 (서비스 거부) (CAN_FLOOD) T0814</description>
     <group>rtu_sensor,</group>
   </rule>
   <rule id="100132" level="12">
     <decoded_as>json</decoded_as>
-    <field name="source">can-ids</field>
-    <field name="type">CAN_AUTH_FAIL</field>
+    <field name="source" type="pcre2">(?-i)^can-ids$</field>
+    <field name="type" type="pcre2">(?-i)^CAN_AUTH_FAIL$</field>
     <description>필드버스: 메시지 인증(MAC)이 틀린 프레임 (위조) (CAN_AUTH_FAIL) T0856</description>
     <group>rtu_sensor,</group>
   </rule>
   <rule id="100133" level="12">
     <decoded_as>json</decoded_as>
-    <field name="source">can-ids</field>
-    <field name="type">CAN_REPLAY</field>
+    <field name="source" type="pcre2">(?-i)^can-ids$</field>
+    <field name="type" type="pcre2">(?-i)^CAN_REPLAY$</field>
     <description>필드버스: MAC 은 맞지만 카운터가 새롭지 않은 프레임 (재전송) (CAN_REPLAY) T0830</description>
     <group>rtu_sensor,</group>
   </rule>
   <rule id="100134" level="9">
     <decoded_as>json</decoded_as>
-    <field name="source">field-gw</field>
-    <field name="type">FIELD_POWER_ANOMALY</field>
+    <field name="source" type="pcre2">(?-i)^field-gw$</field>
+    <field name="type" type="pcre2">(?-i)^FIELD_POWER_ANOMALY$</field>
     <description>필드 게이트웨이: 전력 · 부하 이상 (물리 불일치 · 정지 명령 뒤에도 전류 · 과부하 지속) (FIELD_POWER_ANOMALY) T0831</description>
     <group>rtu_sensor,</group>
   </rule>

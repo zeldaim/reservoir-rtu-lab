@@ -95,4 +95,4 @@ def test_catalog_and_wazuh_have_the_power_anomaly_event():
     assert len(ev) == 1 and ev[0]["source"] == "field-gw" and ev[0]["maps_to"] is None
     assert '"FIELD_POWER_ANOMALY"' in (ROOT / ev[0]["emitted_in"]).read_text(encoding="utf-8")
     xml = ET.fromstring((ROOT / "wazuh" / "rules" / "rtu_rules.xml").read_text(encoding="utf-8"))
-    assert sum(1 for r in xml.iter("rule") if any(f.get("name") == "type" and f.text == "FIELD_POWER_ANOMALY" for f in r.findall("field"))) == 1
+    assert sum(1 for r in xml.iter("rule") if any(f.get("name") == "type" and f.text == "(?-i)^FIELD_POWER_ANOMALY$" for f in r.findall("field"))) == 1

@@ -6,6 +6,6 @@ EDGE="/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
 [ -f "$EDGE" ] || EDGE="/c/Program Files/Google/Chrome/Application/chrome.exe"
 SVG="$(cygpath -m "$PWD/docs/img/topology.svg")"
 OUT="$(cygpath -w "$PWD/docs/img/topology.png")"
-"$EDGE" --headless --disable-gpu --hide-scrollbars --force-device-scale-factor=1.5 --window-size=1500,1345 \
+"$EDGE" --headless --disable-gpu --hide-scrollbars --force-device-scale-factor=1.5 --window-size=1500,1665 \
   --screenshot="$OUT" "file:///$SVG" >/dev/null 2>&1 || true
 ls -l docs/img/topology.png
