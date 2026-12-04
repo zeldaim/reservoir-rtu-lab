@@ -8,7 +8,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 OUT = Path(__file__).resolve().parents[1] / "docs" / "img" / "topology.svg"
-W, H = 1500, 1345
+W, H = 1500, 1665
 C = {"ok": "#1a7f37", "bad": "#cf222e", "off": "#8c959f", "ink": "#1f2328", "zone": "#f6f8fa", "zoneb": "#d0d7de"}
 
 parts: list[str] = []
@@ -135,9 +135,22 @@ arrow([(930, 1102), (930, 1130)], "", "ok", both=True)
 arrow([(1287, 1102), (1287, 1130)], "", "ok", both=True)
 arrow([(930, 1200), (930, 1215)], "", "off")
 
+# ⑨ 탐지 연동 · 공급망 CI (2026-12-04 추가: 고도화 기록 4 · 6 · 8번 항목, CI 서명은 main)
+zone(20, 1335, 1460, 300, "⑨ 탐지 연동 · 공급망 CI (2026-12-04 — Wazuh 는 매니저 안의 로그 수집까지, 에이전트 전송은 안 함)")
+box(45, 1375, 300, 100, "서버 컨테이너 (③ 과 같은 코드)", ["격리 · 가짜 장치 · 볼륨 없음", "HTTP 요청 20개로 탐지 16종 발생", "DETECTION_LOG → JSON 한 줄"])
+box(400, 1375, 290, 100, "탐지 로그 파일", ["/var/log/rtu/detections.json", "룰 XML 은 rules/catalog.json 에서 생성", "(코드와 어긋나면 시험 실패)"])
+box(745, 1375, 330, 100, "Wazuh 매니저 (Docker 4.9.2 · 4.14.10)", ["localfile 수집 → alerts.json", "로그 19줄 → 알럿 19개 (RTU-001~016 일치)", "wazuh-logtest 샘플 25/25"])
+box(1130, 1375, 330, 100, "알림 전달 · 대시보드", ["Slack(알림봇) · indexer · dashboard", "연결하지 않음"], "off")
+arrow([(345, 1425), (400, 1425)], "쓰기", "ok", lx=372, ly=1417)
+arrow([(690, 1425), (745, 1425)], "읽기", "ok", lx=717, ly=1417)
+arrow([(1075, 1425), (1130, 1425)], "", "off")
+box(745, 1500, 330, 60, "에이전트 → 매니저 전송", ["별도 에이전트 등록 · 암호화 전송은 안 함"], "off")
+arrow([(910, 1500), (910, 1475)], "", "off")
+box(45, 1500, 640, 110, "GitHub Actions 서명 (cosign keyless · OIDC) — main", ["SBOM · 취약점 결과 · 펌웨어 manifest 를 서명하고 바로 검증 (개인키 없음)", "서명자 신원 = 이 저장소의 security.yml@main · 투명성 로그(Rekor)에 시각이 남음", "장치는 이 서명을 검증하지 않는다 (장치 신뢰 기준 = 펌웨어에 박힌 ECDSA 공개키)"])
+
 # 제목 · 범례 · 정직한 표시
 header = (f'<text x="20" y="34" font-size="22" font-weight="800" fill="{C["ink"]}">무인 배수지 RTU 보안 관제 — 인프라 토폴로지</text>'
-          f'<text x="20" y="56" font-size="13" fill="#57606a">실제로 만들고 실행해 본 구성만 그림. 모든 구간이 이 PC 안(127.0.0.1)이거나 Wokwi 시뮬레이터 — 실제 시설 아님. 2026-12-03 (⑦ 필드버스 · ⑧ C 안전 라이브러리 추가)</text>')
+          f'<text x="20" y="56" font-size="13" fill="#57606a">실제로 만들고 실행해 본 구성만 그림. 모든 구간이 이 PC 안(127.0.0.1)이거나 Wokwi 시뮬레이터 — 실제 시설 아님. 2026-12-04 (⑦ 필드버스 · ⑧ C 안전 라이브러리 · ⑨ 탐지 연동 · 공급망 CI 추가)</text>')
 legend = (f'<g transform="translate(20,{H - 14})"><line x1="0" y1="-4" x2="40" y2="-4" stroke="{C["ok"]}" stroke-width="2.2"/><text x="48" y="0" font-size="12" fill="#57606a">인증 · 서명 있음</text>'
           f'<line x1="170" y1="-4" x2="210" y2="-4" stroke="{C["bad"]}" stroke-width="2.2" stroke-dasharray="8 6"/><text x="218" y="0" font-size="12" fill="#57606a">인증 없음 (공격 표면)</text>'
           f'<line x1="370" y1="-4" x2="410" y2="-4" stroke="{C["off"]}" stroke-width="2.2" stroke-dasharray="8 6"/><text x="418" y="0" font-size="12" fill="#57606a">미연결 · 미구현</text></g>')

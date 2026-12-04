@@ -89,7 +89,9 @@ def wazuh_rules():
 
 
 def matches(rule: dict, log: dict) -> bool:
-    return rule["decoder"] == "json" and all(str(log.get(k)) == v for k, v in rule["fields"].items())
+    """실제 Wazuh 의 pcre2 필드 비교를 흉내 낸다: 값은 정규식이고 (?-i) 는 '대소문자 구분'이라 파이썬 기본(구분함)과 같다.
+    예전에는 == 로 비교해서 실제 매니저보다 엄격했고, 그 때문에 소문자 · 뒤 공백이 룰에 맞는 것을 못 잡았다 (고도화 기록 9번)."""
+    return rule["decoder"] == "json" and all(re.search(v.replace("(?-i)", ""), str(log.get(k))) for k, v in rule["fields"].items())
 
 
 def test_xml_is_well_formed_with_unique_ids_in_the_custom_range():
@@ -120,8 +122,20 @@ def test_real_server_detection_log_lines_match_the_generated_rules(tmp_path, mon
     assert len(lines) == len(RULES)
     for r, line in zip(RULES, lines):
         hit = [w for w in rules if matches(w, line)]
-        assert len(hit) == 1 and hit[0]["fields"]["kind"] == r["kind"]
+        assert len(hit) == 1 and hit[0]["fields"]["kind"] == f'(?-i)^{r["kind"]}$'
         assert hit[0]["level"] == r["wazuh_level"]
+
+
+def test_near_miss_values_match_no_rule():
+    """실제 매니저에서 발견(2026-12-04): 기본 <field> 비교는 대소문자 무시 · 부분 일치라 'port_scan' · 'PORT_SCAN ' 가 맞았다.
+    생성기가 pcre2 (?-i)^값$ 로 못 박은 뒤에는 어떤 룰에도 안 맞아야 한다."""
+    rules = wazuh_rules()
+    for r in RULES:
+        k = r["kind"]
+        for bad in (k.lower(), k + " ", " " + k, "X" + k, k + "_X"):
+            assert not any(matches(w, {"source": "rtu-server", "kind": bad}) for w in rules), f"{bad!r} 가 맞았다"
+    assert not any(matches(w, {"source": "rtu-server-evil", "kind": RULES[0]["kind"]}) for w in rules)    # 출처도 부분 일치 금지
+    assert not any(matches(w, {"source": "RTU-SERVER", "kind": RULES[0]["kind"]}) for w in rules)
 
 
 def test_unknown_kind_matches_no_rule():

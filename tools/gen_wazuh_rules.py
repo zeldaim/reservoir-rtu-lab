@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -26,6 +27,14 @@ CATALOG = ROOT / "rules" / "catalog.json"
 OUT_XML = ROOT / "wazuh" / "rules" / "rtu_rules.xml"
 OUT_SAMPLES = ROOT / "wazuh" / "samples" / "rtu_samples.jsonl"
 SAMPLE_TS = 1700000000.0
+
+
+def field(name: str, value: str) -> str:
+    """Wazuh 의 <field> 기본 비교는 대소문자를 구분하지 않고 앞뒤도 고정하지 않는다(실제 매니저에서 확인: kind='port_scan' ·
+    'PORT_SCAN ' 가 PORT_SCAN 룰에 맞았다, 고도화 기록 9번). 그래서 pcre2 로 대소문자 구분 + 전체 일치로 못 박는다."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", value):
+        raise ValueError(f"정규식 특수문자가 들어 있어 그대로 쓸 수 없다: {value!r}")
+    return f'    <field name="{name}" type="pcre2">(?-i)^{value}$</field>'
 
 
 def build(catalog: dict) -> tuple[str, str]:
@@ -40,8 +49,8 @@ def build(catalog: dict) -> tuple[str, str]:
         rid = base + i
         xml += [f'  <rule id="{rid}" level="{r["wazuh_level"]}">',
                 '    <decoded_as>json</decoded_as>',
-                '    <field name="source">rtu-server</field>',
-                f'    <field name="kind">{escape(r["kind"])}</field>',
+                field("source", "rtu-server"),
+                field("kind", r["kind"]),
                 f'    <description>{escape(r["id"])} {escape(r["title"])} ({escape(r["kind"])})</description>',
                 '    <group>rtu_server,</group>',
                 '  </rule>']
@@ -52,8 +61,8 @@ def build(catalog: dict) -> tuple[str, str]:
         rid = sensor_base + j
         xml += [f'  <rule id="{rid}" level="{s["wazuh_level"]}">',
                 '    <decoded_as>json</decoded_as>',
-                f'    <field name="source">{escape(s.get("source", "ot-ids"))}</field>',
-                f'    <field name="type">{escape(s["type"])}</field>',
+                field("source", s.get("source", "ot-ids")),
+                field("type", s["type"]),
                 f'    <description>{"RTU 네트워크 센서: " if s.get("source", "ot-ids") == "ot-ids" else ""}{escape(s["description"])} ({escape(s["type"])}){" " + s["attack_ics"] if s.get("attack_ics") else ""}</description>',
                 '    <group>rtu_sensor,</group>',
                 '  </rule>']

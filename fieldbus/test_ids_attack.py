@@ -157,7 +157,7 @@ def test_catalog_has_every_can_ids_alert_with_attack_mapping_and_matching_wazuh_
     xml = ET.fromstring((ROOT / "wazuh" / "rules" / "rtu_rules.xml").read_text(encoding="utf-8"))
     for s in can:
         assert f'"{s["type"]}"' in src and s["attack_ics"].startswith("T0")
-        hits = [r for r in xml.iter("rule") if any(f.get("name") == "type" and f.text == s["type"] for f in r.findall("field"))]
+        hits = [r for r in xml.iter("rule") if any(f.get("name") == "type" and f.text == f'(?-i)^{s["type"]}$' for f in r.findall("field"))]
         assert len(hits) == 1 and int(hits[0].get("level")) == s["wazuh_level"]
 
 

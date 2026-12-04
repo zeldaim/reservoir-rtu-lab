@@ -33,6 +33,9 @@ cd server && python -m pytest tests/test_rule_catalog.py
 2. 매니저의 `/var/ossec/etc/rules/` 에 `rtu_rules.xml` 을 복사하고 `systemctl restart wazuh-manager`.
 3. 확인: 매니저에서 `/var/ossec/bin/wazuh-logtest` 를 실행하고 `samples/rtu_samples.jsonl` 의 `log` 값을 한 줄씩 붙여 넣어 룰 번호(`expect_rule`)가 나오는지 본다.
 
+## 룰 필드 비교 (2026-12-04 수정)
+Wazuh `<field>` 의 기본 비교는 대소문자를 구분하지 않고 앞뒤도 고정하지 않는다(실제 매니저에서 `port_scan` · `PORT_SCAN ` 가 PORT_SCAN 룰에 맞는 것을 확인). 그래서 생성기가 모든 필드를 `type="pcre2"` · `(?-i)^값$` 로 출력한다(대소문자 구분 + 전체 일치). 값에 정규식 특수문자가 있으면 생성이 실패한다. 음성 대조: `python tools/wazuh_negative.py` (정상 트래픽 · 근접 값에서 알럿이 0 인지, 양성 대조 1줄 포함). 수정은 Wazuh 4.14.10 에서만 확인했다.
+
 ## 확인한 것과 못 한 것 (숨기지 않는다)
 - **한 것**: 생성된 XML 이 올바른 형식이고 룰 번호가 겹치지 않는다. 서버가 **실제로 쓰는** 로그 줄(카탈로그의 16종 모두)과 센서 샘플이 자기 룰 하나에만 맞는다 — 이 확인은 Wazuh 가 아니라 `decoded_as=json` + `field` 일치를 파이썬으로 흉내 낸 것이다(`server/tests/test_rule_catalog.py`). 카탈로그가 코드와 어긋나면 시험이 실패한다.
 - **2026-12-03 추가 확인**: 실제 Wazuh 4.9.2 매니저(Docker, `wazuh/wazuh-manager`)에서 `wazuh-logtest` 로 샘플 25개를 모두 돌려 기대한 룰 번호와 일치(재현: `python tools/wazuh_logtest.py`). **수집까지 확인(2026-12-03, `python tools/wazuh_collect.py`)**: 매니저 컨테이너가 `localfile`(json)로 로그 파일을 읽어 `alerts.json` 에 알럿을 만든다 - 서버 코드(`Store.add_detection`)가 실제로 쓴 로그 16줄 → 알럿 16개(종류별 1개), 합성 샘플 25줄 → 알럿 25개(룰 번호 일치). **서버 컨테이너 e2e(`python tools/wazuh_e2e.py`)**: HTTP 요청 20개로 카탈로그 16종을 전부 일으켜 서버가 쓴 로그 19줄이 알럿 19개로, 종류별 올바른 룰(RTU-001~016)로 나왔다. 한계: 별도 에이전트에서 매니저로 보내는 구간이 아니라 매니저 안의 수집이고, indexer · dashboard 는 없으며, 룰과 로그가 둘 다 같은 카탈로그에서 나와 서로 어긋난 필드를 못 알아챈다. 알림 전달(Slack)은 아직 안 함.
