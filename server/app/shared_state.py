@@ -59,11 +59,22 @@ class MemoryState:
             return ratelimit.hit(self._hits, ip, now)
 
 
-# KEYS[1]=seq 해시, ARGV: 장치 · 새 번호.  현재보다 크면 갱신하고 1, 아니면 0
+# KEYS[1]=seq 해시 · KEYS[2]=채움 표시, ARGV: 장치 · 새 번호.  현재보다 크면 갱신하고 1, 아니면 0.
+# 채움 표시가 없으면(Redis 가 비워졌다 = 재시작) -1 : 값을 믿을 수 없으니 부른 쪽이 DB 로 다시 채운 뒤 재시도한다.
 _CLAIM = """
+if redis.call('EXISTS', KEYS[2]) == 0 then return -1 end
 local cur = tonumber(redis.call('HGET', KEYS[1], ARGV[1]) or '0')
 if tonumber(ARGV[2]) > cur then redis.call('HSET', KEYS[1], ARGV[1], ARGV[2]); return 1 end
 return 0
+"""
+# 채우기: 장치별로 더 큰 값만 올리고 '채움 표시'를 남긴다 - 한 번에(원자적)라서 반쯤 채워진 상태가 보이지 않는다
+_SEED = """
+for i = 1, #ARGV, 2 do
+  local cur = tonumber(redis.call('HGET', KEYS[1], ARGV[i]) or '0')
+  if tonumber(ARGV[i + 1]) > cur then redis.call('HSET', KEYS[1], ARGV[i], ARGV[i + 1]) end
+end
+redis.call('SET', KEYS[2], 1)
+return 1
 """
 # 저장 실패 되돌리기: 아직 내가 올린 번호 그대로일 때만 prev 로 (그 사이 다른 요청이 더 올렸으면 건드리지 않는다)
 _ROLLBACK = """
@@ -84,21 +95,35 @@ class RedisState:
     def __init__(self, url: str, prefix: str = "rtu", client=None):
         import redis                                    # Redis 를 안 쓰는 환경(시험 · 로컬)에서는 import 도 안 한다
         self.r = client or redis.Redis.from_url(url, decode_responses=True, socket_timeout=2)
-        self._seq_key, self._rate_prefix = f"{prefix}:seq", f"{prefix}:rate:"
+        self._seq_key, self._rate_prefix, self._seeded_key = f"{prefix}:seq", f"{prefix}:rate:", f"{prefix}:seq:seeded"
+        self.source = None            # () -> {장치: 마지막 번호}. 보통 DB(device_seq). Redis 가 비워지면 여기서 다시 채운다
         self._claim = self.r.register_script(_CLAIM)
         self._rollback = self.r.register_script(_ROLLBACK)
+        self._seed = self.r.register_script(_SEED)
         self._rate = self.r.register_script(_RATE)
 
-    def seed(self, seqs: dict[str, int]) -> None:
-        """시작할 때 DB 의 마지막 번호로 채운다 (Redis 가 비워졌어도 DB 가 기준). 이미 더 큰 값이 있으면 유지."""
-        for dev, seq in seqs.items():
-            self._claim(keys=[self._seq_key], args=[dev, seq])
+    def seed(self, seqs: dict[str, int] | None = None) -> None:
+        """DB 의 마지막 번호로 채우고 '채움 표시'를 남긴다 (DB 가 기준). 이미 더 큰 값이 있으면 유지.
+        시작할 때, 그리고 Redis 가 비워진 것을 알아챘을 때 부른다."""
+        if seqs is None:
+            seqs = self.source() if self.source else {}
+        args = [x for dev, seq in seqs.items() for x in (dev, seq)]
+        self._seed(keys=[self._seq_key, self._seeded_key], args=args)
+
+    def _ensure_seeded(self) -> None:
+        if not self.r.exists(self._seeded_key):
+            self.seed()
 
     def last_seq(self, device_id):
+        self._ensure_seeded()
         return int(self.r.hget(self._seq_key, device_id) or 0)
 
     def claim_seq(self, device_id, seq):
-        return self._claim(keys=[self._seq_key], args=[device_id, seq]) == 1
+        res = self._claim(keys=[self._seq_key, self._seeded_key], args=[device_id, seq])
+        if res == -1:                                   # Redis 가 비워졌다 → DB 로 다시 채운 뒤 한 번 더
+            self.seed()
+            res = self._claim(keys=[self._seq_key, self._seeded_key], args=[device_id, seq])
+        return res == 1
 
     def rollback_seq(self, device_id, seq, prev):
         self._rollback(keys=[self._seq_key], args=[device_id, seq, prev])

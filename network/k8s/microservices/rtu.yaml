@@ -1,0 +1,781 @@
+# 자동 생성 - 손으로 고치지 않는다. 원본: network/k8s/microservices/gen.py (python gen.py)
+# 생성 파일 - python network/render.py k8s --write (policy.json 에서). 손으로 고치지 말 것
+# 실제 클러스터 확인: python network/k8s/lab.py verify (NetworkPolicy 를 강제하는 CNI 필요)
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: rtu
+  labels:
+    rtu/zone: services
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gateway-conf
+  namespace: rtu
+data:
+  nginx.conf: "# 게이트웨이 - 인터넷(터널)에서 들어오는 유일한 입구. 장치 API 는 ingest, 나머지는 operator 로 보낸다.\npid /tmp/nginx.pid;\nevents {}\nhttp {\n  client_body_temp_path /tmp/body; proxy_temp_path /tmp/proxy; fastcgi_temp_path /tmp/fcgi; uwsgi_temp_path /tmp/uwsgi; scgi_temp_path /tmp/scgi;\n  map $http_cf_connecting_ip $client { \"\" $remote_addr; default $http_cf_connecting_ip; }\n  # 같은 경로(/events)라도 메서드로 갈린다: 장치는 POST(수신), 운전원은 GET(조회)\n  map \"$request_method $uri\" $backend {\n    default operator;\n    \"~^POST /api/v1/sites/[^/]+/events$\" ingest;\n    \"~^GET /api/v1/sites/[^/]+/summary$\" ingest;\n  }\n  upstream ingest   { server ingest:8000; }\n  upstream operator { server operator:8000; }\n  limit_req_zone $client zone=perip:10m rate=60r/m;\n  limit_req_status 429;\n  access_log /dev/stdout;\n  error_log /dev/stderr warn;\n  server {\n    listen 8080;\n    server_tokens off;\n    client_max_body_size 16k;\n    add_header Content-Security-Policy \"default-src 'none'; frame-ancestors 'none'\" always;\n    add_header X-Content-Type-Options \"nosniff\" always;\n    add_header X-Frame-Options \"DENY\" always;\n    add_header Referrer-Policy \"no-referrer\" always;\n    location /api/ {\n      limit_req zone=perip burst=20 nodelay;\n      proxy_pass http://$backend;\n      proxy_set_header X-Client-IP $client;\n      proxy_read_timeout 120s;\n    }\n    location = /healthz { proxy_pass http://ingest; }\n    location / { return 404; }\n  }\n}\n"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  namespace: rtu
+  labels:
+    app.kubernetes.io/name: gateway
+    app.kubernetes.io/part-of: rtu
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: gateway
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: gateway
+        app.kubernetes.io/part-of: rtu
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: gateway
+          image: "rtu/nginx:1.27-alpine"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 101
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: conf
+              mountPath: /etc/nginx/nginx.conf
+              subPath: nginx.conf
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: conf
+          configMap:
+            name: gateway-conf
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+  namespace: rtu
+  labels:
+    app.kubernetes.io/name: gateway
+    app.kubernetes.io/part-of: rtu
+spec:
+  selector:
+    app.kubernetes.io/name: gateway
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ingest
+  namespace: rtu
+  labels:
+    app.kubernetes.io/name: ingest
+    app.kubernetes.io/part-of: rtu
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ingest
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ingest
+        app.kubernetes.io/part-of: rtu
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: ingest
+          image: "rtu-api:dev"
+          imagePullPolicy: IfNotPresent
+          command:
+            - uvicorn
+            - "app.main:app"
+            - "--host"
+            - 0.0.0.0
+            - "--port"
+            - "8000"
+            - "--proxy-headers"
+          env:
+            - name: SERVICE_ROLE
+              value: ingest
+            - name: DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: rtu-secrets
+                  key: DB_URL
+            - name: STATE_URL
+              value: "redis://redis:6379/0"
+            - name: WORKER_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: DEVICES
+              valueFrom:
+                secretKeyRef:
+                  name: rtu-secrets
+                  key: DEVICES
+            - name: OPERATORS
+              valueFrom:
+                secretKeyRef:
+                  name: rtu-secrets
+                  key: OPERATORS
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: 20m
+              memory: 96Mi
+            limits:
+              memory: 384Mi
+          ports:
+            - containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            periodSeconds: 5
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ingest
+  namespace: rtu
+  labels:
+    app.kubernetes.io/name: ingest
+    app.kubernetes.io/part-of: rtu
+spec:
+  selector:
+    app.kubernetes.io/name: ingest
+  ports:
+    - port: 8000
+      targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: operator
+  namespace: rtu
+  labels:
+    app.kubernetes.io/name: operator
+    app.kubernetes.io/part-of: rtu
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: operator
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: operator
+        app.kubernetes.io/part-of: rtu
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: operator
+          image: "rtu-api:dev"
+          imagePullPolicy: IfNotPresent
+          command:
+            - uvicorn
+            - "app.main:app"
+            - "--host"
+            - 0.0.0.0
+            - "--port"
+            - "8000"
+            - "--proxy-headers"
+          env:
+            - name: SERVICE_ROLE
+              value: operator
+            - name: DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: rtu-secrets
+                  key: DB_URL
+            - name: STATE_URL
+              value: "redis://redis:6379/0"
+            - name: WORKER_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: DEVICES
+              valueFrom:
+                secretKeyRef:
+                  name: rtu-secrets
+                  key: DEVICES
+            - name: OPERATORS
+              valueFrom:
+                secretKeyRef:
+                  name: rtu-secrets
+                  key: OPERATORS
+            - name: REPORT_URL
+              value: "http://report:8000"
+            - name: INTERNAL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: rtu-secrets
+                  key: INTERNAL_TOKEN
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: 20m
+              memory: 96Mi
+            limits:
+              memory: 384Mi
+          ports:
+            - containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            periodSeconds: 5
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: operator
+  namespace: rtu
+  labels:
+    app.kubernetes.io/name: operator
+    app.kubernetes.io/part-of: rtu
+spec:
+  selector:
+    app.kubernetes.io/name: operator
+  ports:
+    - port: 8000
+      targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: report
+  namespace: rtu
+  labels:
+    app.kubernetes.io/name: report
+    app.kubernetes.io/part-of: rtu
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: report
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: report
+        app.kubernetes.io/part-of: rtu
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: report
+          image: "rtu-api:dev"
+          imagePullPolicy: IfNotPresent
+          command:
+            - uvicorn
+            - "app.main:app"
+            - "--host"
+            - 0.0.0.0
+            - "--port"
+            - "8000"
+            - "--proxy-headers"
+          env:
+            - name: SERVICE_ROLE
+              value: report
+            - name: DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: rtu-secrets
+                  key: DB_URL
+            - name: STATE_URL
+              value: "redis://redis:6379/0"
+            - name: WORKER_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: INTERNAL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: rtu-secrets
+                  key: INTERNAL_TOKEN
+            - name: DEVICES
+              valueFrom:
+                secretKeyRef:
+                  name: rtu-secrets
+                  key: DEVICES
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: 20m
+              memory: 96Mi
+            limits:
+              memory: 384Mi
+          ports:
+            - containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            periodSeconds: 5
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: report
+  namespace: rtu
+  labels:
+    app.kubernetes.io/name: report
+    app.kubernetes.io/part-of: rtu
+spec:
+  selector:
+    app.kubernetes.io/name: report
+  ports:
+    - port: 8000
+      targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: detection
+  namespace: rtu
+  labels:
+    app.kubernetes.io/name: detection
+    app.kubernetes.io/part-of: rtu
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: detection
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: detection
+        app.kubernetes.io/part-of: rtu
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: detection
+          image: "rtu-api:dev"
+          imagePullPolicy: IfNotPresent
+          command:
+            - python
+            - "-m"
+            - app.workers
+            - detection
+          env:
+            - name: SERVICE_ROLE
+              value: detection
+            - name: DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: rtu-secrets
+                  key: DB_URL
+            - name: STATE_URL
+              value: "redis://redis:6379/0"
+            - name: WORKER_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: 20m
+              memory: 96Mi
+            limits:
+              memory: 384Mi
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: response
+  namespace: rtu
+  labels:
+    app.kubernetes.io/name: response
+    app.kubernetes.io/part-of: rtu
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: response
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: response
+        app.kubernetes.io/part-of: rtu
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: response
+          image: "rtu-api:dev"
+          imagePullPolicy: IfNotPresent
+          command:
+            - python
+            - "-m"
+            - app.workers
+            - response
+          env:
+            - name: SERVICE_ROLE
+              value: response
+            - name: DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: rtu-secrets
+                  key: DB_URL
+            - name: STATE_URL
+              value: "redis://redis:6379/0"
+            - name: WORKER_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: 20m
+              memory: 96Mi
+            limits:
+              memory: 384Mi
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alert
+  namespace: rtu
+  labels:
+    app.kubernetes.io/name: alert
+    app.kubernetes.io/part-of: rtu
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: alert
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: alert
+        app.kubernetes.io/part-of: rtu
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: alert
+          image: "rtu-api:dev"
+          imagePullPolicy: IfNotPresent
+          command:
+            - python
+            - "-m"
+            - app.workers
+            - alert
+          env:
+            - name: SERVICE_ROLE
+              value: alert
+            - name: DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: rtu-secrets
+                  key: DB_URL
+            - name: STATE_URL
+              value: "redis://redis:6379/0"
+            - name: WORKER_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: SLACK_WEBHOOK_URL
+              valueFrom:
+                secretKeyRef:
+                  name: rtu-secrets
+                  key: SLACK_WEBHOOK_URL
+                  optional: true
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: 20m
+              memory: 96Mi
+            limits:
+              memory: 384Mi
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: rtu
+  labels:
+    app.kubernetes.io/name: redis
+    app.kubernetes.io/part-of: rtu
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: redis
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: redis
+        app.kubernetes.io/part-of: rtu
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: redis
+          image: "rtu/redis:8.0.5-alpine"
+          imagePullPolicy: IfNotPresent
+          command:
+            - redis-server
+            - "--appendonly"
+            - "yes"
+            - "--dir"
+            - /data
+            - "--protected-mode"
+            - "no"
+          ports:
+            - containerPort: 6379
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          readinessProbe:
+            exec:
+              command:
+                - redis-cli
+                - ping
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: rtu
+  labels:
+    app.kubernetes.io/name: redis
+    app.kubernetes.io/part-of: rtu
+spec:
+  selector:
+    app.kubernetes.io/name: redis
+  ports:
+    - port: 6379
+      targetPort: 6379
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: rtu
+  labels:
+    app.kubernetes.io/name: postgres
+    app.kubernetes.io/part-of: rtu
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: postgres
+        app.kubernetes.io/part-of: rtu
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: postgres
+          image: "rtu/postgres:18.1-alpine"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: rtu
+            - name: POSTGRES_DB
+              value: rtu
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: rtu-secrets
+                  key: POSTGRES_PASSWORD
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 70
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql
+            - name: run
+              mountPath: /var/run/postgresql
+          readinessProbe:
+            exec:
+              command:
+                - pg_isready
+                - "-U"
+                - rtu
+                - "-d"
+                - rtu
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 20m
+              memory: 96Mi
+            limits:
+              memory: 512Mi
+      volumes:
+        - name: data
+          emptyDir: {}
+        - name: run
+          emptyDir: {}
+      securityContext:
+        fsGroup: 70
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: rtu
+  labels:
+    app.kubernetes.io/name: postgres
+    app.kubernetes.io/part-of: rtu
+spec:
+  selector:
+    app.kubernetes.io/name: postgres
+  ports:
+    - port: 5432
+      targetPort: 5432
