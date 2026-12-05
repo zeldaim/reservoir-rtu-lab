@@ -54,6 +54,16 @@ LABEL = "app.kubernetes.io/name"
 # mTLS: HTTP 로 오가는 서비스 사이 구간은 서버도 클라이언트도 인증서를 낸다 (deploy.py up 이 CA · 인증서를 만들어 tls-<서비스> 시크릿으로 넣는다)
 MTLS_SERVERS = ("ingest", "operator", "report")      # 클라이언트 인증서 필수로 듣는 쪽
 MTLS_CLIENTS = ("gateway", "operator")               # 인증서를 내며 거는 쪽 (gateway → ingest · operator, operator → report)
+# 저장소 구간(Redis · PostgreSQL)도 같은 CA 로 mTLS: 앱 · 워커 전부가 클라이언트 인증서를 내고, 저장소는 인증서 없는 연결을 받지 않는다
+REDIS_URL = ("rediss://redis:6379/0?ssl_cert_reqs=required&ssl_check_hostname=true"
+             "&ssl_ca_certs=/tls/ca.crt&ssl_certfile=/tls/tls.crt&ssl_keyfile=/tls/tls.key")
+PG_SSL = "sslmode=verify-full&sslrootcert=/tls/ca.crt&sslcert=/tls/tls.crt&sslkey=/tls/tls.key"      # DB_URL 뒤에 deploy.py 가 붙인다
+PG_HBA = """\
+# TLS 로 들어온 연결만, 클라이언트 인증서(우리 CA 가 발급)를 검증한 뒤 비밀번호까지 확인한다. 평문 TCP 는 거부.
+local   all  all                 trust
+hostssl all  all  all            scram-sha-256  clientcert=verify-ca
+hostnossl all all all            reject
+"""
 
 NGINX_CONF = """\
 # 게이트웨이 - 인터넷(터널)에서 들어오는 유일한 입구. 장치 API 는 ingest, 나머지는 operator 로 보낸다.
@@ -135,7 +145,7 @@ def app_env(name: str, spec: dict) -> list:
     env = [{"name": "SERVICE_ROLE", "value": spec["role"]}, {"name": "DB_URL", "valueFrom": {"secretKeyRef": {"name": "rtu-secrets", "key": "DB_URL"}}},
            {"name": "WORKER_NAME", "valueFrom": {"fieldRef": {"fieldPath": "metadata.name"}}}]
     if spec["role"] != "report":          # 보고서 서비스는 Redis 를 쓰지 않는다 (최소 권한: 주소도 주지 않고 정책도 열지 않는다)
-        env.append({"name": "STATE_URL", "value": "redis://redis:6379/0"})
+        env.append({"name": "STATE_URL", "value": REDIS_URL})
     if spec["role"] in ("ingest", "operator"):
         env += [env_secret("DEVICES", "DEVICES"), env_secret("OPERATORS", "OPERATORS")]
     if spec["role"] == "operator":
@@ -167,7 +177,7 @@ def manifests() -> list[dict]:
                 # mTLS 서버는 kubelet 이 인증서를 못 내므로 HTTP 검사 대신 포트 검사 (살아 있음 + 소켓 열림까지만 본다)
                 c["readinessProbe"] = ({"tcpSocket": {"port": 8000}, "periodSeconds": 5} if name in MTLS_SERVERS
                                        else {"httpGet": {"path": "/healthz", "port": 8000}, "periodSeconds": 5})
-            if name in MTLS_SERVERS or name in MTLS_CLIENTS:
+            if True:                                    # 저장소에도 인증서를 내야 하므로 앱 · 워커 전부
                 c["volumeMounts"] = c["volumeMounts"] + [{"name": "tls", "mountPath": "/tls", "readOnly": True}]
                 c["env"] = c["env"] + [{"name": "TLS_DIR", "value": "/tls"}]
                 vols = vols + [{"name": "tls", "secret": {"secretName": f"tls-{name}", "defaultMode": 0o440}}]
@@ -185,19 +195,29 @@ def manifests() -> list[dict]:
                                                {"name": "tls", "secret": {"secretName": "tls-gateway", "defaultMode": 0o440}}],
                                   {"securityContext": {"fsGroup": 101}}))
         elif k == "redis":
-            c = {"name": name, "image": REDIS_IMG, "imagePullPolicy": "IfNotPresent", "command": ["redis-server", "--appendonly", "yes", "--dir", "/data", "--protected-mode", "no"],
-                 "ports": [{"containerPort": 6379}], "securityContext": sec_ctx(999), "volumeMounts": [{"name": "data", "mountPath": "/data"}],
-                 "readinessProbe": {"exec": {"command": ["redis-cli", "ping"]}, "periodSeconds": 5},
+            c = {"name": name, "image": REDIS_IMG, "imagePullPolicy": "IfNotPresent", "command": ["redis-server", "--appendonly", "yes", "--dir", "/data", "--protected-mode", "no", "--port", "0",
+                                                                                "--tls-port", "6379", "--tls-cert-file", "/tls/tls.crt", "--tls-key-file", "/tls/tls.key",
+                                                                                "--tls-ca-cert-file", "/tls/ca.crt", "--tls-auth-clients", "yes", "--tls-protocols", "TLSv1.3"],
+                 "ports": [{"containerPort": 6379}], "securityContext": sec_ctx(999),
+                 "volumeMounts": [{"name": "data", "mountPath": "/data"}, {"name": "tls", "mountPath": "/tls", "readOnly": True}],
+                 "readinessProbe": {"exec": {"command": ["redis-cli", "--tls", "--cacert", "/tls/ca.crt", "--cert", "/tls/tls.crt", "--key", "/tls/tls.key", "ping"]}, "periodSeconds": 5},
                  "resources": {"requests": {"cpu": "10m", "memory": "32Mi"}, "limits": {"memory": "256Mi"}}}
-            out.append(deployment(name, s, c, [{"name": "data", "emptyDir": {}}]))   # 실습용: 파드가 죽으면 버스 · 공유 상태는 사라지고 DB 기준으로 다시 채워진다
+            out.append(deployment(name, s, c, [{"name": "data", "emptyDir": {}}, {"name": "tls", "secret": {"secretName": "tls-redis", "defaultMode": 0o440}}],
+                                  {"securityContext": {"fsGroup": 999}}))   # 실습용: 파드가 죽으면 버스 · 공유 상태는 사라지고 DB 기준으로 다시 채워진다
         elif k == "postgres":
+            out.append({"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "postgres-hba", "namespace": NS}, "data": {"pg_hba.conf": PG_HBA}})
             c = {"name": name, "image": PG_IMG, "imagePullPolicy": "IfNotPresent", "ports": [{"containerPort": 5432}],
+                 "args": ["postgres", "-c", "ssl=on", "-c", "ssl_cert_file=/tls/tls.crt", "-c", "ssl_key_file=/tls/tls.key", "-c", "ssl_ca_file=/tls/ca.crt",
+                          "-c", "ssl_min_protocol_version=TLSv1.3", "-c", "hba_file=/etc/pg/pg_hba.conf"],
                  "env": [{"name": "POSTGRES_USER", "value": "rtu"}, {"name": "POSTGRES_DB", "value": "rtu"}, env_secret("POSTGRES_PASSWORD", "POSTGRES_PASSWORD")],
                  "securityContext": sec_ctx(70, read_only=False),      # 데이터 디렉터리를 쓰므로 루트 파일시스템 읽기 전용은 못 쓴다
-                 "volumeMounts": [{"name": "data", "mountPath": "/var/lib/postgresql"}, {"name": "run", "mountPath": "/var/run/postgresql"}],
+                 "volumeMounts": [{"name": "data", "mountPath": "/var/lib/postgresql"}, {"name": "run", "mountPath": "/var/run/postgresql"},
+                                  {"name": "tls", "mountPath": "/tls", "readOnly": True}, {"name": "hba", "mountPath": "/etc/pg", "readOnly": True}],
                  "readinessProbe": {"exec": {"command": ["pg_isready", "-U", "rtu", "-d", "rtu"]}, "periodSeconds": 5},
                  "resources": {"requests": {"cpu": "20m", "memory": "96Mi"}, "limits": {"memory": "512Mi"}}}
-            out.append(deployment(name, s, c, [{"name": "data", "emptyDir": {}}, {"name": "run", "emptyDir": {}}],
+            out.append(deployment(name, s, c, [{"name": "data", "emptyDir": {}}, {"name": "run", "emptyDir": {}},
+                                               {"name": "tls", "secret": {"secretName": "tls-postgres", "defaultMode": 0o440}},
+                                               {"name": "hba", "configMap": {"name": "postgres-hba"}}],
                                   {"securityContext": {"fsGroup": 70}}))
         if "svc_port" in s:
             out.append(service(name, s))

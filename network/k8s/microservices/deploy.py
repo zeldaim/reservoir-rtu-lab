@@ -51,7 +51,7 @@ def load_secrets() -> dict:
 
 
 TLS_DIR = Path.home() / ".rtu_k8s_tls"       # 레포 밖. CA 개인키는 여기에만 두고 클러스터에는 넣지 않는다
-TLS_NAMES = sorted(set(gen.MTLS_SERVERS) | set(gen.MTLS_CLIENTS))
+TLS_NAMES = sorted(gen.SERVICES)                  # 서비스 9개 전부(저장소 포함)가 각자 인증서를 갖는다
 
 
 def sh(*a, cwd):
@@ -89,7 +89,7 @@ def up():
     kc("apply", "-f", str(HERE / "rtu.yaml"), "--dry-run=server")        # 서버가 매니페스트를 받아들이는지 먼저 (네임스페이스가 있어야 한다)
     sec = {"apiVersion": "v1", "kind": "Secret", "metadata": {"name": "rtu-secrets", "namespace": NS}, "type": "Opaque",
            "stringData": {"DEVICES": json.dumps(s["devices"]), "OPERATORS": json.dumps(s["operators"]), "INTERNAL_TOKEN": s["internal_token"],
-                          "POSTGRES_PASSWORD": s["pg_password"], "DB_URL": f"postgresql://rtu:{s['pg_password']}@postgres:5432/rtu"}}
+                          "POSTGRES_PASSWORD": s["pg_password"], "DB_URL": f"postgresql://rtu:{s['pg_password']}@postgres:5432/rtu?{gen.PG_SSL}"}}
     kc("apply", "-f", "-", stdin=json.dumps(sec))
     make_tls()
     kc("apply", "-f", str(HERE / "rtu.yaml"))
@@ -196,6 +196,28 @@ def e2e():
         res = dict(l.split(" ", 1) for l in kc("-n", NS, "exec", "deploy/operator", "--", "python", "-c", code).strip().splitlines())
         print(f"⑤ report 에 평문 HTTP: {res.get('plain')} · 인증서 없는 TLS: {res.get('nocert')} · 올바른 인증서(mTLS): {res.get('mtls')}")
         ok &= res.get("mtls", "").strip() == "200" and res.get("plain", "").strip() != "200" and res.get("nocert", "").strip() != "200"
+        # ⑥ 저장소 mTLS 음성 시험 (operator 파드 안에서): 평문 · 인증서 없는 TLS 는 거부, 올바른 인증서는 통과. 예외는 클래스 이름만 출력한다(비밀번호 보호)
+        code2 = ("import os,ssl,redis,psycopg\n"
+                 "def t(f):\n"
+                 "    try: return f()\n"
+                 "    except BaseException as e: return type(e).__name__\n"
+                 "base=os.environ['DB_URL'].split('?')[0]\n"
+                 "d='/tls/'\n"
+                 "def pg(q):\n"
+                 "    with psycopg.connect(base+'?'+q,connect_timeout=5) as c: return c.execute('select 1').fetchone()[0]\n"
+                 "print('redis_plain',t(lambda: redis.Redis(host='redis',port=6379,socket_timeout=5).ping()))\n"
+                 "print('redis_nocert',t(lambda: redis.Redis(host='redis',port=6379,ssl=True,ssl_ca_certs=d+'ca.crt',socket_timeout=5).ping()))\n"
+                 "print('redis_mtls',t(lambda: redis.Redis.from_url(os.environ['STATE_URL'],socket_timeout=5).ping()))\n"
+                 "print('pg_plain',t(lambda: pg('sslmode=disable')))\n"
+                 "print('pg_nocert',t(lambda: pg('sslmode=verify-full&sslrootcert='+d+'ca.crt')))\n"
+                 "print('pg_mtls',t(lambda: pg(os.environ['DB_URL'].split('?')[1])))\n")
+        r2 = dict(l.split(" ", 1) for l in kc("-n", NS, "exec", "deploy/operator", "--", "python", "-c", code2).strip().splitlines())
+        r2 = {k: v.strip() for k, v in r2.items()}
+        print(f"⑥ Redis  평문: {r2.get('redis_plain')} · 인증서 없는 TLS: {r2.get('redis_nocert')} · mTLS: {r2.get('redis_mtls')}")
+        print(f"   Postgres 평문: {r2.get('pg_plain')} · 인증서 없는 TLS: {r2.get('pg_nocert')} · mTLS: {r2.get('pg_mtls')}")
+        ok &= (r2.get("redis_mtls") == "True" and r2.get("pg_mtls") == "1"
+               and r2.get("redis_plain") not in ("True",) and r2.get("redis_nocert") not in ("True",)
+               and r2.get("pg_plain") != "1" and r2.get("pg_nocert") != "1")
     finally:
         pf.terminate()
     print("결과:", "모두 통과" if ok else "실패 있음")
