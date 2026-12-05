@@ -8,6 +8,7 @@ SQLite 와 달리 여러 워커 · 여러 서비스가 한 DB 를 같이 쓴다.
 from __future__ import annotations
 
 import json
+import re
 import threading
 import time
 
@@ -48,12 +49,15 @@ CREATE INDEX IF NOT EXISTS ix_resp_site_time ON responses(site_id, created_at);
 class PgStore:
     def __init__(self, url: str, schema: str | None = None):
         import psycopg                                  # PostgreSQL 을 안 쓰는 환경에서는 import 도 안 한다
-        self._pg = psycopg
+        from psycopg import sql
+        if schema is not None and not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,62}", schema):
+            raise ValueError("스키마 이름은 영문 · 숫자 · _ 만 (식별자는 자리표시자로 못 넘기니 모양을 먼저 검사한다)")
+        self._pg, self._sql = psycopg, sql
         self.url, self.schema = url, schema
         self._tl = threading.local()
         with self.conn.transaction():
             if schema:
-                self.conn.execute(f'CREATE SCHEMA IF NOT EXISTS "{schema}"')
+                self.conn.execute(self._sql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(self._sql.Identifier(schema)))  # calling-ok: 식별자는 sql.Identifier 로 인용 + 이름 모양 검사(위)
             self.conn.execute("SELECT pg_advisory_xact_lock(42)")      # 여러 워커가 동시에 시작해도 스키마 생성이 겹치지 않게
             self.conn.execute(SCHEMA)
 
@@ -67,7 +71,7 @@ class PgStore:
         return c
 
     def drop_schema(self) -> None:                      # 시험 정리용
-        self.conn.execute(f'DROP SCHEMA IF EXISTS "{self.schema}" CASCADE')
+        self.conn.execute(self._sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(self._sql.Identifier(self.schema)))  # calling-ok: 식별자는 sql.Identifier 로 인용 + 이름 모양 검사(생성자)
 
     def last_seq(self) -> dict[str, int]:
         return dict(self.conn.execute("SELECT device_id, last_seq FROM device_seq").fetchall())
