@@ -3,6 +3,7 @@
 
   python tools/replay_workers.py memory   # 상태가 워커 메모리 → 워커 수만큼 통과(재전송 방어 무력화)
   python tools/replay_workers.py redis    # 상태가 Redis → 정확히 1번만 통과
+  python tools/replay_workers.py full     # Redis + PostgreSQL → 1번만 통과, DB 에도 사건이 정확히 1건
 
 서버는 이 스크립트가 직접 띄우고 끈다. 필요: uvicorn · redis(서버 127.0.0.1:6379).
 """
@@ -35,10 +36,16 @@ def run(mode: str) -> dict:
     port = free_port()
     tmp = tempfile.mkdtemp()
     env = {**os.environ, "DEVICES": json.dumps(DEVICES), "OPERATORS": "[]", "DB_PATH": os.path.join(tmp, "r.db")}
-    if mode == "redis":
+    pgurl = os.environ.get("DB_URL", "postgresql://rtu:rtu-dev-only@127.0.0.1:5432/rtu_test")
+    if mode in ("redis", "full"):
         env["STATE_URL"] = os.environ.get("STATE_URL", "redis://127.0.0.1:6379/14")
         import redis
         redis.Redis.from_url(env["STATE_URL"]).flushdb()
+    if mode == "full":
+        import psycopg
+        env["DB_URL"] = pgurl
+        with psycopg.connect(pgurl, autocommit=True) as c:          # 이전 실행 흔적 지우기
+            c.execute("DROP TABLE IF EXISTS events, device_seq, detections, reports, blocks, safe_mode, responses")
     p = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--port", str(port), "--workers", str(WORKERS),
                           "--log-level", "warning"], cwd=ROOT, env=env)
     try:
@@ -61,7 +68,12 @@ def run(mode: str) -> dict:
                 return e.code
         with cf.ThreadPoolExecutor(N) as ex:
             codes = list(ex.map(one, range(N)))
-        return {c: codes.count(c) for c in sorted(set(codes))}
+        out = {c: codes.count(c) for c in sorted(set(codes))}
+        if mode == "full":
+            import psycopg
+            with psycopg.connect(pgurl) as c:
+                out["db_events"] = c.execute("SELECT count(*) FROM events").fetchone()[0]
+        return out
     finally:
         p.terminate()
         p.wait(10)
@@ -72,4 +84,5 @@ if __name__ == "__main__":
     r = run(mode)
     ok = r.get(200, 0)
     print(f"상태={mode} 워커={WORKERS} 같은 요청 {N}번 → {r}  (통과 {ok}번)")
-    sys.exit(0 if (ok == 1) == (mode == "redis") else 1)
+    good = (ok == 1 and r.get("db_events", 1) == 1) if mode in ("redis", "full") else ok != 1
+    sys.exit(0 if good else 1)

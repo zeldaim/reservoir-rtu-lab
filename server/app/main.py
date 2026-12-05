@@ -30,6 +30,7 @@ from .security import AuthError, Device, verify
 from .shared_state import MemoryState, RedisState, SeqView, SharedState
 from .store import Store
 from .store_api import StoreAPI
+from .store_pg import PgStore
 
 log = logging.getLogger("rtu")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -52,7 +53,10 @@ def load_operators() -> dict[str, dict]:
 def create_app(store: StoreAPI | None = None, devices: dict | None = None, operators: dict | None = None,
                ai_client=None, vuln_bola: bool | None = None, state: SharedState | None = None) -> FastAPI:
     app = FastAPI(title="reservoir-rtu control server", docs_url=None, redoc_url=None, openapi_url=None)
-    app.state.store = store or Store(os.environ.get("DB_PATH", "/data/rtu.db"))
+    if store is None:
+        db_url = os.environ.get("DB_URL")                # postgresql://… 이면 PostgreSQL(여러 워커 · 서비스가 공유), 없으면 SQLite 파일
+        store = PgStore(db_url) if db_url else Store(os.environ.get("DB_PATH", "/data/rtu.db"))
+    app.state.store = store
     app.state.devices = devices if devices is not None else load_devices()
     app.state.operators = operators if operators is not None else load_operators()
     # 워커 사이 공유 상태(장치별 마지막 일련번호 · 레이트 리밋). STATE_URL(redis://…)이 있으면 Redis, 없으면 프로세스 메모리.

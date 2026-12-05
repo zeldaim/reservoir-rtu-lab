@@ -1,0 +1,155 @@
+"""저장 — PostgreSQL. store.Store(SQLite)와 같은 StoreAPI 계약을 지킨다 (tests/test_store_contract.py 가 같은 시험으로 확인).
+
+SQLite 와 달리 여러 워커 · 여러 서비스가 한 DB 를 같이 쓴다. 그래서 두 가지가 다르다.
+  ① "검사 후 삽입"이 워커 사이에서 겹치지 않게 탐지 중복 제거는 advisory lock 으로 직렬화한다.
+  ② 사건 + 일련번호는 한 트랜잭션 (반만 저장되지 않게) - SQLite 판과 같은 약속.
+연결은 스레드마다 하나씩 (SQLite 판과 같은 이유 - 이벤트 루프와 스레드풀이 연결을 같이 쓰지 않게).
+"""
+from __future__ import annotations
+
+import json
+import threading
+import time
+
+from .store import MAX_DETAIL, MAX_TYPE, Store
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS events (
+  id BIGSERIAL PRIMARY KEY,
+  site_id TEXT NOT NULL, device_id TEXT NOT NULL, seq BIGINT NOT NULL,
+  received_at DOUBLE PRECISION NOT NULL, device_t BIGINT, type TEXT NOT NULL, detail TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_events_site_time ON events(site_id, received_at);
+CREATE TABLE IF NOT EXISTS device_seq (device_id TEXT PRIMARY KEY, last_seq BIGINT NOT NULL);
+CREATE TABLE IF NOT EXISTS detections (
+  id BIGSERIAL PRIMARY KEY, site_id TEXT NOT NULL, created_at DOUBLE PRECISION NOT NULL,
+  kind TEXT NOT NULL, win TEXT NOT NULL, detail_json TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_det_site_time ON detections(site_id, created_at);
+CREATE TABLE IF NOT EXISTS reports (
+  id BIGSERIAL PRIMARY KEY, site_id TEXT NOT NULL, created_at DOUBLE PRECISION NOT NULL,
+  engine TEXT NOT NULL, report_json TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS blocks (
+  site_id TEXT NOT NULL, ip TEXT NOT NULL, until DOUBLE PRECISION NOT NULL, reason TEXT NOT NULL,
+  created_at DOUBLE PRECISION NOT NULL, PRIMARY KEY (site_id, ip)
+);
+CREATE TABLE IF NOT EXISTS safe_mode (
+  site_id TEXT PRIMARY KEY, until DOUBLE PRECISION NOT NULL, reason TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS responses (
+  id BIGSERIAL PRIMARY KEY, site_id TEXT NOT NULL, created_at DOUBLE PRECISION NOT NULL,
+  action TEXT NOT NULL, target TEXT NOT NULL, detail TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_resp_site_time ON responses(site_id, created_at);
+"""
+
+
+class PgStore:
+    def __init__(self, url: str, schema: str | None = None):
+        import psycopg                                  # PostgreSQL 을 안 쓰는 환경에서는 import 도 안 한다
+        self._pg = psycopg
+        self.url, self.schema = url, schema
+        self._tl = threading.local()
+        with self.conn.transaction():
+            if schema:
+                self.conn.execute(f'CREATE SCHEMA IF NOT EXISTS "{schema}"')
+            self.conn.execute("SELECT pg_advisory_xact_lock(42)")      # 여러 워커가 동시에 시작해도 스키마 생성이 겹치지 않게
+            self.conn.execute(SCHEMA)
+
+    @property
+    def conn(self):
+        c = getattr(self._tl, "c", None)
+        if c is None:
+            opts = f"-c search_path={self.schema}" if self.schema else None
+            c = self._pg.connect(self.url, autocommit=True, options=opts)
+            self._tl.c = c
+        return c
+
+    def drop_schema(self) -> None:                      # 시험 정리용
+        self.conn.execute(f'DROP SCHEMA IF EXISTS "{self.schema}" CASCADE')
+
+    def last_seq(self) -> dict[str, int]:
+        return dict(self.conn.execute("SELECT device_id, last_seq FROM device_seq").fetchall())
+
+    def add_events(self, site_id, device_id, seq, events) -> int:
+        now = time.time()
+        rows = [(site_id, device_id, seq, now, e.get("t"), str(e.get("type", ""))[:MAX_TYPE],
+                 str(e.get("detail", ""))[:MAX_DETAIL]) for e in events]
+        with self.conn.transaction():                   # 사건과 일련번호를 한 번에
+            with self.conn.cursor() as cur:
+                cur.executemany("INSERT INTO events(site_id, device_id, seq, received_at, device_t, type, detail)"
+                                " VALUES (%s,%s,%s,%s,%s,%s,%s)", rows)
+            self.conn.execute("INSERT INTO device_seq(device_id, last_seq) VALUES (%s,%s) "
+                              "ON CONFLICT(device_id) DO UPDATE SET last_seq=EXCLUDED.last_seq", (device_id, seq))
+        return len(rows)
+
+    def events(self, site_id, since, limit=500) -> list[dict]:
+        cur = self.conn.execute("SELECT received_at, device_id, device_t, type, detail FROM ("
+                                " SELECT id, received_at, device_id, device_t, type, detail FROM events"
+                                " WHERE site_id=%s AND received_at>=%s ORDER BY received_at DESC, id DESC LIMIT %s"
+                                ") t ORDER BY received_at, id", (site_id, since, limit))
+        return [{"received_at": r[0], "device_id": r[1], "device_t": r[2], "type": r[3], "detail": r[4]}
+                for r in cur.fetchall()]
+
+    def add_detection(self, site_id, det, dedupe_s) -> bool:
+        now = time.time()
+        with self.conn.transaction():
+            # 같은 (사이트 · 종류 · 창)을 다루는 워커끼리 순서대로: 둘이 동시에 "없음"을 보고 둘 다 넣는 일을 막는다
+            self.conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"{site_id}\x1f{det['kind']}\x1f{det['window']}",))
+            if self.conn.execute("SELECT 1 FROM detections WHERE site_id=%s AND kind=%s AND win=%s AND created_at>=%s",
+                                 (site_id, det["kind"], det["window"], now - dedupe_s)).fetchone():
+                return False
+            self.conn.execute("INSERT INTO detections(site_id, created_at, kind, win, detail_json) VALUES (%s,%s,%s,%s,%s)",
+                              (site_id, now, det["kind"], det["window"], json.dumps(det, ensure_ascii=False)))
+        Store._log_detection(site_id, now, det)
+        return True
+
+    def detections(self, site_id, since) -> list[dict]:
+        cur = self.conn.execute("SELECT created_at, detail_json FROM detections WHERE site_id=%s AND created_at>=%s "
+                                "ORDER BY id", (site_id, since))
+        return [{"created_at": r[0], **json.loads(r[1])} for r in cur.fetchall()]
+
+    def save_report(self, site_id, engine, report) -> int:
+        return self.conn.execute("INSERT INTO reports(site_id, created_at, engine, report_json) VALUES (%s,%s,%s,%s) RETURNING id",
+                                 (site_id, time.time(), engine, json.dumps(report, ensure_ascii=False))).fetchone()[0]
+
+    def latest_report(self, site_id) -> dict | None:
+        r = self.conn.execute("SELECT created_at, engine, report_json FROM reports WHERE site_id=%s ORDER BY id DESC LIMIT 1",
+                              (site_id,)).fetchone()
+        return None if r is None else {"created_at": r[0], "engine": r[1], **json.loads(r[2])}
+
+    def add_block(self, site_id, ip, until, reason) -> None:
+        self.conn.execute("INSERT INTO blocks(site_id, ip, until, reason, created_at) VALUES (%s,%s,%s,%s,%s) "
+                          "ON CONFLICT(site_id, ip) DO UPDATE SET until=GREATEST(blocks.until, EXCLUDED.until), reason=EXCLUDED.reason",
+                          (site_id, ip, until, reason, time.time()))
+
+    def active_blocks(self, site_id, now=None) -> list[dict]:
+        now = time.time() if now is None else now
+        cur = self.conn.execute("SELECT ip, until, reason FROM blocks WHERE site_id=%s AND until>%s ORDER BY ip", (site_id, now))
+        return [{"ip": r[0], "until": r[1], "reason": r[2]} for r in cur.fetchall()]
+
+    def remove_block(self, site_id, ip) -> bool:
+        return self.conn.execute("DELETE FROM blocks WHERE site_id=%s AND ip=%s", (site_id, ip)).rowcount > 0
+
+    def set_safe_mode(self, site_id, until, reason) -> None:
+        self.conn.execute("INSERT INTO safe_mode(site_id, until, reason) VALUES (%s,%s,%s) "
+                          "ON CONFLICT(site_id) DO UPDATE SET until=GREATEST(safe_mode.until, EXCLUDED.until), reason=EXCLUDED.reason",
+                          (site_id, until, reason))
+
+    def safe_mode(self, site_id, now=None) -> dict | None:
+        now = time.time() if now is None else now
+        r = self.conn.execute("SELECT until, reason FROM safe_mode WHERE site_id=%s AND until>%s", (site_id, now)).fetchone()
+        return None if r is None else {"until": r[0], "reason": r[1]}
+
+    def clear_safe_mode(self, site_id) -> bool:
+        return self.conn.execute("DELETE FROM safe_mode WHERE site_id=%s", (site_id,)).rowcount > 0
+
+    def add_response(self, site_id, action, target, detail) -> None:
+        self.conn.execute("INSERT INTO responses(site_id, created_at, action, target, detail) VALUES (%s,%s,%s,%s,%s)",
+                          (site_id, time.time(), action, target, detail))
+
+    def responses(self, site_id, since) -> list[dict]:
+        cur = self.conn.execute("SELECT created_at, action, target, detail FROM responses WHERE site_id=%s AND created_at>=%s "
+                                "ORDER BY id", (site_id, since))
+        return [{"created_at": r[0], "action": r[1], "target": r[2], "detail": r[3]} for r in cur.fetchall()]

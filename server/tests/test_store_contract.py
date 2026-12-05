@@ -6,6 +6,7 @@ import inspect
 import os
 import sys
 import time
+import uuid
 
 import pytest
 
@@ -14,16 +15,37 @@ from app.store import Store  # noqa: E402
 from app.store_api import StoreAPI  # noqa: E402
 
 
+PG_URL = os.environ.get("TEST_PG_URL", "postgresql://rtu:rtu-dev-only@127.0.0.1:5432/rtu_test")
+
+
+def _pg_ok():
+    try:
+        import psycopg
+        psycopg.connect(PG_URL, connect_timeout=2).close()
+        return True
+    except Exception:
+        return False
+
+
 def sqlite_store(tmp_path):
-    return Store(tmp_path / "c.db")
+    return Store(tmp_path / "c.db"), lambda: None
 
 
-BACKENDS = {"sqlite": sqlite_store}
+def pg_store(tmp_path):
+    from app.store_pg import PgStore
+    s = PgStore(PG_URL, schema="t" + uuid.uuid4().hex[:10])     # 시험마다 새 스키마 → 서로 섞이지 않는다
+    return s, s.drop_schema
 
 
-@pytest.fixture(params=list(BACKENDS))
+BACKENDS = {"sqlite": sqlite_store,
+            "postgres": pg_store}
+
+
+@pytest.fixture(params=["sqlite", pytest.param("postgres", marks=pytest.mark.skipif(not _pg_ok(), reason="PostgreSQL 없음"))])
 def st(request, tmp_path):
-    return BACKENDS[request.param](tmp_path)
+    store, cleanup = BACKENDS[request.param](tmp_path)
+    yield store
+    cleanup()
 
 
 def test_implements_every_contract_method(st):
@@ -105,3 +127,38 @@ def test_responses(st):
     got = st.responses("s1", 0)
     assert [r["action"] for r in got] == ["BLOCK", "UNBLOCK"]
     assert st.responses("s2", 0) == []
+
+
+# ── PostgreSQL 만의 약속: 여러 워커가 동시에 같은 탐지를 넣어도 한 번만 남는다 (advisory lock) ──
+@pytest.mark.skipif(not _pg_ok(), reason="PostgreSQL 없음")
+def test_pg_concurrent_detection_dedupe_exactly_one():
+    import threading
+    from app.store_pg import PgStore
+    schema = "t" + uuid.uuid4().hex[:10]
+    s0 = PgStore(PG_URL, schema=schema)
+    try:
+        wins, barrier = [], threading.Barrier(16)
+
+        def worker():                                         # 스레드마다 자기 연결 = 워커 하나
+            barrier.wait()
+            wins.append(s0.add_detection("s1", {"kind": "K", "window": "w", "detail": "d"}, dedupe_s=60))
+
+        ts = [threading.Thread(target=worker) for _ in range(16)]
+        [t.start() for t in ts]
+        [t.join() for t in ts]
+        assert wins.count(True) == 1 and len(s0.detections("s1", 0)) == 1
+    finally:
+        s0.drop_schema()
+
+
+@pytest.mark.skipif(not _pg_ok(), reason="PostgreSQL 없음")
+def test_pg_event_and_seq_are_one_transaction():
+    """사건 삽입이 실패하면 일련번호도 올라가지 않는다 (반만 저장되지 않음)."""
+    from app.store_pg import PgStore
+    s = PgStore(PG_URL, schema="t" + uuid.uuid4().hex[:10])
+    try:
+        with pytest.raises(Exception):
+            s.add_events("s1", "d1", 5, [{"t": "not-a-number", "type": "T", "detail": "x"}])    # device_t 는 BIGINT
+        assert s.last_seq() == {} and s.events("s1", 0) == []
+    finally:
+        s.drop_schema()
