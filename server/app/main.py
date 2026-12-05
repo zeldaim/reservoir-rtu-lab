@@ -29,6 +29,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import pipeline
+from . import mtls
 from .pipeline import clean
 from .bus import RedisBus
 from .security import AuthError, Device, verify
@@ -247,7 +248,7 @@ def create_app(store: StoreAPI | None = None, devices: dict | None = None, opera
             req = urllib.request.Request(f"{report_url}/internal/sites/{quote(site, safe='')}/report?minutes={int(minutes)}", data=b"",
                                          headers={"X-Internal-Token": os.environ.get("INTERNAL_TOKEN", "")}, method="POST")
             try:
-                return json.loads(urllib.request.urlopen(req, timeout=120).read())
+                return json.loads(urllib.request.urlopen(req, timeout=120, context=mtls.client_context()).read())   # TLS_DIR 이 있으면 mTLS
             except Exception:
                 log.exception("보고서 서비스 호출 실패")
                 raise HTTPException(502, "report service unavailable")
@@ -255,7 +256,7 @@ def create_app(store: StoreAPI | None = None, devices: dict | None = None, opera
 
     @app.post("/internal/sites/{site_id}/report")
     def internal_report(site_id: str, request: Request, minutes: int = 60):
-        """서비스 사이 호출 전용(operator-api → report). 운전원 토큰이 아니라 내부 토큰 - 아직 mTLS 전의 임시 인증."""
+        """서비스 사이 호출 전용(operator-api → report). 운전원 토큰이 아니라 내부 토큰 - mTLS 로 연결을 인증하고, 이 토큰은 한 겹 더(방어 중첩)."""
         want = os.environ.get("INTERNAL_TOKEN", "")
         if not want:
             raise HTTPException(503, "internal token not configured")        # 토큰이 없으면 열지 않는다 (fail-closed)

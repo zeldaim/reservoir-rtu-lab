@@ -15,7 +15,7 @@ metadata:
   name: gateway-conf
   namespace: rtu
 data:
-  nginx.conf: "# 게이트웨이 - 인터넷(터널)에서 들어오는 유일한 입구. 장치 API 는 ingest, 나머지는 operator 로 보낸다.\npid /tmp/nginx.pid;\nevents {}\nhttp {\n  client_body_temp_path /tmp/body; proxy_temp_path /tmp/proxy; fastcgi_temp_path /tmp/fcgi; uwsgi_temp_path /tmp/uwsgi; scgi_temp_path /tmp/scgi;\n  map $http_cf_connecting_ip $client { \"\" $remote_addr; default $http_cf_connecting_ip; }\n  # 같은 경로(/events)라도 메서드로 갈린다: 장치는 POST(수신), 운전원은 GET(조회)\n  map \"$request_method $uri\" $backend {\n    default operator;\n    \"~^POST /api/v1/sites/[^/]+/events$\" ingest;\n    \"~^GET /api/v1/sites/[^/]+/summary$\" ingest;\n  }\n  upstream ingest   { server ingest:8000; }\n  upstream operator { server operator:8000; }\n  limit_req_zone $client zone=perip:10m rate=60r/m;\n  limit_req_status 429;\n  access_log /dev/stdout;\n  error_log /dev/stderr warn;\n  server {\n    listen 8080;\n    server_tokens off;\n    client_max_body_size 16k;\n    add_header Content-Security-Policy \"default-src 'none'; frame-ancestors 'none'\" always;\n    add_header X-Content-Type-Options \"nosniff\" always;\n    add_header X-Frame-Options \"DENY\" always;\n    add_header Referrer-Policy \"no-referrer\" always;\n    location /api/ {\n      limit_req zone=perip burst=20 nodelay;\n      proxy_pass http://$backend;\n      proxy_set_header X-Client-IP $client;\n      proxy_read_timeout 120s;\n    }\n    location = /healthz { proxy_pass http://ingest; }\n    location / { return 404; }\n  }\n}\n"
+  nginx.conf: "# 게이트웨이 - 인터넷(터널)에서 들어오는 유일한 입구. 장치 API 는 ingest, 나머지는 operator 로 보낸다.\npid /tmp/nginx.pid;\nevents {}\nhttp {\n  client_body_temp_path /tmp/body; proxy_temp_path /tmp/proxy; fastcgi_temp_path /tmp/fcgi; uwsgi_temp_path /tmp/uwsgi; scgi_temp_path /tmp/scgi;\n  map $http_cf_connecting_ip $client { \"\" $remote_addr; default $http_cf_connecting_ip; }\n  # 같은 경로(/events)라도 메서드로 갈린다: 장치는 POST(수신), 운전원은 GET(조회)\n  map \"$request_method $uri\" $backend {\n    default operator;\n    \"~^POST /api/v1/sites/[^/]+/events$\" ingest;\n    \"~^GET /api/v1/sites/[^/]+/summary$\" ingest;\n  }\n  upstream ingest   { server ingest:8000; }\n  upstream operator { server operator:8000; }\n  limit_req_zone $client zone=perip:10m rate=60r/m;\n  limit_req_status 429;\n  access_log /dev/stdout;\n  error_log /dev/stderr warn;\n  server {\n    listen 8080;\n    server_tokens off;\n    # 안쪽 서비스와는 mTLS: 서버 인증서를 내 CA 로 검증하고(이름 포함), 내 인증서도 낸다\n    proxy_ssl_protocols TLSv1.3;\n    proxy_ssl_verify on;\n    proxy_ssl_verify_depth 2;\n    proxy_ssl_trusted_certificate /tls/ca.crt;\n    proxy_ssl_certificate /tls/tls.crt;\n    proxy_ssl_certificate_key /tls/tls.key;\n    proxy_ssl_server_name on;\n    client_max_body_size 16k;\n    add_header Content-Security-Policy \"default-src 'none'; frame-ancestors 'none'\" always;\n    add_header X-Content-Type-Options \"nosniff\" always;\n    add_header X-Frame-Options \"DENY\" always;\n    add_header Referrer-Policy \"no-referrer\" always;\n    location /api/ {\n      limit_req zone=perip burst=20 nodelay;\n      proxy_pass https://$backend;\n      proxy_set_header X-Client-IP $client;\n      proxy_read_timeout 120s;\n    }\n    location = /healthz { proxy_pass https://ingest; }\n    location / { return 404; }\n  }\n}\n"
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -59,6 +59,9 @@ spec:
             - name: conf
               mountPath: /etc/nginx/nginx.conf
               subPath: nginx.conf
+            - name: tls
+              mountPath: /tls
+              readOnly: true
           readinessProbe:
             httpGet:
               path: /healthz
@@ -77,6 +80,12 @@ spec:
         - name: conf
           configMap:
             name: gateway-conf
+        - name: tls
+          secret:
+            secretName: tls-gateway
+            defaultMode: 288
+      securityContext:
+        fsGroup: 101
 ---
 apiVersion: v1
 kind: Service
@@ -126,6 +135,14 @@ spec:
             - "--port"
             - "8000"
             - "--proxy-headers"
+            - "--ssl-keyfile"
+            - /tls/tls.key
+            - "--ssl-certfile"
+            - /tls/tls.crt
+            - "--ssl-ca-certs"
+            - /tls/ca.crt
+            - "--ssl-cert-reqs"
+            - "2"
           env:
             - name: SERVICE_ROLE
               value: ingest
@@ -134,12 +151,12 @@ spec:
                 secretKeyRef:
                   name: rtu-secrets
                   key: DB_URL
-            - name: STATE_URL
-              value: "redis://redis:6379/0"
             - name: WORKER_NAME
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.name
+            - name: STATE_URL
+              value: "redis://redis:6379/0"
             - name: DEVICES
               valueFrom:
                 secretKeyRef:
@@ -150,6 +167,8 @@ spec:
                 secretKeyRef:
                   name: rtu-secrets
                   key: OPERATORS
+            - name: TLS_DIR
+              value: /tls
           securityContext:
             runAsNonRoot: true
             runAsUser: 1000
@@ -163,6 +182,9 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            - name: tls
+              mountPath: /tls
+              readOnly: true
           resources:
             requests:
               cpu: 20m
@@ -172,14 +194,19 @@ spec:
           ports:
             - containerPort: 8000
           readinessProbe:
-            httpGet:
-              path: /healthz
+            tcpSocket:
               port: 8000
             periodSeconds: 5
       volumes:
         - name: tmp
           emptyDir:
             sizeLimit: 64Mi
+        - name: tls
+          secret:
+            secretName: tls-ingest
+            defaultMode: 288
+      securityContext:
+        fsGroup: 1000
 ---
 apiVersion: v1
 kind: Service
@@ -229,6 +256,14 @@ spec:
             - "--port"
             - "8000"
             - "--proxy-headers"
+            - "--ssl-keyfile"
+            - /tls/tls.key
+            - "--ssl-certfile"
+            - /tls/tls.crt
+            - "--ssl-ca-certs"
+            - /tls/ca.crt
+            - "--ssl-cert-reqs"
+            - "2"
           env:
             - name: SERVICE_ROLE
               value: operator
@@ -237,12 +272,12 @@ spec:
                 secretKeyRef:
                   name: rtu-secrets
                   key: DB_URL
-            - name: STATE_URL
-              value: "redis://redis:6379/0"
             - name: WORKER_NAME
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.name
+            - name: STATE_URL
+              value: "redis://redis:6379/0"
             - name: DEVICES
               valueFrom:
                 secretKeyRef:
@@ -254,12 +289,14 @@ spec:
                   name: rtu-secrets
                   key: OPERATORS
             - name: REPORT_URL
-              value: "http://report:8000"
+              value: "https://report:8000"
             - name: INTERNAL_TOKEN
               valueFrom:
                 secretKeyRef:
                   name: rtu-secrets
                   key: INTERNAL_TOKEN
+            - name: TLS_DIR
+              value: /tls
           securityContext:
             runAsNonRoot: true
             runAsUser: 1000
@@ -273,6 +310,9 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            - name: tls
+              mountPath: /tls
+              readOnly: true
           resources:
             requests:
               cpu: 20m
@@ -282,14 +322,19 @@ spec:
           ports:
             - containerPort: 8000
           readinessProbe:
-            httpGet:
-              path: /healthz
+            tcpSocket:
               port: 8000
             periodSeconds: 5
       volumes:
         - name: tmp
           emptyDir:
             sizeLimit: 64Mi
+        - name: tls
+          secret:
+            secretName: tls-operator
+            defaultMode: 288
+      securityContext:
+        fsGroup: 1000
 ---
 apiVersion: v1
 kind: Service
@@ -339,6 +384,14 @@ spec:
             - "--port"
             - "8000"
             - "--proxy-headers"
+            - "--ssl-keyfile"
+            - /tls/tls.key
+            - "--ssl-certfile"
+            - /tls/tls.crt
+            - "--ssl-ca-certs"
+            - /tls/ca.crt
+            - "--ssl-cert-reqs"
+            - "2"
           env:
             - name: SERVICE_ROLE
               value: report
@@ -347,8 +400,6 @@ spec:
                 secretKeyRef:
                   name: rtu-secrets
                   key: DB_URL
-            - name: STATE_URL
-              value: "redis://redis:6379/0"
             - name: WORKER_NAME
               valueFrom:
                 fieldRef:
@@ -363,6 +414,8 @@ spec:
                 secretKeyRef:
                   name: rtu-secrets
                   key: DEVICES
+            - name: TLS_DIR
+              value: /tls
           securityContext:
             runAsNonRoot: true
             runAsUser: 1000
@@ -376,6 +429,9 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            - name: tls
+              mountPath: /tls
+              readOnly: true
           resources:
             requests:
               cpu: 20m
@@ -385,14 +441,19 @@ spec:
           ports:
             - containerPort: 8000
           readinessProbe:
-            httpGet:
-              path: /healthz
+            tcpSocket:
               port: 8000
             periodSeconds: 5
       volumes:
         - name: tmp
           emptyDir:
             sizeLimit: 64Mi
+        - name: tls
+          secret:
+            secretName: tls-report
+            defaultMode: 288
+      securityContext:
+        fsGroup: 1000
 ---
 apiVersion: v1
 kind: Service
@@ -447,12 +508,12 @@ spec:
                 secretKeyRef:
                   name: rtu-secrets
                   key: DB_URL
-            - name: STATE_URL
-              value: "redis://redis:6379/0"
             - name: WORKER_NAME
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.name
+            - name: STATE_URL
+              value: "redis://redis:6379/0"
           securityContext:
             runAsNonRoot: true
             runAsUser: 1000
@@ -514,12 +575,12 @@ spec:
                 secretKeyRef:
                   name: rtu-secrets
                   key: DB_URL
-            - name: STATE_URL
-              value: "redis://redis:6379/0"
             - name: WORKER_NAME
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.name
+            - name: STATE_URL
+              value: "redis://redis:6379/0"
           securityContext:
             runAsNonRoot: true
             runAsUser: 1000
@@ -581,12 +642,12 @@ spec:
                 secretKeyRef:
                   name: rtu-secrets
                   key: DB_URL
-            - name: STATE_URL
-              value: "redis://redis:6379/0"
             - name: WORKER_NAME
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.name
+            - name: STATE_URL
+              value: "redis://redis:6379/0"
             - name: SLACK_WEBHOOK_URL
               valueFrom:
                 secretKeyRef:

@@ -1,7 +1,7 @@
 {
  "paths": 54,
  "baseline_open": 54,
- "expected_open": 13,
+ "expected_open": 14,
  "mismatch": 0,
  "rows": [
   {
@@ -85,8 +85,8 @@
   {
    "src": "operator",
    "dst": "redis",
-   "expected": false,
-   "open": false
+   "expected": true,
+   "open": true
   },
   {
    "src": "operator",
