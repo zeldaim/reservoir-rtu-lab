@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""마이크로서비스 배포 매니페스트(rtu.yaml)와 서비스별 NetworkPolicy(networkpolicy.yaml)를 서비스 표 하나에서 만든다.
+
+  python network/k8s/microservices/gen.py            # 두 파일을 쓴다
+  python network/k8s/microservices/gen.py --check    # 파일이 표와 같은지만 본다 (CI 용)
+
+서비스 표(SERVICES) 와 허용 호출 표(FLOWS) 가 원본이다. 손으로 YAML 을 고치지 않는다.
+FLOWS 에 없는 호출은 전부 막힌다 (기본 거부) - policy.json 의 구역 · 통로 정책을 서비스 사이로 줄인 것.
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1]))
+import render  # noqa: E402  (to_yaml)
+
+NS = "rtu"
+API_IMG, REDIS_IMG, PG_IMG, NGINX_IMG = "rtu-api:dev", "rtu/redis:8.0.5-alpine", "rtu/postgres:18.1-alpine", "rtu/nginx:1.27-alpine"
+
+# 서비스 표: 이름 → (종류, 역할/명령, 복제본 수, 서비스 포트)
+SERVICES = {
+    "gateway":   {"kind": "gateway", "replicas": 1, "port": 8080, "svc_port": 80},
+    "ingest":    {"kind": "api", "role": "ingest", "replicas": 2, "port": 8000, "svc_port": 8000},
+    "operator":  {"kind": "api", "role": "operator", "replicas": 1, "port": 8000, "svc_port": 8000},
+    "report":    {"kind": "api", "role": "report", "replicas": 1, "port": 8000, "svc_port": 8000},
+    "detection": {"kind": "worker", "role": "detection", "replicas": 2},
+    "response":  {"kind": "worker", "role": "response", "replicas": 1},
+    "alert":     {"kind": "worker", "role": "alert", "replicas": 1},
+    "redis":     {"kind": "redis", "replicas": 1, "port": 6379, "svc_port": 6379},
+    "postgres":  {"kind": "postgres", "replicas": 1, "port": 5432, "svc_port": 5432},
+}
+
+# 허용 호출 표: (출발, 도착, 포트, 이유). 여기 없는 호출은 막힌다.
+FLOWS = [
+    ("EXTERNAL", "gateway", 8080, "장치 · 운전원이 들어오는 유일한 입구"),
+    ("gateway", "ingest", 8000, "장치 API (POST events · GET summary)"),
+    ("gateway", "operator", 8000, "운전원 API"),
+    ("operator", "report", 8000, "보고서 생성 위임 (내부 토큰)"),
+    ("ingest", "redis", 6379, "일련번호 · 레이트 리밋 · 이벤트 발행"),
+    ("ingest", "postgres", 5432, "사건 저장"),
+    ("operator", "postgres", 5432, "조회 · 차단 해제"),
+    ("report", "postgres", 5432, "사건 · 탐지 · 대응 읽기, 보고서 저장"),
+    ("detection", "redis", 6379, "이벤트 소비 · 탐지 발행"),
+    ("detection", "postgres", 5432, "사건 읽기 · 탐지 저장"),
+    ("response", "redis", 6379, "탐지 소비 · 알림 발행"),
+    ("response", "postgres", 5432, "차단 · 안전 모드 · 대응 기록"),
+    ("alert", "redis", 6379, "알림 소비"),
+]
+DNS = ("kube-system", 53)       # 모든 서비스가 이름 풀이를 한다
+LABEL = "app.kubernetes.io/name"
+
+NGINX_CONF = """\
+# 게이트웨이 - 인터넷(터널)에서 들어오는 유일한 입구. 장치 API 는 ingest, 나머지는 operator 로 보낸다.
+pid /tmp/nginx.pid;
+events {}
+http {
+  client_body_temp_path /tmp/body; proxy_temp_path /tmp/proxy; fastcgi_temp_path /tmp/fcgi; uwsgi_temp_path /tmp/uwsgi; scgi_temp_path /tmp/scgi;
+  map $http_cf_connecting_ip $client { "" $remote_addr; default $http_cf_connecting_ip; }
+  # 같은 경로(/events)라도 메서드로 갈린다: 장치는 POST(수신), 운전원은 GET(조회)
+  map "$request_method $uri" $backend {
+    default operator;
+    "~^POST /api/v1/sites/[^/]+/events$" ingest;
+    "~^GET /api/v1/sites/[^/]+/summary$" ingest;
+  }
+  upstream ingest   { server ingest:8000; }
+  upstream operator { server operator:8000; }
+  limit_req_zone $client zone=perip:10m rate=60r/m;
+  limit_req_status 429;
+  access_log /dev/stdout;
+  error_log /dev/stderr warn;
+  server {
+    listen 8080;
+    server_tokens off;
+    client_max_body_size 16k;
+    add_header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "no-referrer" always;
+    location /api/ {
+      limit_req zone=perip burst=20 nodelay;
+      proxy_pass http://$backend;
+      proxy_set_header X-Client-IP $client;
+      proxy_read_timeout 120s;
+    }
+    location = /healthz { proxy_pass http://ingest; }
+    location / { return 404; }
+  }
+}
+"""
+
+
+def labels(name: str) -> dict:
+    return {LABEL: name, "app.kubernetes.io/part-of": "rtu"}
+
+
+def sec_ctx(uid: int, read_only: bool = True) -> dict:
+    return {"runAsNonRoot": True, "runAsUser": uid, "allowPrivilegeEscalation": False, "readOnlyRootFilesystem": read_only,
+            "capabilities": {"drop": ["ALL"]}, "seccompProfile": {"type": "RuntimeDefault"}}
+
+
+def env_secret(name: str, key: str) -> dict:
+    return {"name": name, "valueFrom": {"secretKeyRef": {"name": "rtu-secrets", "key": key}}}
+
+
+def deployment(name: str, spec: dict, container: dict, volumes: list | None = None, pod_extra: dict | None = None) -> dict:
+    return {"apiVersion": "apps/v1", "kind": "Deployment", "metadata": {"name": name, "namespace": NS, "labels": labels(name)},
+            "spec": {"replicas": spec["replicas"], "selector": {"matchLabels": {LABEL: name}},
+                     "template": {"metadata": {"labels": labels(name)},
+                                  "spec": {"automountServiceAccountToken": False, "containers": [container],
+                                           "volumes": volumes or [], **(pod_extra or {})}}}}
+
+
+def service(name: str, spec: dict) -> dict:
+    return {"apiVersion": "v1", "kind": "Service", "metadata": {"name": name, "namespace": NS, "labels": labels(name)},
+            "spec": {"selector": {LABEL: name}, "ports": [{"port": spec["svc_port"], "targetPort": spec["port"]}]}}
+
+
+def app_env(name: str, spec: dict) -> list:
+    env = [{"name": "SERVICE_ROLE", "value": spec["role"]}, {"name": "DB_URL", "valueFrom": {"secretKeyRef": {"name": "rtu-secrets", "key": "DB_URL"}}},
+           {"name": "STATE_URL", "value": "redis://redis:6379/0"},
+           {"name": "WORKER_NAME", "valueFrom": {"fieldRef": {"fieldPath": "metadata.name"}}}]
+    if spec["role"] in ("ingest", "operator"):
+        env += [env_secret("DEVICES", "DEVICES"), env_secret("OPERATORS", "OPERATORS")]
+    if spec["role"] == "operator":
+        env += [{"name": "REPORT_URL", "value": "http://report:8000"}, env_secret("INTERNAL_TOKEN", "INTERNAL_TOKEN")]
+    if spec["role"] == "report":
+        env += [env_secret("INTERNAL_TOKEN", "INTERNAL_TOKEN"), env_secret("DEVICES", "DEVICES")]
+    if spec["role"] == "alert":
+        env += [{"name": "SLACK_WEBHOOK_URL", "valueFrom": {"secretKeyRef": {"name": "rtu-secrets", "key": "SLACK_WEBHOOK_URL", "optional": True}}}]
+    return env
+
+
+def manifests() -> list[dict]:
+    out: list[dict] = [{"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": NS, "labels": {"rtu/zone": "services"}}}]
+    tmp = {"name": "tmp", "mountPath": "/tmp"}
+    tmpvol = {"name": "tmp", "emptyDir": {"sizeLimit": "64Mi"}}
+    for name, s in SERVICES.items():
+        k = s["kind"]
+        if k in ("api", "worker"):
+            cmd = (["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"] if k == "api"
+                   else ["python", "-m", "app.workers", s["role"]])
+            c = {"name": name, "image": API_IMG, "imagePullPolicy": "IfNotPresent", "command": cmd, "env": app_env(name, s),
+                 "securityContext": sec_ctx(1000), "volumeMounts": [tmp],
+                 "resources": {"requests": {"cpu": "20m", "memory": "96Mi"}, "limits": {"memory": "384Mi"}}}
+            if k == "api":
+                c["ports"] = [{"containerPort": 8000}]
+                c["readinessProbe"] = {"httpGet": {"path": "/healthz", "port": 8000}, "periodSeconds": 5}
+            out.append(deployment(name, s, c, [tmpvol]))
+        elif k == "gateway":
+            c = {"name": name, "image": NGINX_IMG, "imagePullPolicy": "IfNotPresent", "ports": [{"containerPort": 8080}],
+                 "securityContext": sec_ctx(101), "volumeMounts": [tmp, {"name": "conf", "mountPath": "/etc/nginx/nginx.conf", "subPath": "nginx.conf"}],
+                 "readinessProbe": {"httpGet": {"path": "/healthz", "port": 8080}, "periodSeconds": 5},
+                 "resources": {"requests": {"cpu": "10m", "memory": "32Mi"}, "limits": {"memory": "128Mi"}}}
+            out.append({"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "gateway-conf", "namespace": NS},
+                        "data": {"nginx.conf": NGINX_CONF}})
+            out.append(deployment(name, s, c, [tmpvol, {"name": "conf", "configMap": {"name": "gateway-conf"}}]))
+        elif k == "redis":
+            c = {"name": name, "image": REDIS_IMG, "imagePullPolicy": "IfNotPresent", "command": ["redis-server", "--appendonly", "yes", "--dir", "/data", "--protected-mode", "no"],
+                 "ports": [{"containerPort": 6379}], "securityContext": sec_ctx(999), "volumeMounts": [{"name": "data", "mountPath": "/data"}],
+                 "readinessProbe": {"exec": {"command": ["redis-cli", "ping"]}, "periodSeconds": 5},
+                 "resources": {"requests": {"cpu": "10m", "memory": "32Mi"}, "limits": {"memory": "256Mi"}}}
+            out.append(deployment(name, s, c, [{"name": "data", "emptyDir": {}}]))   # 실습용: 파드가 죽으면 버스 · 공유 상태는 사라지고 DB 기준으로 다시 채워진다
+        elif k == "postgres":
+            c = {"name": name, "image": PG_IMG, "imagePullPolicy": "IfNotPresent", "ports": [{"containerPort": 5432}],
+                 "env": [{"name": "POSTGRES_USER", "value": "rtu"}, {"name": "POSTGRES_DB", "value": "rtu"}, env_secret("POSTGRES_PASSWORD", "POSTGRES_PASSWORD")],
+                 "securityContext": sec_ctx(70, read_only=False),      # 데이터 디렉터리를 쓰므로 루트 파일시스템 읽기 전용은 못 쓴다
+                 "volumeMounts": [{"name": "data", "mountPath": "/var/lib/postgresql"}, {"name": "run", "mountPath": "/var/run/postgresql"}],
+                 "readinessProbe": {"exec": {"command": ["pg_isready", "-U", "rtu", "-d", "rtu"]}, "periodSeconds": 5},
+                 "resources": {"requests": {"cpu": "20m", "memory": "96Mi"}, "limits": {"memory": "512Mi"}}}
+            out.append(deployment(name, s, c, [{"name": "data", "emptyDir": {}}, {"name": "run", "emptyDir": {}}],
+                                  {"securityContext": {"fsGroup": 70}}))
+        if "svc_port" in s:
+            out.append(service(name, s))
+    return out
+
+
+def netpols() -> list[dict]:
+    """기본 거부 + 서비스마다 '받는 곳(ingress)'과 '거는 곳(egress)' 허용."""
+    def np(name: str, pod_sel: dict, ingress: list, egress: list) -> dict:
+        return {"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": name, "namespace": NS},
+                "spec": {"podSelector": pod_sel, "policyTypes": ["Ingress", "Egress"], "ingress": ingress, "egress": egress}}
+
+    out = [np("default-deny", {}, [], [])]
+    dns = {"to": [{"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": DNS[0]}}, "podSelector": {"matchLabels": {"k8s-app": "kube-dns"}}}],
+           "ports": [{"protocol": "UDP", "port": 53}, {"protocol": "TCP", "port": 53}]}
+    peer = lambda n: {LABEL: n}  # noqa: E731
+    for name in SERVICES:
+        ing = [{"from": [{"podSelector": {"matchLabels": peer(src)}}] if src != "EXTERNAL" else [{"namespaceSelector": {}}, {"ipBlock": {"cidr": "0.0.0.0/0"}}],
+                "ports": [{"protocol": "TCP", "port": port}]} for src, dst, port, _ in FLOWS if dst == name]
+        eg = [{"to": [{"podSelector": {"matchLabels": peer(dst)}}], "ports": [{"protocol": "TCP", "port": port}]} for src, dst, port, _ in FLOWS if src == name]
+        out.append(np(f"allow-{name}", {"matchLabels": peer(name)}, ing, eg + [dns]))
+    return out
+
+
+def render_all() -> dict[str, str]:
+    head = "# 자동 생성 - 손으로 고치지 않는다. 원본: network/k8s/microservices/gen.py (python gen.py)\n"
+    return {"rtu.yaml": head + render.to_yaml(manifests()), "networkpolicy.yaml": head + render.to_yaml(netpols())}
+
+
+if __name__ == "__main__":
+    files = render_all()
+    if "--check" in sys.argv:
+        bad = [n for n, t in files.items() if not (HERE / n).exists() or (HERE / n).read_text(encoding="utf-8").replace("\r\n", "\n") != t]
+        sys.exit(f"생성 파일이 표와 다름: {bad} - python gen.py 로 다시 만들 것" if bad else 0)
+    for n, t in files.items():
+        (HERE / n).write_text(t, encoding="utf-8", newline="\n")
+        print(n, len(t.splitlines()), "줄")

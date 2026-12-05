@@ -153,3 +153,23 @@ def test_store_failure_rolls_back_seq(tmp_path):
     assert st.last_seq("rtu-a1") == 0                  # 저장 실패 → 번호가 소모되지 않았다
     a.app.state.store.add_events = orig
     assert _send(a, dev, 1) == 200                     # 같은 번호로 재시도 성공
+
+
+@NEED_REDIS
+def test_redis_wipe_does_not_reopen_replay_window():
+    """Redis 가 비워져도(파드 재시작) 이미 받은 번호는 DB 기준으로 다시 채워져서 재전송이 막힌다."""
+    prefix = "t" + uuid.uuid4().hex[:8]
+    s = RedisState(REDIS_URL, prefix)
+    db = {"d1": 7}
+    s.source = lambda: dict(db)
+    s.seed()
+    assert s.claim_seq("d1", 7) is False                # 시작할 때 DB 로 채워짐
+    assert s.claim_seq("d1", 8) is True
+    db["d1"] = 8                                        # (저장소에는 8 까지 들어갔다)
+    for k in s.r.scan_iter(match=f"{prefix}:*"):        # Redis 가 재시작해 비워진 상황
+        s.r.delete(k)
+    assert s.claim_seq("d1", 8) is False                # 비워진 직후에도 8 은 다시 통과하지 못한다
+    assert s.claim_seq("d1", 9) is True
+    for k in s.r.scan_iter(match=f"{prefix}:*"):
+        s.r.delete(k)
+    assert s.last_seq("d1") == 8                        # 읽기도 DB 기준으로 되살아난다

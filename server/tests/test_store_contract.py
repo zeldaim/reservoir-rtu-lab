@@ -131,6 +131,42 @@ def test_responses(st):
     assert st.responses("s2", 0) == []
 
 
+@pytest.mark.skipif(not _pg_ok(), reason="PostgreSQL 없음")
+def test_pg_reconnects_after_connection_is_killed():
+    """DB 가 연결을 끊어도(파드 재시작 · 순간 단절) 다음 호출이 스스로 다시 연결해서 성공한다."""
+    import psycopg
+    from app.store_pg import PgStore
+    s = PgStore(PG_URL, schema="t" + uuid.uuid4().hex[:10])
+    try:
+        s.add_events("s1", "d1", 1, [{"t": 1, "type": "T", "detail": "x"}])
+        pid = s.conn.info.backend_pid
+        with psycopg.connect(PG_URL, autocommit=True) as admin:
+            admin.execute("SELECT pg_terminate_backend(%s)", (pid,))      # 서버가 이 연결을 죽인다
+        s.add_events("s1", "d1", 2, [{"t": 2, "type": "T", "detail": "y"}])  # 끊긴 연결로 시도 → 재연결 → 성공
+        assert s.last_seq() == {"d1": 2} and len(s.events("s1", 0)) == 2
+    finally:
+        s.drop_schema()
+
+
+@pytest.mark.skipif(not _pg_ok(), reason="PostgreSQL 없음")
+def test_pg_recreates_schema_when_database_was_wiped():
+    """DB 가 비워진 채 다시 떠도(emptyDir 파드) 테이블이 다시 만들어진다."""
+    import psycopg
+    from app.store_pg import PgStore
+    schema = "t" + uuid.uuid4().hex[:10]
+    s = PgStore(PG_URL, schema=schema)
+    try:
+        s.add_events("s1", "d1", 1, [{"t": 1, "type": "T", "detail": "x"}])
+        with psycopg.connect(PG_URL, autocommit=True) as admin:
+            admin.execute(psycopg.sql.SQL("DROP SCHEMA {} CASCADE").format(psycopg.sql.Identifier(schema)))  # calling-ok: 시험 - 식별자 인용
+            admin.execute("SELECT pg_terminate_backend(%s)", (s.conn.info.backend_pid,))
+        assert s.last_seq() == {}                                         # 재연결 + 스키마 재생성, 데이터는 비어 있음
+        s.add_events("s1", "d1", 5, [{"t": 1, "type": "T", "detail": "z"}])
+        assert s.last_seq() == {"d1": 5}
+    finally:
+        s.drop_schema()
+
+
 # ── PostgreSQL 만의 약속: 여러 워커가 동시에 같은 탐지를 넣어도 한 번만 남는다 (advisory lock) ──
 @pytest.mark.skipif(not _pg_ok(), reason="PostgreSQL 없음")
 def test_pg_concurrent_detection_dedupe_exactly_one():

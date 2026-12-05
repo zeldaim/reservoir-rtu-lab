@@ -55,20 +55,34 @@ class PgStore:
         self._pg, self._sql = psycopg, sql
         self.url, self.schema = url, schema
         self._tl = threading.local()
-        with self.conn.transaction():
-            if schema:
-                self.conn.execute(self._sql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(self._sql.Identifier(schema)))  # calling-ok: 식별자는 sql.Identifier 로 인용 + 이름 모양 검사(위)
-            self.conn.execute("SELECT pg_advisory_xact_lock(42)")      # 여러 워커가 동시에 시작해도 스키마 생성이 겹치지 않게
-            self.conn.execute(SCHEMA)
+        self.conn                                         # 시작할 때 한 번 연결해서 스키마까지 만든다
+
+    def _connect(self):
+        """새 연결 + 스키마 보장. DB 파드가 다시 떠서 비어 있어도 테이블이 다시 만들어진다 (IF NOT EXISTS 라 되풀이해도 안전)."""
+        opts = f"-c search_path={self.schema}" if self.schema else None
+        c = self._pg.connect(self.url, autocommit=True, options=opts)
+        with c.transaction():
+            if self.schema:
+                c.execute(self._sql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(self._sql.Identifier(self.schema)))  # calling-ok: 식별자는 sql.Identifier 로 인용 + 이름 모양 검사(생성자)
+            c.execute("SELECT pg_advisory_xact_lock(42)")     # 여러 워커가 동시에 시작해도 스키마 생성이 겹치지 않게
+            c.execute(SCHEMA)
+        return c
 
     @property
     def conn(self):
         c = getattr(self._tl, "c", None)
-        if c is None:
-            opts = f"-c search_path={self.schema}" if self.schema else None
-            c = self._pg.connect(self.url, autocommit=True, options=opts)
-            self._tl.c = c
+        if c is None or c.closed or c.broken:
+            self._tl.c = c = self._connect()
         return c
+
+    def _drop_conn(self) -> None:
+        c = getattr(self._tl, "c", None)
+        self._tl.c = None
+        if c is not None:
+            try:
+                c.close()
+            except Exception:
+                pass
 
     def drop_schema(self) -> None:                      # 시험 정리용
         self.conn.execute(self._sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(self._sql.Identifier(self.schema)))  # calling-ok: 식별자는 sql.Identifier 로 인용 + 이름 모양 검사(생성자)
@@ -157,3 +171,22 @@ class PgStore:
         cur = self.conn.execute("SELECT created_at, action, target, detail FROM responses WHERE site_id=%s AND created_at>=%s "
                                 "ORDER BY id", (site_id, since))
         return [{"created_at": r[0], "action": r[1], "target": r[2], "detail": r[3]} for r in cur.fetchall()]
+
+
+def _retry_once(fn):
+    """연결이 끊긴 것(DB 파드 재시작 · 네트워크 순간 단절)이면 연결을 버리고 한 번만 다시 해 본다.
+    각 메서드는 트랜잭션 하나(또는 단일 문장)라서 되풀이해도 반쪽 저장이 남지 않는다."""
+    def wrapper(self, *a, **k):
+        try:
+            return fn(self, *a, **k)
+        except self._pg.OperationalError:
+            self._drop_conn()
+            return fn(self, *a, **k)
+    wrapper.__name__ = fn.__name__
+    wrapper.__doc__ = fn.__doc__
+    return wrapper
+
+
+for _name in ("last_seq", "add_events", "events", "add_detection", "detections", "save_report", "latest_report", "add_block",
+              "active_blocks", "remove_block", "set_safe_mode", "safe_mode", "clear_safe_mode", "add_response", "responses"):
+    setattr(PgStore, _name, _retry_once(getattr(PgStore, _name)))

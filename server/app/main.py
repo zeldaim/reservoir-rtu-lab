@@ -80,7 +80,8 @@ def create_app(store: StoreAPI | None = None, devices: dict | None = None, opera
         url = os.environ.get("STATE_URL")
         state = RedisState(url) if url else MemoryState()
     if isinstance(state, RedisState):
-        state.seed(app.state.store.last_seq())
+        state.source = app.state.store.last_seq          # Redis 가 비워져도(파드 재시작) 이 기준으로 다시 채운다
+        state.seed()
     elif isinstance(state, MemoryState):
         for dev_id, sq in app.state.store.last_seq().items():
             state.claim_seq(dev_id, sq)
