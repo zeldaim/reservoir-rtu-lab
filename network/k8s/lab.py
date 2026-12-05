@@ -3,8 +3,9 @@
   python network/k8s/lab.py verify     시험 파드를 띄우고 (1) 정책 없이 전부 열리는지(양성 대조) (2) 정책 적용 뒤 판정과 같은지 본다
   python network/k8s/lab.py down       시험 네임스페이스를 지운다 (verify 는 끝나면 스스로 지운다, --keep 이면 남긴다)
 
-클러스터: 기본은 D:\\cka 의 Vagrant VM(kubeadm 1.34 · Calico) 에 ssh 로 kubectl 을 부른다. KUBECTL 환경 변수로 바꿀 수 있다
-(예: KUBECTL="kubectl --context kind-x"). NetworkPolicy 를 강제하지 않는 CNI 면 (2) 에서 '열림'이 쏟아져 실패한다 - 그게 맞는 결과다.
+클러스터: KUBECTL 환경 변수로 kubectl 을 부르는 방법을 준다. 이 PC 에서 쓴 것은 WSL 의 kind + Calico:
+  KUBECTL="wsl -d Ubuntu -u root -- kubectl --context kind-rtu" python network/k8s/lab.py verify
+없으면 D:\\cka 의 Vagrant VM 에 ssh 로 부른다 (Hyper-V 가 켜진 PC 에서는 VirtualBox 가 느린 모드로 떨어져 쓸 수 없었다). NetworkPolicy 를 강제하지 않는 CNI 면 (2) 에서 '열림'이 쏟아져 실패한다 - 그게 맞는 결과다.
 
 구성원 하나 = 파드 하나(rtu/member 라벨). 모든 파드가 정책에 나오는 모든 포트 + 22 를 연다(받기만 함). 그래서 '막힘'은
 듣는 곳이 없어서가 아니라 정책 때문이다 - (1) 양성 대조가 그것을 보여 준다. 판정 기준은 render.allowed() 다 (정책 파일의 해석 그대로).
@@ -114,8 +115,9 @@ def verify(keep: bool) -> int:
     policy = render.load()
     t0 = time.time()
     kver = json.loads(kc("version", "-o", "json"))["serverVersion"]["gitVersion"]
-    cni = sorted({p.split("-")[0] for p in kc("get", "pods", "-n", "kube-system", "-o", "name").split()
-                  if any(x in p for x in ("calico", "cilium", "flannel", "kindnet", "weave"))})
+    # 모든 네임스페이스에서 찾는다 (연산자로 설치한 Calico 는 calico-system 에 있다)
+    names = kc("get", "pods", "-A", "-o", "jsonpath={.items[*].metadata.name}").split()
+    cni = sorted({x for p in names for x in ("calico", "cilium", "flannel", "kindnet", "weave") if p.startswith(x)})
     print(f"클러스터 {kver} · CNI 후보 {cni or '모름'}")
     down(policy)
     for _ in range(60):                                          # 이전 실행의 네임스페이스가 다 지워질 때까지
