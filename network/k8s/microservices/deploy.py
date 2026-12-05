@@ -3,6 +3,7 @@
 
   python deploy.py up       이미지가 이미 클러스터에 있다고 보고(build_images.sh) 네임스페이스 · 시크릿 · 서비스를 올린다
   python deploy.py e2e      게이트웨이를 거쳐 흐름 확인: 차단 · 보고서 · 재전송 방어(파드 여러 개) · 경로 분리
+  python deploy.py netpol   서비스별 NetworkPolicy 실측: 적용 전(양성 대조)과 후를 허용 호출 표(gen.FLOWS)와 대조한다
   python deploy.py down     네임스페이스를 지운다
 
 시크릿(장치 비밀 · 운전원 토큰 · DB 비밀번호)은 무작위로 만들어 레포 밖 ~/.rtu_k8s_secrets.json (권한 600)에만 둔다. 출력하지 않는다.
@@ -23,6 +24,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / "server"))
+sys.path.insert(0, str(HERE))
+import gen  # noqa: E402  (서비스 표 · 허용 호출 표)
 KC = shlex.split(os.environ.get("KUBECTL", "kubectl --context kind-rtu"))
 NS = "rtu"
 SECRETS = Path.home() / ".rtu_k8s_secrets.json"
@@ -152,6 +155,102 @@ def e2e():
     return 0 if ok else 1
 
 
+# ── NetworkPolicy 실측 ──
+PROBE_CODE = """
+import socket, sys, json, concurrent.futures as cf
+t = json.loads(sys.argv[1])
+def c(x):
+    n, h, p = x
+    try:
+        socket.create_connection((h, p), timeout=3).close()
+        return n, True
+    except Exception:
+        return n, False
+print(json.dumps(dict(cf.ThreadPoolExecutor(32).map(c, t))))
+"""
+EXTERNAL_NS = "rtu-outside"
+
+
+def probe_pod(name: str, namespace: str, labels: dict) -> dict:
+    return {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": name, "namespace": namespace, "labels": labels},
+            "spec": {"automountServiceAccountToken": False, "restartPolicy": "Never",
+                     "securityContext": {"runAsNonRoot": True, "runAsUser": 1000, "seccompProfile": {"type": "RuntimeDefault"}},
+                     "containers": [{"name": "p", "image": gen.API_IMG, "imagePullPolicy": "IfNotPresent", "command": ["sleep", "3600"],
+                                     "securityContext": {"allowPrivilegeEscalation": False, "readOnlyRootFilesystem": True, "capabilities": {"drop": ["ALL"]}}}]}}
+
+
+def make_probes():
+    # 지난 실행의 프로브가 Terminating 으로 남아 있으면 같은 이름으로 만든 새 파드와 섞이므로, 지워진 것을 확인하고 시작한다
+    kc("-n", gen.NS, "delete", "pod", "-l", "rtu/probe=1", "--ignore-not-found", "--wait=true", "--timeout=90s")
+    kc("delete", "namespace", EXTERNAL_NS, "--ignore-not-found", "--wait=true", "--timeout=120s")
+    kc("create", "namespace", EXTERNAL_NS)
+    pods = [probe_pod(f"probe-{n}", gen.NS, {gen.LABEL: n, "rtu/probe": "1"}) for n in gen.SERVICES] +            [probe_pod("probe-external", EXTERNAL_NS, {"rtu/probe": "1"})]
+    kc("apply", "-f", "-", stdin=json.dumps({"apiVersion": "v1", "kind": "List", "items": pods}))
+    kc("-n", gen.NS, "wait", "--for=condition=Ready", "pod", "-l", "rtu/probe=1", "--timeout=120s")
+    kc("-n", EXTERNAL_NS, "wait", "--for=condition=Ready", "pod/probe-external", "--timeout=120s")
+
+
+def measure() -> dict:
+    """{출발: {도착: 열림 여부}}. 도착은 Service 가 있는 것(포트 포함)."""
+    dests = {n: s for n, s in gen.SERVICES.items() if "svc_port" in s}
+    out = {}
+    for src in list(gen.SERVICES) + ["external"]:
+        ns = EXTERNAL_NS if src == "external" else gen.NS
+        targets = [[dst, f"{dst}.{gen.NS}.svc.cluster.local", d["svc_port"]] for dst, d in dests.items() if dst != src]
+        res = kc("-n", ns, "exec", f"probe-{src}", "--", "python", "-c", PROBE_CODE, json.dumps(targets))
+        out[src] = json.loads(res.strip().splitlines()[-1])
+    return out
+
+
+def expected(src: str, dst: str) -> bool:
+    s = "EXTERNAL" if src == "external" else src
+    return any(f[0] == s and f[1] == dst for f in gen.FLOWS)
+
+
+def settle(done, timeout=90):
+    """Calico 가 규칙을 파드에 반영하는 데는 시간이 든다. 기대 상태가 될 때까지 다시 측정한다(최대 timeout 초).
+    끝내 안 맞으면 마지막 측정값을 돌려주고, 부른 쪽이 어긋남으로 보고한다 - 기다려서 맞춘 것이 아니라 못 맞춘 것을 숨기지 않는다."""
+    end = time.time() + timeout
+    while True:
+        m = measure()
+        if done(m) or time.time() > end:
+            return m
+        time.sleep(4)
+
+
+def netpol() -> int:
+    make_probes()
+    kc("-n", gen.NS, "delete", "networkpolicy", "--all", "--ignore-not-found")
+    before = settle(lambda m: all(v for r in m.values() for v in r.values()))
+    total = sum(len(v) for v in before.values())
+    opened = sum(sum(v.values()) for v in before.values())
+    print(f"(1) 정책 없음(양성 대조): {total}개 경로 중 {opened}개 열림 - 전부 열려야 측정이 믿을 만하다")
+    ok = opened == total
+    kc("apply", "-f", str(HERE / "networkpolicy.yaml"))
+    after = settle(lambda m: all(o == expected(s_, d) for s_, r in m.items() for d, o in r.items()))
+    allowed_n = sum(1 for s, v in after.items() for d in v if expected(s, d))
+    bad = []
+    rows = []
+    for s, v in after.items():
+        for d, opened in v.items():
+            want = expected(s, d)
+            rows.append({"src": s, "dst": d, "expected": want, "open": opened})
+            if opened != want:
+                bad.append((s, d, want, opened))
+    print(f"(2) 정책 적용 뒤: {total}개 경로 중 허용 {allowed_n}개가 기대값, 어긋남 {len(bad)}개")
+    for s, d, want, got in bad:
+        print(f"    어긋남: {s} → {d} 기대 {'열림' if want else '막힘'} · 실측 {'열림' if got else '막힘'}")
+    print("    허용된 호출: " + ", ".join(f"{r['src']}→{r['dst']}" for r in rows if r["open"]))
+    ok = ok and not bad
+    Path(ROOT / "docs" / "data" / "k8s_microservices_netpol.json").write_text(
+        json.dumps({"paths": total, "baseline_open": opened if False else sum(sum(v.values()) for v in before.values()),
+                    "expected_open": allowed_n, "mismatch": len(bad), "rows": rows}, ensure_ascii=False, indent=1), encoding="utf-8")
+    kc("-n", gen.NS, "delete", "pod", "-l", "rtu/probe=1", "--wait=false", check=False)
+    kc("delete", "namespace", EXTERNAL_NS, "--wait=false", check=False)
+    print("결과:", "정책이 표대로 강제됨" if ok else "실패 있음")
+    return 0 if ok else 1
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "up":
@@ -160,5 +259,7 @@ if __name__ == "__main__":
         down()
     elif cmd == "e2e":
         sys.exit(e2e())
+    elif cmd == "netpol":
+        sys.exit(netpol())
     else:
         sys.exit(__doc__)

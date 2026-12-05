@@ -113,8 +113,10 @@ def deployment(name: str, spec: dict, container: dict, volumes: list | None = No
 
 
 def service(name: str, spec: dict) -> dict:
+    # 셀렉터에 part-of 까지 넣는다: 측정용 프로브 파드는 서비스 이름 라벨만 달고(정책 신원을 얻으려고) part-of 는 없어서,
+    # 이름 라벨 하나만 보면 아무것도 듣지 않는 프로브가 엔드포인트에 섞여 연결의 절반이 거부된다.
     return {"apiVersion": "v1", "kind": "Service", "metadata": {"name": name, "namespace": NS, "labels": labels(name)},
-            "spec": {"selector": {LABEL: name}, "ports": [{"port": spec["svc_port"], "targetPort": spec["port"]}]}}
+            "spec": {"selector": labels(name), "ports": [{"port": spec["svc_port"], "targetPort": spec["port"]}]}}
 
 
 def app_env(name: str, spec: dict) -> list:
