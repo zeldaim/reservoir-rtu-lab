@@ -245,3 +245,40 @@ def test_alert_sender_posts_to_webhook(monkeypatch):
     workers.make_sender("http://hook/x")("site-a", "K", "d")
     assert got["url"] == "http://hook/x" and "site-a" in got["body"]["text"] and "K" in got["body"]["text"]
     workers.make_sender(None)("site-a", "K", "d")                                         # URL 이 없으면 로그만 (예외 없음)
+
+
+# ── CodeQL 이 PR #7 에서 찾은 것 (SSRF · 로그 주입 · 예외 노출) ──
+def test_clean_strips_newlines_for_logs():
+    from app.pipeline import clean
+    assert "\n" not in clean("a\nforged line site=evil") and "\r" not in clean("a\r\nb") and len(clean("x" * 999)) == 200
+
+
+def test_report_forward_url_encodes_site_id(tmp_path, monkeypatch):
+    """사이트 이름이 내부 호출 주소의 구조(질의 · 경로)를 바꾸지 못한다 - 인코딩되어 나간다."""
+    ops = {"op-x": {"name": "x", "token": "op-x", "sites": ["a?x=1#frag"]}}
+    op = TestClient(create_app(store=Store(tmp_path / "t.db"), devices={}, operators=ops, role="operator", state=MemoryState()))
+    monkeypatch.setenv("REPORT_URL", "http://report:8000")
+    seen = {}
+
+    class Resp:
+        def read(self):
+            return b'{"engine": "rules", "events": 0, "report": {}}'
+
+    def fake(req, timeout=None):
+        seen["u"] = req.full_url
+        return Resp()
+    monkeypatch.setattr("app.main.urllib.request.urlopen", fake)
+    r = op.post("/api/v1/sites/a%3Fx%3D1%23frag/report?minutes=5", headers={"Authorization": "Bearer op-x"})
+    assert r.status_code == 200 and "u" in seen                                           # 반드시 호출 지점까지 갔다
+    assert seen["u"] == "http://report:8000/internal/sites/a%3Fx%3D1%23frag/report?minutes=5"
+
+
+def test_ai_error_does_not_leak_exception_message(monkeypatch):
+    from app import report as reportmod
+
+    class Boom:
+        def __getattr__(self, n):
+            raise RuntimeError("secret-internal-host:8443 refused")
+    engine, rep = reportmod.make_report([{"device_t": 1, "type": "FAIL", "detail": "x"}], client=Boom())
+    assert engine == "rules" and rep["ai_error"] == "RuntimeError"                    # 종류만, 메시지는 응답에 없다
+    assert "secret-internal-host" not in json.dumps(rep)
