@@ -50,6 +50,39 @@ def load_secrets() -> dict:
     return json.loads(SECRETS.read_text(encoding="utf-8"))
 
 
+TLS_DIR = Path.home() / ".rtu_k8s_tls"       # 레포 밖. CA 개인키는 여기에만 두고 클러스터에는 넣지 않는다
+TLS_NAMES = sorted(set(gen.MTLS_SERVERS) | set(gen.MTLS_CLIENTS))
+
+
+def sh(*a, cwd):
+    r = subprocess.run(a, cwd=cwd, capture_output=True, text=True)
+    if r.returncode:
+        sys.exit(f"{a[0]} {a[1]} 실패: {r.stderr.strip()[:300]}")
+
+
+def make_tls():
+    """CA 1개 + 서비스별 인증서(서버·클라이언트 겸용, 짧은 수명). 이미 있으면 다시 만들지 않는다."""
+    TLS_DIR.mkdir(mode=0o700, exist_ok=True)
+    if not (TLS_DIR / "ca.crt").exists():
+        sh("openssl", "req", "-x509", "-newkey", "rsa:3072", "-nodes", "-keyout", "ca.key", "-out", "ca.crt", "-days", "30",
+           "-subj", "/CN=rtu-internal-ca", cwd=TLS_DIR)
+    for n in TLS_NAMES:
+        if (TLS_DIR / f"{n}.crt").exists():
+            continue
+        sh("openssl", "req", "-newkey", "rsa:2048", "-nodes", "-keyout", f"{n}.key", "-out", f"{n}.csr", "-subj", f"/CN={n}", cwd=TLS_DIR)
+        san = ",".join(f"DNS:{x}" for x in (n, f"{n}.{gen.NS}", f"{n}.{gen.NS}.svc", f"{n}.{gen.NS}.svc.cluster.local"))
+        (TLS_DIR / f"{n}.ext").write_text(f"subjectAltName={san}\nextendedKeyUsage=serverAuth,clientAuth\nbasicConstraints=CA:FALSE\n")
+        sh("openssl", "x509", "-req", "-in", f"{n}.csr", "-CA", "ca.crt", "-CAkey", "ca.key", "-CAcreateserial", "-out", f"{n}.crt",
+           "-days", "30", "-extfile", f"{n}.ext", cwd=TLS_DIR)
+    for f in TLS_DIR.glob("*.key"):
+        f.chmod(0o600)
+    for n in TLS_NAMES:                               # 서비스마다 자기 인증서만 든 시크릿 (다른 서비스 키는 못 본다)
+        sec = {"apiVersion": "v1", "kind": "Secret", "metadata": {"name": f"tls-{n}", "namespace": NS}, "type": "Opaque",
+               "stringData": {"ca.crt": (TLS_DIR / "ca.crt").read_text(), "tls.crt": (TLS_DIR / f"{n}.crt").read_text(),
+                              "tls.key": (TLS_DIR / f"{n}.key").read_text()}}
+        kc("apply", "-f", "-", stdin=json.dumps(sec))
+
+
 def up():
     s = load_secrets()
     kc("create", "namespace", NS, check=False)
@@ -58,6 +91,7 @@ def up():
            "stringData": {"DEVICES": json.dumps(s["devices"]), "OPERATORS": json.dumps(s["operators"]), "INTERNAL_TOKEN": s["internal_token"],
                           "POSTGRES_PASSWORD": s["pg_password"], "DB_URL": f"postgresql://rtu:{s['pg_password']}@postgres:5432/rtu"}}
     kc("apply", "-f", "-", stdin=json.dumps(sec))
+    make_tls()
     kc("apply", "-f", str(HERE / "rtu.yaml"))
     for d in DEPLOYS:
         out = kc("-n", NS, "rollout", "status", f"deploy/{d}", "--timeout=240s", check=False)
@@ -149,6 +183,19 @@ def e2e():
         c3 = req("GET", f"{base}/api/v1/sites/site-a/summary", {"Authorization": f"Bearer {dev['token']}", **fresh_ip()})[0]
         print(f"④ 게이트웨이 밖에서 /internal: GET {c1} · POST(올바른 토큰) {c2} (둘 다 404 여야 함) / 장치 summary {c3} (200)")
         ok &= c1 == 404 and c2 == 404 and c3 == 200
+        # ⑤ mTLS 음성 시험: report 에 (a) 평문 HTTP (b) 인증서 없는 TLS (c) 올바른 인증서 로 각각 걸어 본다 (operator 파드 안에서)
+        code = ("import ssl,socket,urllib.request as u\n"
+                "def t(f):\n"
+                "    try: return f()\n"
+                "    except Exception as e: return type(e).__name__\n"
+                "ca=ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT); ca.load_verify_locations('/tls/ca.crt')\n"
+                "from app import mtls\n"
+                "print('plain',t(lambda: u.urlopen('http://report:8000/healthz',timeout=5).status))\n"
+                "print('nocert',t(lambda: u.urlopen('https://report:8000/healthz',timeout=5,context=ca).status))\n"
+                "print('mtls',t(lambda: u.urlopen('https://report:8000/healthz',timeout=5,context=mtls.client_context()).status))\n")
+        res = dict(l.split(" ", 1) for l in kc("-n", NS, "exec", "deploy/operator", "--", "python", "-c", code).strip().splitlines())
+        print(f"⑤ report 에 평문 HTTP: {res.get('plain')} · 인증서 없는 TLS: {res.get('nocert')} · 올바른 인증서(mTLS): {res.get('mtls')}")
+        ok &= res.get("mtls", "").strip() == "200" and res.get("plain", "").strip() != "200" and res.get("nocert", "").strip() != "200"
     finally:
         pf.terminate()
     print("결과:", "모두 통과" if ok else "실패 있음")

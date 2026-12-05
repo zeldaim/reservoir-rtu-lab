@@ -221,7 +221,7 @@ def test_operator_forwards_report_to_report_service(tmp_path, monkeypatch):
         def read(self):
             return b'{"engine": "rules", "events": 0, "report": {"risk_level": "LOW"}}'
 
-    def fake_urlopen(req, timeout=None):
+    def fake_urlopen(req, timeout=None, context=None):
         seen["url"], seen["token"] = req.full_url, req.get_header("X-internal-token")
         return Resp()
     monkeypatch.setattr("app.main.urllib.request.urlopen", fake_urlopen)
@@ -264,7 +264,7 @@ def test_report_forward_url_encodes_site_id(tmp_path, monkeypatch):
         def read(self):
             return b'{"engine": "rules", "events": 0, "report": {}}'
 
-    def fake(req, timeout=None):
+    def fake(req, timeout=None, context=None):
         seen["u"] = req.full_url
         return Resp()
     monkeypatch.setattr("app.main.urllib.request.urlopen", fake)

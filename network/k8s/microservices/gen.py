@@ -40,6 +40,7 @@ FLOWS = [
     ("operator", "report", 8000, "보고서 생성 위임 (내부 토큰)"),
     ("ingest", "redis", 6379, "일련번호 · 레이트 리밋 · 이벤트 발행"),
     ("ingest", "postgres", 5432, "사건 저장"),
+    ("operator", "redis", 6379, "레이트 리밋 · 인증 실패 탐지 발행 (시작할 때 일련번호 상태도 읽는다)"),
     ("operator", "postgres", 5432, "조회 · 차단 해제"),
     ("report", "postgres", 5432, "사건 · 탐지 · 대응 읽기, 보고서 저장"),
     ("detection", "redis", 6379, "이벤트 소비 · 탐지 발행"),
@@ -50,6 +51,9 @@ FLOWS = [
 ]
 DNS = ("kube-system", 53)       # 모든 서비스가 이름 풀이를 한다
 LABEL = "app.kubernetes.io/name"
+# mTLS: HTTP 로 오가는 서비스 사이 구간은 서버도 클라이언트도 인증서를 낸다 (deploy.py up 이 CA · 인증서를 만들어 tls-<서비스> 시크릿으로 넣는다)
+MTLS_SERVERS = ("ingest", "operator", "report")      # 클라이언트 인증서 필수로 듣는 쪽
+MTLS_CLIENTS = ("gateway", "operator")               # 인증서를 내며 거는 쪽 (gateway → ingest · operator, operator → report)
 
 NGINX_CONF = """\
 # 게이트웨이 - 인터넷(터널)에서 들어오는 유일한 입구. 장치 API 는 ingest, 나머지는 operator 로 보낸다.
@@ -73,6 +77,14 @@ http {
   server {
     listen 8080;
     server_tokens off;
+    # 안쪽 서비스와는 mTLS: 서버 인증서를 내 CA 로 검증하고(이름 포함), 내 인증서도 낸다
+    proxy_ssl_protocols TLSv1.3;
+    proxy_ssl_verify on;
+    proxy_ssl_verify_depth 2;
+    proxy_ssl_trusted_certificate /tls/ca.crt;
+    proxy_ssl_certificate /tls/tls.crt;
+    proxy_ssl_certificate_key /tls/tls.key;
+    proxy_ssl_server_name on;
     client_max_body_size 16k;
     add_header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'" always;
     add_header X-Content-Type-Options "nosniff" always;
@@ -80,11 +92,11 @@ http {
     add_header Referrer-Policy "no-referrer" always;
     location /api/ {
       limit_req zone=perip burst=20 nodelay;
-      proxy_pass http://$backend;
+      proxy_pass https://$backend;
       proxy_set_header X-Client-IP $client;
       proxy_read_timeout 120s;
     }
-    location = /healthz { proxy_pass http://ingest; }
+    location = /healthz { proxy_pass https://ingest; }
     location / { return 404; }
   }
 }
@@ -121,12 +133,13 @@ def service(name: str, spec: dict) -> dict:
 
 def app_env(name: str, spec: dict) -> list:
     env = [{"name": "SERVICE_ROLE", "value": spec["role"]}, {"name": "DB_URL", "valueFrom": {"secretKeyRef": {"name": "rtu-secrets", "key": "DB_URL"}}},
-           {"name": "STATE_URL", "value": "redis://redis:6379/0"},
            {"name": "WORKER_NAME", "valueFrom": {"fieldRef": {"fieldPath": "metadata.name"}}}]
+    if spec["role"] != "report":          # 보고서 서비스는 Redis 를 쓰지 않는다 (최소 권한: 주소도 주지 않고 정책도 열지 않는다)
+        env.append({"name": "STATE_URL", "value": "redis://redis:6379/0"})
     if spec["role"] in ("ingest", "operator"):
         env += [env_secret("DEVICES", "DEVICES"), env_secret("OPERATORS", "OPERATORS")]
     if spec["role"] == "operator":
-        env += [{"name": "REPORT_URL", "value": "http://report:8000"}, env_secret("INTERNAL_TOKEN", "INTERNAL_TOKEN")]
+        env += [{"name": "REPORT_URL", "value": "https://report:8000"}, env_secret("INTERNAL_TOKEN", "INTERNAL_TOKEN")]
     if spec["role"] == "report":
         env += [env_secret("INTERNAL_TOKEN", "INTERNAL_TOKEN"), env_secret("DEVICES", "DEVICES")]
     if spec["role"] == "alert":
@@ -143,13 +156,23 @@ def manifests() -> list[dict]:
         if k in ("api", "worker"):
             cmd = (["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"] if k == "api"
                    else ["python", "-m", "app.workers", s["role"]])
+            if name in MTLS_SERVERS:
+                cmd += ["--ssl-keyfile", "/tls/tls.key", "--ssl-certfile", "/tls/tls.crt", "--ssl-ca-certs", "/tls/ca.crt", "--ssl-cert-reqs", "2"]
             c = {"name": name, "image": API_IMG, "imagePullPolicy": "IfNotPresent", "command": cmd, "env": app_env(name, s),
                  "securityContext": sec_ctx(1000), "volumeMounts": [tmp],
                  "resources": {"requests": {"cpu": "20m", "memory": "96Mi"}, "limits": {"memory": "384Mi"}}}
+            vols, extra = [tmpvol], None
             if k == "api":
                 c["ports"] = [{"containerPort": 8000}]
-                c["readinessProbe"] = {"httpGet": {"path": "/healthz", "port": 8000}, "periodSeconds": 5}
-            out.append(deployment(name, s, c, [tmpvol]))
+                # mTLS 서버는 kubelet 이 인증서를 못 내므로 HTTP 검사 대신 포트 검사 (살아 있음 + 소켓 열림까지만 본다)
+                c["readinessProbe"] = ({"tcpSocket": {"port": 8000}, "periodSeconds": 5} if name in MTLS_SERVERS
+                                       else {"httpGet": {"path": "/healthz", "port": 8000}, "periodSeconds": 5})
+            if name in MTLS_SERVERS or name in MTLS_CLIENTS:
+                c["volumeMounts"] = c["volumeMounts"] + [{"name": "tls", "mountPath": "/tls", "readOnly": True}]
+                c["env"] = c["env"] + [{"name": "TLS_DIR", "value": "/tls"}]
+                vols = vols + [{"name": "tls", "secret": {"secretName": f"tls-{name}", "defaultMode": 0o440}}]
+                extra = {"securityContext": {"fsGroup": 1000}}
+            out.append(deployment(name, s, c, vols, extra))
         elif k == "gateway":
             c = {"name": name, "image": NGINX_IMG, "imagePullPolicy": "IfNotPresent", "ports": [{"containerPort": 8080}],
                  "securityContext": sec_ctx(101), "volumeMounts": [tmp, {"name": "conf", "mountPath": "/etc/nginx/nginx.conf", "subPath": "nginx.conf"}],
@@ -157,7 +180,10 @@ def manifests() -> list[dict]:
                  "resources": {"requests": {"cpu": "10m", "memory": "32Mi"}, "limits": {"memory": "128Mi"}}}
             out.append({"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "gateway-conf", "namespace": NS},
                         "data": {"nginx.conf": NGINX_CONF}})
-            out.append(deployment(name, s, c, [tmpvol, {"name": "conf", "configMap": {"name": "gateway-conf"}}]))
+            c["volumeMounts"] = c["volumeMounts"] + [{"name": "tls", "mountPath": "/tls", "readOnly": True}]
+            out.append(deployment(name, s, c, [tmpvol, {"name": "conf", "configMap": {"name": "gateway-conf"}},
+                                               {"name": "tls", "secret": {"secretName": "tls-gateway", "defaultMode": 0o440}}],
+                                  {"securityContext": {"fsGroup": 101}}))
         elif k == "redis":
             c = {"name": name, "image": REDIS_IMG, "imagePullPolicy": "IfNotPresent", "command": ["redis-server", "--appendonly", "yes", "--dir", "/data", "--protected-mode", "no"],
                  "ports": [{"containerPort": 6379}], "securityContext": sec_ctx(999), "volumeMounts": [{"name": "data", "mountPath": "/data"}],

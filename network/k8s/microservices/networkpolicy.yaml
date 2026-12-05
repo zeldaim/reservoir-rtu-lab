@@ -142,6 +142,13 @@ spec:
     - to:
         - podSelector:
             matchLabels:
+              app.kubernetes.io/name: redis
+      ports:
+        - protocol: TCP
+          port: 6379
+    - to:
+        - podSelector:
+            matchLabels:
               app.kubernetes.io/name: postgres
       ports:
         - protocol: TCP
@@ -333,6 +340,13 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: ingest
+      ports:
+        - protocol: TCP
+          port: 6379
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: operator
       ports:
         - protocol: TCP
           port: 6379
