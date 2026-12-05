@@ -47,7 +47,7 @@ def load_operators() -> dict[str, dict]:
     return {o["token"]: o for o in json.loads(os.environ.get("OPERATORS", "[]"))}
 
 
-def create_app(store: Store | None = None, devices: dict | None = None, operators: dict | None = None,
+def create_app(store: StoreAPI | None = None, devices: dict | None = None, operators: dict | None = None,
                ai_client=None, vuln_bola: bool | None = None) -> FastAPI:
     app = FastAPI(title="reservoir-rtu control server", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store = store or Store(os.environ.get("DB_PATH", "/data/rtu.db"))
