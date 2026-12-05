@@ -19,6 +19,8 @@ PG_URL = os.environ.get("TEST_PG_URL", "postgresql://rtu:rtu-dev-only@127.0.0.1:
 
 
 def _pg_ok():
+    if os.environ.get("REQUIRE_SERVICES"):      # CI: 서비스가 없으면 건너뛰지 말고 실패 (조용히 빠지는 것 방지)
+        return True
     try:
         import psycopg
         psycopg.connect(PG_URL, connect_timeout=2).close()
