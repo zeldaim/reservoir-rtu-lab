@@ -14,20 +14,28 @@
 """
 from __future__ import annotations
 
+import hmac
 import json
 import logging
 import os
 import re
 import time
+import urllib.request
+from urllib.parse import quote
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.routing import APIRoute
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import detect, grid, modbus_detect, plant_detect, ratelimit, respond
-from . import report as reportmod
+from . import pipeline
+from .pipeline import clean
+from .bus import RedisBus
 from .security import AuthError, Device, verify
+from .shared_state import MemoryState, RedisState, SeqView, SharedState
 from .store import Store
+from .store_api import StoreAPI
+from .store_pg import PgStore
 
 log = logging.getLogger("rtu")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -47,14 +55,37 @@ def load_operators() -> dict[str, dict]:
     return {o["token"]: o for o in json.loads(os.environ.get("OPERATORS", "[]"))}
 
 
-def create_app(store: Store | None = None, devices: dict | None = None, operators: dict | None = None,
-               ai_client=None, vuln_bola: bool | None = None) -> FastAPI:
+def make_state_store() -> StoreAPI:
+    """DB_URL(postgresql://…)이면 PostgreSQL(여러 워커 · 서비스가 공유), 없으면 SQLite 파일."""
+    db_url = os.environ.get("DB_URL")
+    return PgStore(db_url) if db_url else Store(os.environ.get("DB_PATH", "/data/rtu.db"))
+
+
+def create_app(store: StoreAPI | None = None, devices: dict | None = None, operators: dict | None = None,
+               ai_client=None, vuln_bola: bool | None = None, state: SharedState | None = None,
+               role: str | None = None, bus=None) -> FastAPI:
     app = FastAPI(title="reservoir-rtu control server", docs_url=None, redoc_url=None, openapi_url=None)
-    app.state.store = store or Store(os.environ.get("DB_PATH", "/data/rtu.db"))
+    app.state.store = store if store is not None else make_state_store()
+    # 역할: all(기본, 한 프로세스가 전부 - 로컬 · 시험) · ingest(장치 쪽 API) · operator(운전원 쪽 API) · report(보고서 내부 API)
+    # 분리 모드(ingest)에서는 탐지 · 대응을 직접 하지 않고 메시지 버스로 detection · response 서비스에 넘긴다.
+    role = role or os.environ.get("SERVICE_ROLE", "all")
+    if bus is None and role == "ingest" and os.environ.get("STATE_URL"):
+        bus = RedisBus(os.environ["STATE_URL"])
+    app.state.role, app.state.bus = role, bus
     app.state.devices = devices if devices is not None else load_devices()
     app.state.operators = operators if operators is not None else load_operators()
-    app.state.last_seq = app.state.store.last_seq()
-    app.state.events_hits: dict[str, list[float]] = {}   # 레이트 리밋 (ratelimit.py) — 출발지별 최근 요청 시각
+    # 워커 사이 공유 상태(장치별 마지막 일련번호 · 레이트 리밋). STATE_URL(redis://…)이 있으면 Redis, 없으면 프로세스 메모리.
+    # DB(device_seq)가 기준이라 시작할 때 거기서 채운다 — Redis 가 비워졌어도 재전송 방어가 되살아난다.
+    if state is None:
+        url = os.environ.get("STATE_URL")
+        state = RedisState(url) if url else MemoryState()
+    if isinstance(state, RedisState):
+        state.seed(app.state.store.last_seq())
+    elif isinstance(state, MemoryState):
+        for dev_id, sq in app.state.store.last_seq().items():
+            state.claim_seq(dev_id, sq)
+    app.state.shared = state
+    app.state.last_seq = SeqView(state)                  # security.verify 가 읽는 모양
     app.state.ai_client = ai_client
     # 5단계 시연용 취약 경로 — 기본 꺼짐. 터널(인터넷)을 연 채로 켜지 말 것
     app.state.vuln_bola = vuln_bola if vuln_bola is not None else os.environ.get("LAB_VULN_BOLA") == "1"
@@ -81,8 +112,10 @@ def create_app(store: Store | None = None, devices: dict | None = None, operator
                "src_ip": ip,
                "detail": f"장치 구간 인증 거부: {err.reason} (HTTP {err.status}) 출발지 {ip}"}
         if app.state.store.add_detection(site_id, det, dedupe_s=60):
-            for act in respond.apply(app.state.store, site_id, det, time.time()):
-                log.warning("response site=%s %s %s", site_id, act["action"], act["detail"])
+            if app.state.bus is not None:                                   # 분리 모드: 대응은 response 서비스가
+                app.state.bus.publish("detections", {"site_id": site_id, "det": det, "ts": time.time()})
+            else:
+                pipeline.respond_to(app.state.store, site_id, det, time.time())
 
     def operator_for(request: Request, site_id: str) -> dict:
         auth = request.headers.get("authorization", "")
@@ -102,7 +135,7 @@ def create_app(store: Store | None = None, devices: dict | None = None, operator
     async def post_events(site_id: str, request: Request):
         headers = {k.lower(): v for k, v in request.headers.items()}
         ip = headers.get("x-client-ip") or (request.client.host if request.client else "unknown")
-        if ratelimit.hit(app.state.events_hits, ip, time.time()):          # 서명 검사(비용) 전에 먼저 거른다
+        if app.state.shared.rate_hit(ip, time.time()):          # 서명 검사(비용) 전에 먼저 거른다
             log.warning("rate-limited events site=%s ip=%s", site_id, ip)
             return JSONResponse({"error": "rate_limited"}, status_code=429)
         body = await request.body()
@@ -122,27 +155,26 @@ def create_app(store: Store | None = None, devices: dict | None = None, operator
         except Exception:
             raise HTTPException(400, "bad body")
         seq = int(headers["x-seq"])
-        n = app.state.store.add_events(site_id, dev.device_id, seq, events)
-        app.state.last_seq[dev.device_id] = seq          # 저장에 성공한 뒤에만 올린다
-        now = time.time()                                # 4단계 a: 긴 창으로 느린 무차별 대입 탐지
-        recent = app.state.store.events(site_id, now - 24 * 3600, limit=5000)
-        found = [(d, detect.DEDUPE_S) for d in detect.slow_bruteforce(recent, now)]                  # 4단계 a: 느린 무차별 대입
-        found += [(d, grid.DEDUPE_S) for d in grid.power_mismatch(recent, now)]                    # 발전 · 양수: 계산 전력 ↔ 계량 보고
-        found += [(d, modbus_detect.DEDUPE_S) for d in modbus_detect.unauthorized_writes(recent, now)]   # Modbus 비인가 쓰기
-        found += [(d, modbus_detect.DEDUPE_S) for d in modbus_detect.recon_reads(recent, now)]            # 읽기 정찰 (지도 밖 주소)
-        found += [(d, modbus_detect.DEDUPE_S) for d in modbus_detect.flood(recent, now)]                  # 요청 폭주
-        found += [(d, modbus_detect.DEDUPE_S) for d in modbus_detect.honeypot_hits(recent, now)]          # 허니팟 접속 (3.20)
-        found += [(d, modbus_detect.DEDUPE_S) for d in modbus_detect.port_scans(recent, now)]            # 네트워크 센서의 포트 스캔 (3.26)
-        found += [(d, modbus_detect.DEDUPE_S) for d in modbus_detect.offhours_writes(recent, now)]        # 운전 시간 밖 제어 명령 (3.26)
-        found += [(d, modbus_detect.DEDUPE_S) for d in modbus_detect.lateral_moves(recent, now)]          # IT -> OT 이동 시도 (3.26)
-        found += [(d, plant_detect.DEDUPE_S) for d in plant_detect.sensor_tamper(recent, now)]            # 정수장 센서 단선 · 급변 반복 (3.39)
-        found += [(d, plant_detect.DEDUPE_S) for d in plant_detect.relation_break(recent, now)]           # 정수장 센서 관계 깨짐 (3.39)
-        found += [(d, plant_detect.DEDUPE_S) for d in plant_detect.baseline_deviation(recent, now)]       # 실제 데이터 기준선에서 벗어남 (3.44)
-        for det, dedupe in found:
-            if app.state.store.add_detection(site_id, det, dedupe):          # 새 탐지일 때만 기록 + 자동 대응 (7단계)
-                log.warning("detection site=%s %s", site_id, det["detail"])
-                for act in respond.apply(app.state.store, site_id, det, now):
-                    log.warning("response site=%s %s %s", site_id, act["action"], act["detail"])
+        prev = app.state.shared.last_seq(dev.device_id)
+        if not app.state.shared.claim_seq(dev.device_id, seq):       # 검사와 갱신을 한 번에(원자적) - 워커 둘이 같은 번호를 동시에 통과시키지 못한다
+            err = AuthError(409, "replayed_seq")
+            log.warning("reject device request site=%s reason=%s ip=%s", clean(site_id), err.reason, clean(ip))
+            record_auth_reject(site_id, err, ip)
+            return JSONResponse({"error": "rejected"}, status_code=err.status)
+        try:
+            n = app.state.store.add_events(site_id, dev.device_id, seq, events)
+        except Exception:
+            app.state.shared.rollback_seq(dev.device_id, seq, prev)  # 저장에 실패하면 번호를 되돌린다 (장치가 같은 번호로 재시도할 수 있게)
+            raise
+        if app.state.bus is not None:                    # 분리 모드: 탐지는 detection 서비스가 (요청은 저장만 하고 바로 응답)
+            try:
+                app.state.bus.publish("events", {"site_id": site_id})
+            except Exception:                            # 사건은 이미 저장됨 - 알림 전달만 실패. 요청을 실패시키지 않는다
+                log.exception("버스 발행 실패 site=%s (탐지가 다음 사건 때까지 늦어질 수 있음)", clean(site_id))
+        else:
+            now = time.time()
+            for det in pipeline.detect_new(app.state.store, site_id, now):       # 새 탐지일 때만 기록 + 자동 대응 (7단계)
+                pipeline.respond_to(app.state.store, site_id, det, now)
         return {"stored": n, "seq": seq}
 
     @app.get("/api/v1/sites/{site_id}/summary")
@@ -206,21 +238,29 @@ def create_app(store: Store | None = None, devices: dict | None = None, operator
 
     @app.post("/api/v1/sites/{site_id}/report")
     def post_report(site_id: str, request: Request, minutes: int = 60):
-        operator_for(request, site_id)
-        since = time.time() - max(1, min(minutes, 1440)) * 60
-        events = app.state.store.events(site_id, since)
-        # 서버 탐지도 사건처럼 넘긴다 — 규칙 · AI 보고서가 함께 판단 (장치 사건과 구분되게 SRV_ 접두어)
-        srv_type = {"POWER_MISMATCH": "SRV_POWER", "MODBUS_UNAUTH_WRITE": "SRV_MODBUS", "MODBUS_RECON": "SRV_MODBUS",
-                    "MODBUS_FLOOD": "SRV_MODBUS", "HONEYPOT_HIT": "SRV_HONEY", "SLOW_BRUTEFORCE": "SRV_BRUTE",
-                    "PORT_SCAN": "SRV_NET", "LATERAL_MOVE": "SRV_NET", "MODBUS_OFFHOURS": "SRV_OFFHOURS"}
-        # 모르는 탐지 종류를 예전처럼 '느린 무차별 대입'으로 부르면 보고서가 틀린 말을 한다 (3.26 에서 발견) - 일반 서버 탐지(SRV_OTHER)로 둔다
-        events += [{"device_t": int(d["created_at"]), "detail": d["detail"], "type": srv_type.get(d["kind"], "SRV_OTHER")}
-                   for d in app.state.store.detections(site_id, since)]
-        events += [{"device_t": int(r["created_at"]), "type": "SRV_RESP", "detail": f"{r['action']} {r['detail']}"}
-                   for r in app.state.store.responses(site_id, since)]
-        engine, rep = reportmod.make_report(events, client=app.state.ai_client)
-        app.state.store.save_report(site_id, engine, rep)
-        return {"engine": engine, "events": len(events), "report": rep}
+        op = operator_for(request, site_id)
+        report_url = os.environ.get("REPORT_URL")        # 보고서 서비스가 따로 있으면 거기로 넘긴다 (내부 토큰으로 인증)
+        if report_url:
+            # 내부 호출 주소에는 요청에서 온 값이 아니라 서버 설정(운전원 권한 목록)에 있는 사이트 이름만 쓴다 (허용 목록 조회, SSRF 방지)
+            site = next(x for x in op["sites"] if x == site_id)
+            req = urllib.request.Request(f"{report_url}/internal/sites/{quote(site, safe='')}/report?minutes={int(minutes)}", data=b"",
+                                         headers={"X-Internal-Token": os.environ.get("INTERNAL_TOKEN", "")}, method="POST")
+            try:
+                return json.loads(urllib.request.urlopen(req, timeout=120).read())
+            except Exception:
+                log.exception("보고서 서비스 호출 실패")
+                raise HTTPException(502, "report service unavailable")
+        return pipeline.build_report(app.state.store, site_id, minutes, app.state.ai_client)
+
+    @app.post("/internal/sites/{site_id}/report")
+    def internal_report(site_id: str, request: Request, minutes: int = 60):
+        """서비스 사이 호출 전용(operator-api → report). 운전원 토큰이 아니라 내부 토큰 - 아직 mTLS 전의 임시 인증."""
+        want = os.environ.get("INTERNAL_TOKEN", "")
+        if not want:
+            raise HTTPException(503, "internal token not configured")        # 토큰이 없으면 열지 않는다 (fail-closed)
+        if not hmac.compare_digest(request.headers.get("x-internal-token", ""), want):
+            raise HTTPException(401, "unauthorized")
+        return pipeline.build_report(app.state.store, site_id, minutes, app.state.ai_client)
 
     # 6단계 — 숨은 API 탐지: 명세(= 이 라우트 목록 자체, spec/rtu_openapi.json 은 사람이 읽는 문서용)에
     # 없는 (메서드, 경로) 호출은 FastAPI 가 404 · 405 로 답한다. 그걸 그 자리에서 사건처럼 기록한다.
@@ -241,6 +281,24 @@ def create_app(store: Store | None = None, devices: dict | None = None, operator
                 log.warning("shadow-api site=%s %s %s -> %s", site_id, request.method, request.url.path, exc.status_code)
         return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
 
+    # 역할에 맞는 경로만 남긴다. 같은 코드 · 같은 이미지에서 역할만 바꿔 띄우므로, 다른 역할의 경로는 이 서비스에 아예 없다.
+    #   ingest = 장치가 부르는 API · operator = 운전원이 부르는 API · report = 서비스 사이 내부 API. all 은 report 빼고 전부.
+    DEVICE = {("POST", "/api/v1/sites/{site_id}/events"), ("GET", "/api/v1/sites/{site_id}/summary")}
+
+    def owner(r) -> str:
+        if r.path == "/healthz":
+            return "*"
+        if r.path.startswith("/internal/"):
+            return "report"
+        return "ingest" if any((m, r.path) in DEVICE for m in r.methods) else "operator"
+
+    def keep(r) -> bool:
+        if not isinstance(r, APIRoute):
+            return True
+        o = owner(r)
+        return o == "*" or (o == "report" and role == "report") or (o != "report" and (role == "all" or role == o))
+
+    app.router.routes = [r for r in app.router.routes if keep(r)]
     return app
 
 
