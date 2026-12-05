@@ -1,0 +1,95 @@
+{
+ "when": "2026-12-05 14:11",
+ "cluster": "v1.33.1",
+ "cni": [
+  "calico"
+ ],
+ "image": "python:3.12-slim",
+ "members": {
+  "rtu": "OT_FIELD",
+  "modbus_gw": "OT_CONTROL",
+  "honeypot": "OT_CONTROL",
+  "scada": "OT_CONTROL",
+  "nginx": "DMZ",
+  "tunnel": "DMZ",
+  "api": "IT",
+  "db": "IT",
+  "llm_local": "IT",
+  "grid_bridge": "IT",
+  "operator_pc": "IT",
+  "internet": "EXTERNAL"
+ },
+ "ports": [
+  22,
+  80,
+  443,
+  502,
+  5000,
+  8000,
+  11434
+ ],
+ "before": {
+  "probes": 924,
+  "not_open": []
+ },
+ "after": {
+  "probes": 924,
+  "open": [
+   [
+    "api",
+    "grid_bridge",
+    5000,
+    "C10"
+   ],
+   [
+    "api",
+    "llm_local",
+    11434,
+    "C8"
+   ],
+   [
+    "modbus_gw",
+    "nginx",
+    80,
+    "C6"
+   ],
+   [
+    "nginx",
+    "api",
+    8000,
+    "C3"
+   ],
+   [
+    "operator_pc",
+    "nginx",
+    80,
+    "C4"
+   ],
+   [
+    "rtu",
+    "tunnel",
+    443,
+    "C1"
+   ],
+   [
+    "scada",
+    "modbus_gw",
+    502,
+    "C7"
+   ],
+   [
+    "tunnel",
+    "nginx",
+    80,
+    "C2"
+   ]
+  ],
+  "wrong_open": [],
+  "wrong_closed": [],
+  "must_deny_pairs": 11,
+  "must_deny_open": []
+ },
+ "networkpolicies": 24,
+ "ok": true,
+ "seconds": 133
+}
