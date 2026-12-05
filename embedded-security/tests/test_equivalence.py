@@ -125,19 +125,14 @@ def test_c_unit_tests_pass_in_both_builds(builds):
 
 
 # ── 시험의 감도: 일부러 고장 낸 C 를 벡터가 잡는가 ──
-MUTANTS = [
-    ("src/ecu_safety.c", "amps > l->current_max_a &&", "amps >= l->current_max_a &&", "과전류 경계 > -> >="),
-    ("src/ecu_safety.c", "(now_ms - s->seen_t[i]) > l->stale_ms", "(now_ms - s->seen_t[i]) >= l->stale_ms", "센서 끊김 경계 > -> >="),
-    ("src/frame_validator.c", "d <= FV_MAX_JUMP", "d < FV_MAX_JUMP", "카운터 점프 경계 <= -> <"),
-    ("src/frame_validator.c", "if (data_len > FV_MAX_FRAME) return ECU_ERR_TOO_LONG;", "if (data_len > FV_MAX_FRAME + 1) return ECU_ERR_TOO_LONG;", "프레임 길이 한계 +1"),
-    ("src/sensor_guard.c", "iabs(level - g->last_level) >= c->jump_latch_cm", "iabs(level - g->last_level) > c->jump_latch_cm", "급변 래치 경계 >= -> >"),
-    ("src/sensor_guard.c", "g->motor_last - motor_c >= c->motor_drop_c", "g->motor_last - motor_c > c->motor_drop_c", "모터 급냉 경계 >= -> >"),
-    ("src/sensor_guard.c", "motor_c >= c->motor_hot_c", "motor_c > c->motor_hot_c", "모터 과열 경계 >= -> >"),
-]
+# 목록은 tests/mutants.py 한 곳에만 있다 (시연 도구 tools/mutation_demo.py 와 같은 목록 - 예전엔 갈라져 5종이 CI 에서 안 돌았다)
+from mutants import MUTANTS as _M  # noqa: E402
+
+MUTANTS = [pytest.param(m["rel"], m["old"], m["new"], m["why"], m["equivalent"], id=m["short"]) for m in _M]
 
 
-@pytest.mark.parametrize("rel,old,new,why", MUTANTS, ids=[m[3] for m in MUTANTS])
-def test_vectors_catch_a_mutated_c_implementation(tmp_path, rel, old, new, why):
+@pytest.mark.parametrize("rel,old,new,why,equivalent", MUTANTS)
+def test_vectors_catch_a_mutated_c_implementation(tmp_path, rel, old, new, why, equivalent):
     _need_c()
     src = tmp_path / "src_copy"
     shutil.copytree(ES, src, ignore=shutil.ignore_patterns("vectors", "verification", "__pycache__", "build*"))
@@ -146,4 +141,19 @@ def test_vectors_catch_a_mutated_c_implementation(tmp_path, rel, old, new, why):
     (src / rel).write_text(text.replace(old, new, 1), encoding="utf-8")
     d = _build(src, tmp_path / "b", False, werror=False)
     diffs = [v["name"] for _, v in VECTORS if run_c(d, v["commands"]).stdout.splitlines() != v["expect"]]
-    assert diffs, f"고장 낸 C({why})를 벡터가 못 잡았다 - 시험이 약하다"
+    if equivalent:
+        # 동등 뮤턴트라고 판정한 것: 벡터가 못 잡는 게 정상이다. 잡혔다면 '동등' 판정(코드 읽기)이 틀렸으니 목록을 고쳐야 한다
+        assert not diffs, f"동등 뮤턴트라고 본 것({why})을 벡터가 잡았다 {diffs[:3]} - 판정이 틀렸다, tests/mutants.py 의 equivalent 를 None 으로"
+    else:
+        assert diffs, f"고장 낸 C({why})를 벡터가 못 잡았다 - 시험이 약하다"
+
+
+def test_mutant_list_is_single_and_each_target_occurs_exactly_once():
+    """목록이 한 곳(tests/mutants.py)에만 있고, 변형 대상 문장이 소스에 정확히 한 번 있다 (두 번이면 엉뚱한 곳을 고장 낼 수 있다)."""
+    for f in (ES / "tools" / "mutation_demo.py", ES / "tests" / "test_equivalence.py"):
+        assert "from mutants import MUTANTS" in f.read_text(encoding="utf-8"), f
+    for m in _M:
+        text = (ES / m["rel"]).read_text(encoding="utf-8")
+        assert text.count(m["old"]) == 1, f"{m['short']}: '{m['old']}' 가 {text.count(m['old'])}번 있다"
+        assert m["old"] != m["new"]
+    assert len({m["short"] for m in _M}) == len(_M)
