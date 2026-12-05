@@ -21,6 +21,7 @@ import os
 import re
 import time
 import urllib.request
+from urllib.parse import quote
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.routing import APIRoute
@@ -28,6 +29,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import pipeline
+from .pipeline import clean
 from .bus import RedisBus
 from .security import AuthError, Device, verify
 from .shared_state import MemoryState, RedisState, SeqView, SharedState
@@ -156,7 +158,7 @@ def create_app(store: StoreAPI | None = None, devices: dict | None = None, opera
         prev = app.state.shared.last_seq(dev.device_id)
         if not app.state.shared.claim_seq(dev.device_id, seq):       # 검사와 갱신을 한 번에(원자적) - 워커 둘이 같은 번호를 동시에 통과시키지 못한다
             err = AuthError(409, "replayed_seq")
-            log.warning("reject device request site=%s reason=%s ip=%s", site_id, err.reason, ip)
+            log.warning("reject device request site=%s reason=%s ip=%s", clean(site_id), err.reason, clean(ip))
             record_auth_reject(site_id, err, ip)
             return JSONResponse({"error": "rejected"}, status_code=err.status)
         try:
@@ -168,7 +170,7 @@ def create_app(store: StoreAPI | None = None, devices: dict | None = None, opera
             try:
                 app.state.bus.publish("events", {"site_id": site_id})
             except Exception:                            # 사건은 이미 저장됨 - 알림 전달만 실패. 요청을 실패시키지 않는다
-                log.exception("버스 발행 실패 site=%s (탐지가 다음 사건 때까지 늦어질 수 있음)", site_id)
+                log.exception("버스 발행 실패 site=%s (탐지가 다음 사건 때까지 늦어질 수 있음)", clean(site_id))
         else:
             now = time.time()
             for det in pipeline.detect_new(app.state.store, site_id, now):       # 새 탐지일 때만 기록 + 자동 대응 (7단계)
@@ -239,7 +241,7 @@ def create_app(store: StoreAPI | None = None, devices: dict | None = None, opera
         operator_for(request, site_id)
         report_url = os.environ.get("REPORT_URL")        # 보고서 서비스가 따로 있으면 거기로 넘긴다 (내부 토큰으로 인증)
         if report_url:
-            req = urllib.request.Request(f"{report_url}/internal/sites/{site_id}/report?minutes={int(minutes)}", data=b"",
+            req = urllib.request.Request(f"{report_url}/internal/sites/{quote(site_id, safe='')}/report?minutes={int(minutes)}", data=b"",
                                          headers={"X-Internal-Token": os.environ.get("INTERNAL_TOKEN", "")}, method="POST")
             try:
                 return json.loads(urllib.request.urlopen(req, timeout=120).read())

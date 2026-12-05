@@ -19,6 +19,11 @@ SRV_TYPE = {"POWER_MISMATCH": "SRV_POWER", "MODBUS_UNAUTH_WRITE": "SRV_MODBUS", 
             "PORT_SCAN": "SRV_NET", "LATERAL_MOVE": "SRV_NET", "MODBUS_OFFHOURS": "SRV_OFFHOURS"}
 
 
+def clean(v) -> str:
+    """로그에 넣을 값에서 줄바꿈을 없앤다 - 출발지 · 사이트 이름 · 장치 문구는 밖에서 온 값이라 한 줄을 여러 줄로 위조할 수 있다 (CWE-117)."""
+    return str(v).replace("\r", "").replace("\n", " ")[:200]
+
+
 def run_detectors(store, site_id: str, now: float) -> list[tuple[dict, float]]:
     """최근 24시간 사건에 탐지기 전부를 돌려 (탐지, 중복 제거 창) 목록을 돌려준다. 저장은 하지 않는다."""
     recent = store.events(site_id, now - 24 * 3600, limit=5000)
@@ -42,7 +47,7 @@ def detect_new(store, site_id: str, now: float) -> list[dict]:
     new = []
     for det, dedupe in run_detectors(store, site_id, now):
         if store.add_detection(site_id, det, dedupe):
-            log.warning("detection site=%s %s", site_id, det["detail"])
+            log.warning("detection site=%s %s", clean(site_id), clean(det["detail"]))
             new.append(det)
     return new
 
@@ -51,7 +56,7 @@ def respond_to(store, site_id: str, det: dict, now: float) -> list[dict]:
     """탐지 하나에 대한 자동 대응(7단계)을 실행하고 기록한다. 실행한 대응 목록을 돌려준다."""
     acts = respond.apply(store, site_id, det, now)
     for act in acts:
-        log.warning("response site=%s %s %s", site_id, act["action"], act["detail"])
+        log.warning("response site=%s %s %s", clean(site_id), clean(act["action"]), clean(act["detail"]))
     return acts
 
 
