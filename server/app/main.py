@@ -24,9 +24,10 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import detect, grid, modbus_detect, plant_detect, ratelimit, respond
+from . import detect, grid, modbus_detect, plant_detect, respond
 from . import report as reportmod
 from .security import AuthError, Device, verify
+from .shared_state import MemoryState, RedisState, SeqView, SharedState
 from .store import Store
 from .store_api import StoreAPI
 
@@ -49,13 +50,23 @@ def load_operators() -> dict[str, dict]:
 
 
 def create_app(store: StoreAPI | None = None, devices: dict | None = None, operators: dict | None = None,
-               ai_client=None, vuln_bola: bool | None = None) -> FastAPI:
+               ai_client=None, vuln_bola: bool | None = None, state: SharedState | None = None) -> FastAPI:
     app = FastAPI(title="reservoir-rtu control server", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store = store or Store(os.environ.get("DB_PATH", "/data/rtu.db"))
     app.state.devices = devices if devices is not None else load_devices()
     app.state.operators = operators if operators is not None else load_operators()
-    app.state.last_seq = app.state.store.last_seq()
-    app.state.events_hits: dict[str, list[float]] = {}   # 레이트 리밋 (ratelimit.py) — 출발지별 최근 요청 시각
+    # 워커 사이 공유 상태(장치별 마지막 일련번호 · 레이트 리밋). STATE_URL(redis://…)이 있으면 Redis, 없으면 프로세스 메모리.
+    # DB(device_seq)가 기준이라 시작할 때 거기서 채운다 — Redis 가 비워졌어도 재전송 방어가 되살아난다.
+    if state is None:
+        url = os.environ.get("STATE_URL")
+        state = RedisState(url) if url else MemoryState()
+    if isinstance(state, RedisState):
+        state.seed(app.state.store.last_seq())
+    elif isinstance(state, MemoryState):
+        for dev_id, sq in app.state.store.last_seq().items():
+            state.claim_seq(dev_id, sq)
+    app.state.shared = state
+    app.state.last_seq = SeqView(state)                  # security.verify 가 읽는 모양
     app.state.ai_client = ai_client
     # 5단계 시연용 취약 경로 — 기본 꺼짐. 터널(인터넷)을 연 채로 켜지 말 것
     app.state.vuln_bola = vuln_bola if vuln_bola is not None else os.environ.get("LAB_VULN_BOLA") == "1"
@@ -103,7 +114,7 @@ def create_app(store: StoreAPI | None = None, devices: dict | None = None, opera
     async def post_events(site_id: str, request: Request):
         headers = {k.lower(): v for k, v in request.headers.items()}
         ip = headers.get("x-client-ip") or (request.client.host if request.client else "unknown")
-        if ratelimit.hit(app.state.events_hits, ip, time.time()):          # 서명 검사(비용) 전에 먼저 거른다
+        if app.state.shared.rate_hit(ip, time.time()):          # 서명 검사(비용) 전에 먼저 거른다
             log.warning("rate-limited events site=%s ip=%s", site_id, ip)
             return JSONResponse({"error": "rate_limited"}, status_code=429)
         body = await request.body()
@@ -123,8 +134,17 @@ def create_app(store: StoreAPI | None = None, devices: dict | None = None, opera
         except Exception:
             raise HTTPException(400, "bad body")
         seq = int(headers["x-seq"])
-        n = app.state.store.add_events(site_id, dev.device_id, seq, events)
-        app.state.last_seq[dev.device_id] = seq          # 저장에 성공한 뒤에만 올린다
+        prev = app.state.shared.last_seq(dev.device_id)
+        if not app.state.shared.claim_seq(dev.device_id, seq):       # 검사와 갱신을 한 번에(원자적) - 워커 둘이 같은 번호를 동시에 통과시키지 못한다
+            err = AuthError(409, "replayed_seq")
+            log.warning("reject device request site=%s reason=%s ip=%s", site_id, err.reason, ip)
+            record_auth_reject(site_id, err, ip)
+            return JSONResponse({"error": "rejected"}, status_code=err.status)
+        try:
+            n = app.state.store.add_events(site_id, dev.device_id, seq, events)
+        except Exception:
+            app.state.shared.rollback_seq(dev.device_id, seq, prev)  # 저장에 실패하면 번호를 되돌린다 (장치가 같은 번호로 재시도할 수 있게)
+            raise
         now = time.time()                                # 4단계 a: 긴 창으로 느린 무차별 대입 탐지
         recent = app.state.store.events(site_id, now - 24 * 3600, limit=5000)
         found = [(d, detect.DEDUPE_S) for d in detect.slow_bruteforce(recent, now)]                  # 4단계 a: 느린 무차별 대입
