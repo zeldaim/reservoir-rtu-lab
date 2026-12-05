@@ -25,35 +25,45 @@ def collect(files: dict[str, str]) -> tuple[list[dict], str]:
     sh("docker", "rm", "-f", NAME)
     sh("docker", "run", "-d", "--name", NAME, IMG)
     try:
-        time.sleep(50)
-        sh("docker", "cp", str(ROOT / "wazuh/rules/rtu_rules.xml"), f"{NAME}:/var/ossec/etc/rules/rtu_rules.xml")
-        sh("docker", "exec", NAME, "sh", "-c",
-           "chown wazuh:wazuh /var/ossec/etc/rules/rtu_rules.xml; mkdir -p /var/log/rtu; touch /var/log/rtu/detections.json; chmod 666 /var/log/rtu/detections.json")
-        # ossec.conf 를 꺼내 첫 </ossec_config> 앞에 localfile 을 한 번만 넣고 되돌린다 (sed 는 블록이 둘이라 두 번 들어가거나 이스케이프가 깨진다)
-        conf_path = tmp / "ossec.conf"
-        sh("docker", "cp", f"{NAME}:/var/ossec/etc/ossec.conf", str(conf_path))
-        block = ("  <localfile>\n    <log_format>json</log_format>\n"
-                 "    <location>/var/log/rtu/detections.json</location>\n  </localfile>\n")
-        conf_path.write_text(conf_path.read_text(encoding="utf8").replace("</ossec_config>", block + "</ossec_config>", 1),
-                             encoding="utf8", newline="\n")
-        sh("docker", "cp", str(conf_path), f"{NAME}:/var/ossec/etc/ossec.conf")
-        sh("docker", "exec", NAME, "/var/ossec/bin/wazuh-control", "restart")
-        time.sleep(25)
+        conf = prepare(NAME, tmp)
         for name, text in files.items():
             (tmp / name).write_text(text, encoding="utf8", newline="\n")
             sh("docker", "cp", str(tmp / name), f"{NAME}:/tmp/{name}")
             sh("docker", "exec", NAME, "sh", "-c", f"cat /tmp/{name} >> /var/log/rtu/detections.json")
             time.sleep(15)
         out = sh("docker", "exec", NAME, "cat", "/var/ossec/logs/alerts/alerts.json")
-        conf = sh("docker", "exec", NAME, "grep", "-c", "detections.json", "/var/ossec/etc/ossec.conf").strip()
     finally:
         sh("docker", "rm", "-f", NAME)
+    return ours(out), conf
+
+
+def ours(alerts_json: str) -> list[dict]:
+    """alerts.json 텍스트에서 우리 룰(100100~100199)의 알럿만."""
     alerts = []
-    for line in out.splitlines():
+    for line in alerts_json.splitlines():
         try:
             a = json.loads(line)
         except ValueError:
             continue
         if 100100 <= int(a["rule"]["id"]) <= 100199:
             alerts.append(a)
-    return alerts, conf
+    return alerts
+
+
+def prepare(name: str, tmp: Path) -> str:
+    """막 띄운 매니저 컨테이너에 우리 룰과 탐지 로그 수집(localfile)을 넣고 재시작한다. localfile 설정 개수를 돌려준다(1 이어야 정상)."""
+    time.sleep(50)
+    sh("docker", "cp", str(ROOT / "wazuh/rules/rtu_rules.xml"), f"{name}:/var/ossec/etc/rules/rtu_rules.xml")
+    sh("docker", "exec", name, "sh", "-c",
+       "chown wazuh:wazuh /var/ossec/etc/rules/rtu_rules.xml; mkdir -p /var/log/rtu; touch /var/log/rtu/detections.json; chmod 666 /var/log/rtu/detections.json")
+    # ossec.conf 를 꺼내 첫 </ossec_config> 앞에 localfile 을 한 번만 넣고 되돌린다 (sed 는 블록이 둘이라 두 번 들어가거나 이스케이프가 깨진다)
+    conf_path = tmp / "ossec.conf"
+    sh("docker", "cp", f"{name}:/var/ossec/etc/ossec.conf", str(conf_path))
+    block = ("  <localfile>\n    <log_format>json</log_format>\n"
+             "    <location>/var/log/rtu/detections.json</location>\n  </localfile>\n")
+    conf_path.write_text(conf_path.read_text(encoding="utf8").replace("</ossec_config>", block + "</ossec_config>", 1),
+                         encoding="utf8", newline="\n")
+    sh("docker", "cp", str(conf_path), f"{name}:/var/ossec/etc/ossec.conf")
+    sh("docker", "exec", name, "/var/ossec/bin/wazuh-control", "restart")
+    time.sleep(25)
+    return sh("docker", "exec", name, "grep", "-c", "detections.json", "/var/ossec/etc/ossec.conf").strip()

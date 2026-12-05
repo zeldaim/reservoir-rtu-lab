@@ -107,3 +107,86 @@ def test_overlay_resolves_with_docker_compose_and_api_has_no_dmz_network():
     nets = {s: sorted(v.get("networks", {})) for s, v in cfg["services"].items()}
     assert nets["api"] == ["it_core"] and nets["tunnel"] == ["dmz"] and nets["nginx"] == ["dmz", "it_core"]
     assert cfg["networks"]["it_core"]["internal"] is True
+
+
+# ── Kubernetes NetworkPolicy (render.py k8s) ─────────
+# 생성된 객체를 NetworkPolicy 의미대로 따로 해석하는 작은 판정기로, 판정(render.allowed)과 모든 (출발, 도착, 포트) 에서 같은지 본다.
+# 실제 클러스터 확인은 network/k8s/lab.py verify (결과 docs/data/k8s_netpol.json).
+
+def _np_selects(np, ns, labels):
+    return np["metadata"]["namespace"] == ns and all(labels.get(k) == v for k, v in np["spec"]["podSelector"].get("matchLabels", {}).items())
+
+
+def _peer_match(peer, ns_labels, pod_labels):
+    if "ipBlock" in peer:
+        return False                                    # 시험 파드는 모두 클러스터 안 (사설 주소) - ipBlock 은 바깥(EXTERNAL)용
+    nsl = peer.get("namespaceSelector", {}).get("matchLabels", {})
+    pdl = peer.get("podSelector", {}).get("matchLabels", {})
+    return all(ns_labels.get(k) == v for k, v in nsl.items()) and all(pod_labels.get(k) == v for k, v in pdl.items())
+
+
+def _k8s_allows(objs, policy, src, dst, port):
+    zone = render.k8s_members(policy)
+    nsl = {o["metadata"]["name"]: o["metadata"]["labels"] for o in objs if o["kind"] == "Namespace"}
+    pols = [o for o in objs if o["kind"] == "NetworkPolicy"]
+    s_ns, d_ns = render.k8s_ns(zone[src]), render.k8s_ns(zone[dst])
+    s_lab, d_lab = {"rtu/member": src}, {"rtu/member": dst}
+
+    def side(direction, ns, lab, peer_ns, peer_lab):
+        sel = [p for p in pols if _np_selects(p, ns, lab) and direction in p["spec"]["policyTypes"]]
+        if not sel:
+            return True                                 # 그 파드를 고르는 정책이 없으면 그 방향은 열려 있다 (쿠버네티스 기본)
+        key, peers = ("ingress", "from") if direction == "Ingress" else ("egress", "to")
+        for p in sel:
+            for rule in p["spec"].get(key, []):
+                if any(pr.get("protocol", "TCP") == "TCP" and pr["port"] == port for pr in rule.get("ports", [])) and \
+                        any(_peer_match(x, nsl[peer_ns], peer_lab) for x in rule.get(peers, [])):
+                    return True
+        return False
+
+    return side("Egress", s_ns, s_lab, d_ns, d_lab) and side("Ingress", d_ns, d_lab, s_ns, s_lab)
+
+
+def test_k8s_networkpolicy_matches_policy_judgement_for_every_flow(policy):
+    objs = render.k8s(policy)
+    mem = render.k8s_members(policy)
+    ports = sorted({c["port"] for c in render.k8s_tcp_conduits(policy)} | {22})
+    diff, opened = [], 0
+    for s in mem:
+        for d in mem:
+            if s == d:
+                continue
+            for p in ports:
+                c = render.allowed(policy, s, d, p)
+                want = c is not None and c in render.k8s_tcp_conduits(policy)
+                got = _k8s_allows(objs, policy, s, d, p)
+                opened += got
+                if want != got:
+                    diff.append((s, d, p, want, got))
+    assert diff == []
+    assert opened == len([c for c in render.k8s_tcp_conduits(policy) if c["to"] in mem])   # 통로 하나에 열린 흐름 하나
+
+
+def test_k8s_every_controlled_zone_is_default_deny_and_external_has_no_policy(policy):
+    objs = render.k8s(policy)
+    pols = [o for o in objs if o["kind"] == "NetworkPolicy"]
+    zones = {render.k8s_ns(z) for z in render.k8s_members(policy).values()}
+    for ns in zones - {"rtu-external"}:
+        assert any(p["metadata"]["namespace"] == ns and p["metadata"]["name"] == "default-deny"
+                   and p["spec"]["podSelector"] == {} and sorted(p["spec"]["policyTypes"]) == ["Egress", "Ingress"] for p in pols), ns
+    assert not [p for p in pols if p["metadata"]["namespace"] == "rtu-external"]   # 인터넷 쪽 정책에 기대지 않는다
+    assert all(not render.allowed(policy, "internet", m) for m in render.k8s_members(policy))
+
+
+def test_k8s_cloud_ai_is_closed_by_default_and_only_public_ips_when_opened(policy):
+    names = lambda objs: [o["metadata"]["name"] for o in objs if o["kind"] == "NetworkPolicy"]  # noqa: E731
+    assert not [n for n in names(render.k8s(policy)) if "cloud-ai" in n]
+    opened = [o for o in render.k8s(policy, cloud_ai=True) if "cloud-ai" in o["metadata"]["name"]]
+    assert len(opened) == 1 and opened[0]["spec"]["egress"][0]["to"][0]["ipBlock"]["except"] == render.PRIVATE
+
+
+def test_k8s_generated_file_is_current_and_parses_back(policy):
+    text = render.to_yaml(render.k8s(policy))
+    assert render.K8S_FILE.read_text(encoding="utf-8") == text, "python network/render.py k8s --write"
+    yaml = pytest.importorskip("yaml")
+    assert list(yaml.safe_load_all(text)) == render.k8s(policy)
