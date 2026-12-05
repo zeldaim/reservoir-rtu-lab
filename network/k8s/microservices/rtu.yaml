@@ -156,7 +156,7 @@ spec:
                 fieldRef:
                   fieldPath: metadata.name
             - name: STATE_URL
-              value: "redis://redis:6379/0"
+              value: "rediss://redis:6379/0?ssl_cert_reqs=required&ssl_check_hostname=true&ssl_ca_certs=/tls/ca.crt&ssl_certfile=/tls/tls.crt&ssl_keyfile=/tls/tls.key"
             - name: DEVICES
               valueFrom:
                 secretKeyRef:
@@ -277,7 +277,7 @@ spec:
                 fieldRef:
                   fieldPath: metadata.name
             - name: STATE_URL
-              value: "redis://redis:6379/0"
+              value: "rediss://redis:6379/0?ssl_cert_reqs=required&ssl_check_hostname=true&ssl_ca_certs=/tls/ca.crt&ssl_certfile=/tls/tls.crt&ssl_keyfile=/tls/tls.key"
             - name: DEVICES
               valueFrom:
                 secretKeyRef:
@@ -513,7 +513,9 @@ spec:
                 fieldRef:
                   fieldPath: metadata.name
             - name: STATE_URL
-              value: "redis://redis:6379/0"
+              value: "rediss://redis:6379/0?ssl_cert_reqs=required&ssl_check_hostname=true&ssl_ca_certs=/tls/ca.crt&ssl_certfile=/tls/tls.crt&ssl_keyfile=/tls/tls.key"
+            - name: TLS_DIR
+              value: /tls
           securityContext:
             runAsNonRoot: true
             runAsUser: 1000
@@ -527,6 +529,9 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            - name: tls
+              mountPath: /tls
+              readOnly: true
           resources:
             requests:
               cpu: 20m
@@ -537,6 +542,12 @@ spec:
         - name: tmp
           emptyDir:
             sizeLimit: 64Mi
+        - name: tls
+          secret:
+            secretName: tls-detection
+            defaultMode: 288
+      securityContext:
+        fsGroup: 1000
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -580,7 +591,9 @@ spec:
                 fieldRef:
                   fieldPath: metadata.name
             - name: STATE_URL
-              value: "redis://redis:6379/0"
+              value: "rediss://redis:6379/0?ssl_cert_reqs=required&ssl_check_hostname=true&ssl_ca_certs=/tls/ca.crt&ssl_certfile=/tls/tls.crt&ssl_keyfile=/tls/tls.key"
+            - name: TLS_DIR
+              value: /tls
           securityContext:
             runAsNonRoot: true
             runAsUser: 1000
@@ -594,6 +607,9 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            - name: tls
+              mountPath: /tls
+              readOnly: true
           resources:
             requests:
               cpu: 20m
@@ -604,6 +620,12 @@ spec:
         - name: tmp
           emptyDir:
             sizeLimit: 64Mi
+        - name: tls
+          secret:
+            secretName: tls-response
+            defaultMode: 288
+      securityContext:
+        fsGroup: 1000
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -647,13 +669,15 @@ spec:
                 fieldRef:
                   fieldPath: metadata.name
             - name: STATE_URL
-              value: "redis://redis:6379/0"
+              value: "rediss://redis:6379/0?ssl_cert_reqs=required&ssl_check_hostname=true&ssl_ca_certs=/tls/ca.crt&ssl_certfile=/tls/tls.crt&ssl_keyfile=/tls/tls.key"
             - name: SLACK_WEBHOOK_URL
               valueFrom:
                 secretKeyRef:
                   name: rtu-secrets
                   key: SLACK_WEBHOOK_URL
                   optional: true
+            - name: TLS_DIR
+              value: /tls
           securityContext:
             runAsNonRoot: true
             runAsUser: 1000
@@ -667,6 +691,9 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            - name: tls
+              mountPath: /tls
+              readOnly: true
           resources:
             requests:
               cpu: 20m
@@ -677,6 +704,12 @@ spec:
         - name: tmp
           emptyDir:
             sizeLimit: 64Mi
+        - name: tls
+          secret:
+            secretName: tls-alert
+            defaultMode: 288
+      securityContext:
+        fsGroup: 1000
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -710,6 +743,20 @@ spec:
             - /data
             - "--protected-mode"
             - "no"
+            - "--port"
+            - "0"
+            - "--tls-port"
+            - "6379"
+            - "--tls-cert-file"
+            - /tls/tls.crt
+            - "--tls-key-file"
+            - /tls/tls.key
+            - "--tls-ca-cert-file"
+            - /tls/ca.crt
+            - "--tls-auth-clients"
+            - "yes"
+            - "--tls-protocols"
+            - TLSv1.3
           ports:
             - containerPort: 6379
           securityContext:
@@ -725,10 +772,20 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
+            - name: tls
+              mountPath: /tls
+              readOnly: true
           readinessProbe:
             exec:
               command:
                 - redis-cli
+                - "--tls"
+                - "--cacert"
+                - /tls/ca.crt
+                - "--cert"
+                - /tls/tls.crt
+                - "--key"
+                - /tls/tls.key
                 - ping
             periodSeconds: 5
           resources:
@@ -740,6 +797,12 @@ spec:
       volumes:
         - name: data
           emptyDir: {}
+        - name: tls
+          secret:
+            secretName: tls-redis
+            defaultMode: 288
+      securityContext:
+        fsGroup: 999
 ---
 apiVersion: v1
 kind: Service
@@ -756,6 +819,14 @@ spec:
   ports:
     - port: 6379
       targetPort: 6379
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-hba
+  namespace: rtu
+data:
+  pg_hba.conf: "# TLS 로 들어온 연결만, 클라이언트 인증서(우리 CA 가 발급)를 검증한 뒤 비밀번호까지 확인한다. 평문 TCP 는 거부.\nlocal   all  all                 trust\nhostssl all  all  all            scram-sha-256  clientcert=verify-ca\nhostnossl all all all            reject\n"
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -783,6 +854,20 @@ spec:
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 5432
+          args:
+            - postgres
+            - "-c"
+            - ssl=on
+            - "-c"
+            - ssl_cert_file=/tls/tls.crt
+            - "-c"
+            - ssl_key_file=/tls/tls.key
+            - "-c"
+            - ssl_ca_file=/tls/ca.crt
+            - "-c"
+            - ssl_min_protocol_version=TLSv1.3
+            - "-c"
+            - hba_file=/etc/pg/pg_hba.conf
           env:
             - name: POSTGRES_USER
               value: rtu
@@ -808,6 +893,12 @@ spec:
               mountPath: /var/lib/postgresql
             - name: run
               mountPath: /var/run/postgresql
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+            - name: hba
+              mountPath: /etc/pg
+              readOnly: true
           readinessProbe:
             exec:
               command:
@@ -828,6 +919,13 @@ spec:
           emptyDir: {}
         - name: run
           emptyDir: {}
+        - name: tls
+          secret:
+            secretName: tls-postgres
+            defaultMode: 288
+        - name: hba
+          configMap:
+            name: postgres-hba
       securityContext:
         fsGroup: 70
 ---
