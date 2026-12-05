@@ -10,6 +10,26 @@ permissions:
 jobs:
   all-tests:
     runs-on: ubuntu-24.04
+    # 서버 시험(공유 상태 · 저장소 · 메시지 버스)은 진짜 Redis · PostgreSQL 이 있어야 돌아간다. 이미지는 다이제스트로 고정.
+    services:
+      redis:
+        image: redis@sha256:6c8e66693fa71bad36ae06c75c990446ad01dbd4b081dd847eb9869f20d7c6ee   # redis:8.0.5-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 12
+      postgres:
+        image: postgres@sha256:aa6eb304ddb6dd26df23d05db4e5cb05af8951cda3e0dc57731b771e0ef4ab29   # postgres:18.1-alpine
+        env:
+          POSTGRES_USER: rtu
+          POSTGRES_PASSWORD: rtu-ci-only      # 시험용 일회성 DB (러너가 끝나면 사라짐)
+          POSTGRES_DB: rtu_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U rtu -d rtu_test" --health-interval 5s --health-timeout 3s --health-retries 12
+    env:
+      REQUIRE_SERVICES: "1"                   # 서비스가 없으면 건너뛰지 않고 실패
+      TEST_PG_URL: postgresql://rtu:rtu-ci-only@127.0.0.1:5432/rtu_test
+      TEST_REDIS_URL: redis://127.0.0.1:6379/15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

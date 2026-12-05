@@ -20,6 +20,8 @@ REDIS_URL = os.environ.get("TEST_REDIS_URL", "redis://127.0.0.1:6379/15")
 
 
 def _redis_ok():
+    if os.environ.get("REQUIRE_SERVICES"):      # CI: 서비스가 없으면 건너뛰지 말고 실패 (조용히 빠지는 것 방지)
+        return True
     try:
         import redis
         redis.Redis.from_url(REDIS_URL, socket_timeout=1).ping()
