@@ -238,10 +238,12 @@ def create_app(store: StoreAPI | None = None, devices: dict | None = None, opera
 
     @app.post("/api/v1/sites/{site_id}/report")
     def post_report(site_id: str, request: Request, minutes: int = 60):
-        operator_for(request, site_id)
+        op = operator_for(request, site_id)
         report_url = os.environ.get("REPORT_URL")        # 보고서 서비스가 따로 있으면 거기로 넘긴다 (내부 토큰으로 인증)
         if report_url:
-            req = urllib.request.Request(f"{report_url}/internal/sites/{quote(site_id, safe='')}/report?minutes={int(minutes)}", data=b"",
+            # 내부 호출 주소에는 요청에서 온 값이 아니라 서버 설정(운전원 권한 목록)에 있는 사이트 이름만 쓴다 (허용 목록 조회, SSRF 방지)
+            site = next(x for x in op["sites"] if x == site_id)
+            req = urllib.request.Request(f"{report_url}/internal/sites/{quote(site, safe='')}/report?minutes={int(minutes)}", data=b"",
                                          headers={"X-Internal-Token": os.environ.get("INTERNAL_TOKEN", "")}, method="POST")
             try:
                 return json.loads(urllib.request.urlopen(req, timeout=120).read())
