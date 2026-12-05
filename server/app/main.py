@@ -28,6 +28,7 @@ from . import detect, grid, modbus_detect, plant_detect, ratelimit, respond
 from . import report as reportmod
 from .security import AuthError, Device, verify
 from .store import Store
+from .store_api import StoreAPI
 
 log = logging.getLogger("rtu")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
