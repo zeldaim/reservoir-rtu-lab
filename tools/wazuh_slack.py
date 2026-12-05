@@ -60,7 +60,64 @@ def rule_ids(msgs: list[dict]) -> list[int]:
     return [int(m.group(1)) for x in msgs if (m := re.search(r"\(`(\d+)`\)", x.get("text", "")))]
 
 
+def read_webhook(env_file: str) -> str:
+    """.env 에서 SLACK_WEBHOOK 값만 읽는다 (줄 끝 CR · BOM 제거). 값은 출력하지 않는다."""
+    for line in Path(env_file).read_text(encoding="utf-8-sig").splitlines():
+        if line.strip().startswith("SLACK_WEBHOOK="):
+            v = line.split("=", 1)[1].strip().strip('"').strip("'")
+            if re.fullmatch(r"https://hooks\.slack\.com/services/[A-Za-z0-9]+/[A-Za-z0-9]+/[A-Za-z0-9]+", v):
+                return v
+    raise SystemExit(f"{env_file} 에 올바른 SLACK_WEBHOOK 이 없다")
+
+
+def real(env_file: str) -> int:
+    """진짜 Slack 채널로 보낸다. 채널을 어지럽히지 않게 샘플 3줄만: 레벨 12 · 10 (보냄) + 레벨 6 (안 보냄) -> 메시지 2개.
+    웹훅 주소는 명령줄 · 출력에 나오지 않는다 (docker 에 -e 이름만 주고 값은 이 프로세스의 환경으로 넘긴다)."""
+    import os
+    import subprocess
+    hook_env = dict(os.environ, MSYS_NO_PATHCONV="1", SLACK_WEBHOOK=read_webhook(env_file))
+    pick = {100101: None, 100100: None, 100115: None}
+    for s in (json.loads(x) for x in (ROOT / "wazuh/samples/rtu_samples.jsonl").read_text(encoding="utf8").splitlines() if x.strip()):
+        if s["expect_rule"] in pick:
+            pick[s["expect_rule"]] = s["log"]
+    tmp = Path(tempfile.mkdtemp())
+    cleanup()
+    try:
+        sh("docker", "network", "create", P)
+        sh("docker", "run", "-d", "--name", MGR, "--network", P, "--memory", "1g", "-v", f"{P}-alerts:/var/ossec/logs/alerts", MGR_IMG)
+        conf = prepare(MGR, tmp)
+        # 진짜 웹훅이라 인터넷으로 나가야 한다 (봇만). 하드닝은 같다.
+        subprocess.run(["docker", "run", "-d", "--name", BOT, "--network", P, "--memory", "256m",
+                        "-v", f"{P}-alerts:/var/ossec/logs/alerts:ro", "--group-add", "999", "--read-only", "--tmpfs", "/tmp",
+                        "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true",
+                        "-e", "SLACK_WEBHOOK", "-e", "METRICS_ADDR=", "-e", "ZEN_OUTBOX=/tmp/outbox.jsonl", "-e", "ENTROPY_LOG=/tmp/entropy.jsonl",
+                        BOT_IMG, "python", "slack_alert.py", "/var/ossec/logs/alerts/alerts.json", "--wait"],
+                       env=hook_env, capture_output=True, check=True)
+        time.sleep(8)
+        if "웹훅 있음" not in sh("docker", "logs", BOT):
+            print("봇이 웹훅을 못 받았다:", sh("docker", "logs", BOT)[-300:])
+            return 1
+        feed(tmp, list(pick.values()), "real.json")
+        wait_for(lambda: len(ours(sh("docker", "exec", MGR, "cat", "/var/ossec/logs/alerts/alerts.json"))) >= 3, 90)
+        time.sleep(8)
+        out = [json.loads(x) for x in sh("docker", "exec", BOT, "sh", "-c", "cat /tmp/outbox.jsonl 2>/dev/null").splitlines() if x.strip()]
+        fails = [x for x in sh("docker", "logs", BOT).splitlines() if "실패" in x]
+        ids = sorted(rule_ids(out))
+        ok = conf == "1" and ids == [100100, 100101] and all(not x["dry_run"] for x in out) and not fails
+        print(f"진짜 Slack 전송: 알럿 3 -> 보낸 메시지 {len(out)}개 (룰 {ids}, DRY RUN 아님: {all(not x['dry_run'] for x in out)}) · 전송 실패 {len(fails)}건: {ok}")
+        if fails:
+            # 내용은 출력하지 않는다: requests 예외 문자열에는 웹훅 경로(비밀값)가 들어갈 수 있다
+            print("   실패 로그는 봇 컨테이너에만 있다 (웹훅 경로가 들어 있을 수 있어 출력 안 함). 상태 코드 줄:",
+                  [re.sub(r"https?://\S+", "<webhook>", x)[:60] for x in fails if "전송 실패 " in x and "://" not in x][:2])
+        print("  Slack 채널에 RTU-002(레벨 12) · RTU-001(레벨 10) 메시지 2개가 왔는지 눈으로 확인할 것")
+        return 0 if ok else 1
+    finally:
+        cleanup()
+
+
 def main() -> int:
+    if "--real" in sys.argv:
+        return real(sys.argv[sys.argv.index("--real") + 1])
     for img in (MGR_IMG, BOT_IMG, "python:3.12-slim"):
         if sh("docker", "image", "inspect", "-f", "ok", img).strip() != "ok":
             print(f"이미지 없음: {img} (ZenSOC 레포에서 docker compose -f wazuh_lab/docker-compose.yml build)")
