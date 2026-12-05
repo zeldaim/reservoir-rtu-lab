@@ -17,3 +17,7 @@ must_deny 6건(tunnel→api, api→rtu, api→modbus_gw, operator_pc→modbus_gw
   끄기 전에는 통로 허용 규칙 뒤의 전체 차단 규칙(순번 900000)이 효과가 없었다.
 - 시험용 호스트 IP 는 구역당 여러 개(api .10, operator_pc .11 ...)를 probe 한 대에 단 것이다. 실제 장비 분리 검증은 아님.
 - probe 의 netns · IP 는 재부팅하면 사라진다 → `lab.py setup`.
+
+## 적용된 규칙 화면
+![OPNsense 방화벽 규칙](../../docs/img/opnsense_firewall_rules.png)
+LAN 기본 허용 2줄은 꺼져 있고(회색), 통로 허용 4개(OPT1 2 · OPT2 1 · LAN 1) 뒤에 LAN 전체 차단이 있다.
