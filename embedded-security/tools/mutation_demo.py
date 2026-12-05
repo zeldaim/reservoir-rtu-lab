@@ -18,27 +18,12 @@ from pathlib import Path
 ES = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ES / "tests"))
 
-# 동등 뮤턴트: 소스를 바꿔도 출력이 같다(관측 가능한 차이 없음). 벡터로 잡을 수 없는 게 정상이라 못 잡아도 실패로 치지 않는다.
-EQUIVALENT = {
-    8: "하한이 없어도 amps > current_max_a 가 먼저라 음수 전류는 어차피 트립하지 않는다",
-    11: "상태가 0 으로 초기화되고 stale 은 now_ms > stale_ms 일 때만 보므로, 한 번도 안 온 센서도 같은 결과가 된다",
-}
+# 목록은 tests/mutants.py 한 곳에만 있다 (CI 시험과 같은 목록). --pick 번호 = 그 목록의 순서.
+from mutants import MUTANTS as _M  # noqa: E402
 
-MUTANTS = [
-    ("src/ecu_safety.c", "amps > l->current_max_a &&", "amps >= l->current_max_a &&", "과전류 경계: 14.3A 를 트립으로 오판 (> 를 >= 로)"),
-    ("src/ecu_safety.c", "(now_ms - s->seen_t[i]) > l->stale_ms", "(now_ms - s->seen_t[i]) >= l->stale_ms", "센서 프레임 끊김 경계 (> 를 >= 로)"),
-    ("src/frame_validator.c", "d <= FV_MAX_JUMP", "d < FV_MAX_JUMP", "카운터 점프 1000 을 재전송으로 오판 (<= 를 < 로)"),
-    ("src/frame_validator.c", "if (data_len > FV_MAX_FRAME) return ECU_ERR_TOO_LONG;", "if (data_len > FV_MAX_FRAME + 1) return ECU_ERR_TOO_LONG;", "프레임 길이 한계 +1 (65바이트를 통과시킴)"),
-    ("src/sensor_guard.c", "iabs(level - g->last_level) >= c->jump_latch_cm", "iabs(level - g->last_level) > c->jump_latch_cm", "정확히 100cm 급변을 놓침 (>= 를 > 로)"),
-    ("src/sensor_guard.c", "g->motor_last - motor_c >= c->motor_drop_c", "g->motor_last - motor_c > c->motor_drop_c", "정확히 40도 급냉 위조를 놓침 (>= 를 > 로)"),
-    ("src/sensor_guard.c", "motor_c >= c->motor_hot_c", "motor_c > c->motor_hot_c", "모터 70도 인터락이 늦게 걸림 (>= 를 > 로)"),
-    # --- 2차 추가 (비교 연산자 외 결함: 하한 · 정수 wrap · 시각 역행 · 초기 상태 · 해제 조건) ---
-    ("src/ecu_safety.c", "amps > l->current_max_a && l->current_range[0] <= amps &&", "amps > l->current_max_a &&", "전류 유효 하한 제거 (음수 전류 허용). 과전류는 amps > max 를 먼저 보므로 동등 뮤턴트일 수 있다"),
-    ("src/frame_validator.c", "uint16_t d = (uint16_t)(ctr - rx->last[can_id]);", "int d = (int)ctr - (int)rx->last[can_id];", "카운터 16비트 wrap 처리 오류 (65535 -> 0 을 재전송으로 오판)"),
-    ("src/sensor_guard.c", "g->last_level >= 0 && now_ms > g->last_level_at", "g->last_level >= 0 && now_ms >= g->last_level_at", "같은 시각 두 샘플(dt=0)도 속도 검사 -> 0 으로 나누기 (시각 가드 > 를 >= 로). 시각 역행을 거부하는 코드는 이 소스에 없다"),
-    ("src/ecu_safety.c", "if (!s->seen_has[i] || (now_ms - s->seen_t[i]) > l->stale_ms) stale = 1;", "if ((now_ms - s->seen_t[i]) > l->stale_ms) stale = 1;", "한 번도 프레임이 안 온 센서를 끊김으로 안 봄 (초기 상태 우회)"),
-    ("src/sensor_guard.c", "g->interlock && motor_c <= c->motor_reset_c", "g->interlock && motor_c < c->motor_hot_c", "인터락 해제 조건 완화 (60도 이하 -> 70도 미만, 히스테리시스 소멸)"),
-]
+MUTANTS = [(m["rel"], m["old"], m["new"], m["why"]) for m in _M]
+# 동등 뮤턴트: 소스를 바꿔도 출력이 같다(관측 가능한 차이 없음). 벡터로 잡을 수 없는 게 정상이라 못 잡아도 실패로 치지 않는다.
+EQUIVALENT = {i: m["equivalent"] for i, m in enumerate(_M, 1) if m["equivalent"]}
 
 
 def build(src: Path, dst: Path) -> Path:
