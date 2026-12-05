@@ -89,6 +89,7 @@ metadata:
 spec:
   selector:
     app.kubernetes.io/name: gateway
+    app.kubernetes.io/part-of: rtu
   ports:
     - port: 80
       targetPort: 8080
@@ -191,6 +192,7 @@ metadata:
 spec:
   selector:
     app.kubernetes.io/name: ingest
+    app.kubernetes.io/part-of: rtu
   ports:
     - port: 8000
       targetPort: 8000
@@ -300,6 +302,7 @@ metadata:
 spec:
   selector:
     app.kubernetes.io/name: operator
+    app.kubernetes.io/part-of: rtu
   ports:
     - port: 8000
       targetPort: 8000
@@ -402,6 +405,7 @@ metadata:
 spec:
   selector:
     app.kubernetes.io/name: report
+    app.kubernetes.io/part-of: rtu
   ports:
     - port: 8000
       targetPort: 8000
@@ -687,6 +691,7 @@ metadata:
 spec:
   selector:
     app.kubernetes.io/name: redis
+    app.kubernetes.io/part-of: rtu
   ports:
     - port: 6379
       targetPort: 6379
@@ -776,6 +781,7 @@ metadata:
 spec:
   selector:
     app.kubernetes.io/name: postgres
+    app.kubernetes.io/part-of: rtu
   ports:
     - port: 5432
       targetPort: 5432
