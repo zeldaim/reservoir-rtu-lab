@@ -9,7 +9,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from plant import monitor, real_data, regmap  # noqa: E402
 from plant.plant_emulator import PlantEmulator  # noqa: E402
-from plant.real_detect import BaselineDetector, CrossTagDetector, RuleDetector  # noqa: E402
+from plant.real_detect import BaselineDetector, CrossPlantCheck, CrossTagDetector, RuleDetector, region_of  # noqa: E402
 
 
 def make_csv(path, hours=200, plant="가상정수장", seed=1, missing_at=()):
@@ -105,3 +105,77 @@ def test_metrics_report_value_source_and_replay_plant(tmp_path):
     em.advance(2)
     assert 'plant_sensor_source{tag="AIT-802"} 2' in em.metrics_text()                                       # ESP32 값이 재생값보다 우선
 
+
+# ── 시설 간 교차 확인 (2026-12-07) ──
+
+def _z(T, **cols):
+    """(T, 3) z 배열. cols 로 pH/탁도/염소 열을 상수로 채운다."""
+    import numpy as np
+    z = np.zeros((T, 3))
+    for i, name in enumerate(("ph", "tu", "cl")):
+        if name in cols:
+            z[:, i] = cols[name]
+    return z
+
+
+def test_cross_plant_marks_a_shared_same_direction_move_as_common_not_individual():
+    import numpy as np
+    chk = CrossPlantCheck(k=6, h=3, m=2)
+    me = _z(5, ph=-10)
+    assert (chk.classify(me, np.array([_z(5, ph=-4), _z(5, ph=-5)])) == CrossPlantCheck.COMMON).all()
+    assert (chk.classify(me, np.array([_z(5, ph=-4), _z(5, ph=0)])) == CrossPlantCheck.INDIVIDUAL).all()      # 이웃 1곳뿐 (m=2)
+    assert (chk.classify(me, np.array([_z(5, ph=+4), _z(5, ph=+5)])) == CrossPlantCheck.INDIVIDUAL).all()     # 반대 방향은 공통 원인이 아니다
+    assert (chk.classify(me, np.array([_z(5, tu=-9), _z(5, tu=-9)])) == CrossPlantCheck.INDIVIDUAL).all()     # 다른 센서가 움직인 것도 아니다
+    assert (chk.classify(_z(5, ph=-2), np.array([_z(5, ph=-9), _z(5, ph=-9)])) == CrossPlantCheck.NORMAL).all()
+
+
+def test_cross_plant_never_hides_an_alarm_and_handles_missing_peers():
+    import numpy as np
+    chk = CrossPlantCheck(k=6, h=3, m=2)
+    me = _z(4, ph=-10)
+    assert (chk.classify(me, np.empty((0, 0, 3))) == CrossPlantCheck.INDIVIDUAL).all()                         # 이웃 없음 = 기준선 그대로
+    gap = _z(4, ph=-5); gap[:2] = np.nan                                                                       # 이웃 값이 없는 시각은 세지 않는다
+    lab = chk.classify(me, np.array([gap, _z(4, ph=-5)]))
+    assert list(lab) == [1, 1, 2, 2]
+    both = _z(4, ph=-10, cl=-10)
+    peers = np.array([_z(4, ph=-5), _z(4, ph=-5)])                                                             # pH 는 공통, 염소는 이 시설만
+    assert (chk.classify(both, peers) == CrossPlantCheck.INDIVIDUAL).all()                                    # 개별 이상이 이긴다
+    assert (chk.classify(_z(4, ph=-10), peers) > 0).all()                                                     # 등급만 바뀌고 경보는 사라지지 않는다
+
+
+def test_region_is_the_first_two_digits_of_the_plant_code_and_load_keeps_it(tmp_path):
+    assert region_of("4146512316") == "41" and region_of("") == "" and region_of("4") == ""
+    s = real_data.load(make_csv(tmp_path / "d.csv", hours=10))[("가상정수장", "생활정수")]
+    assert s.code == "1"
+
+
+def _region_csv(path, plants, hours=240, shift_from=None, shift=0.0, seed=3):
+    """같은 지역(코드 앞 2자리 41) 시설 여러 곳. shift_from 시각부터 지정 시설들의 pH 를 shift 만큼 옮긴다 (공통 원수 변화 흉내)."""
+    rng = random.Random(seed)
+    t0 = dt.datetime(2026, 11, 22, 1)
+    lines = ["ts,plant_name,plant_code,use_kind,ph,turbidity_ntu,chlorine_mgl,flags"]
+    for n, (name, moves) in enumerate(plants):
+        for i in range(hours):
+            ph = 7.5 + rng.gauss(0, 0.03) + (shift if moves and shift_from is not None and i >= shift_from else 0.0)
+            lines.append(f"{(t0 + dt.timedelta(hours=i)).isoformat()},{name},41{n:08d},생활정수,{ph:.4f},{0.05 + rng.gauss(0, 0.004):.4f},{0.8 + rng.gauss(0, 0.03):.4f},")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def test_evaluate_cross_turns_a_regional_drift_into_common_and_still_sees_coordinated_spoofs(tmp_path):
+    from plant.real_eval import evaluate_cross
+    plants = [("가", True), ("나", True), ("다", True), ("라", False)]
+    sm = real_data.load(_region_csv(tmp_path / "r.csv", plants, shift_from=190, shift=-0.4))
+    r = evaluate_cross(sm, min_hours=100)
+    assert r["plants"] == 4 and r["with_peers"] == 4
+    assert r["normal"]["baseline_alarm"]["worst"] > 0.2                       # 기준선만 보면 공통 변화로 크게 울린다
+    assert r["normal"]["individual"]["worst"] < r["normal"]["baseline_alarm"]["worst"]
+    assert r["normal"]["common"]["mean"] > 0
+    # 알려진 약점: 지역 전체가 실제로 움직이는 동안 같은 방향으로 한 곳을 속이면 그것도 공통 변화로 분류된다 (개별 이상 0)
+    assert r["single"]["pH -1.0"] < 0.5 and r["coordinated"]["visible"]["pH -1.0"] == 1.0
+
+    calm = evaluate_cross(real_data.load(_region_csv(tmp_path / "c.csv", plants)), min_hours=100)
+    assert calm["normal"]["individual"]["worst"] < 0.02
+    assert calm["single"]["pH -1.0"] == 1.0                                    # 평온할 때 한 곳만 속이면 개별 이상
+    assert calm["coordinated"]["individual"]["pH -1.0"] == 0.0                 # 이웃까지 같이 속이면 개별 이상으로는 못 잡는다 (알려진 약점)
+    assert calm["coordinated"]["visible"]["pH -1.0"] == 1.0                    # 그래도 공통 변화로는 보인다

@@ -67,6 +67,45 @@ class CrossTagDetector:
         return Z.max(axis=1)
 
 
+def region_of(code: str) -> str:
+    """시설 코드 앞 2자리(시도). 공개 데이터에 수계(어느 강 물을 쓰는지) 정보가 없어서 **지역을 수계 대신 쓴다 - 가정이다.**
+    같은 시도라도 다른 수계일 수 있고(경기 8곳 중 덕소 · 와부 · 시흥은 12월 초 pH 가 안 움직였다), 다른 시도라도 같은 수계일 수 있다."""
+    return code[:2] if code and len(code) >= 2 else ""
+
+
+class CrossPlantCheck:
+    """시설 간 교차 확인 (3.44, 2026-12-07). 시설별 기준선 경보를 **끄지 않고 두 등급으로 나눈다.**
+
+      1 개별 이상 - 이 시설만 평소에서 벗어남 (위조 · 그 시설 계측 문제 의심) → 지금처럼 시설별 경보
+      2 공통 변화 - 같은 지역 다른 시설 m곳 이상이 **같은 방향**으로 h σ 넘게 같이 움직임 (원수 변화 같은 공통 원인 의심)
+                   → 시설별 경보 대신 지역 알림 한 건으로 묶어 사람이 본다
+
+    끄지 않는 이유: 공통 변화를 그냥 끄면, 공격자가 대상 시설과 이웃 m곳을 **같이** 속였을 때 경보가 사라진다(평가에서 탐지 8~14%).
+    등급만 낮추면 그 경우에도 '공통 변화'로는 보인다. 대신 공통 변화 알림을 운영자가 매번 확인해야 한다는 비용이 남는다.
+    """
+
+    NORMAL, INDIVIDUAL, COMMON = 0, 1, 2
+
+    def __init__(self, k: float = 6.0, h: float = 3.0, m: int = 2):
+        self.k, self.h, self.m = k, h, m
+
+    def classify(self, z_self: np.ndarray, z_peers: np.ndarray) -> np.ndarray:
+        """z_self: (T, 3) 이 시설의 부호 있는 z. z_peers: (P, T, 3) 같은 시각 이웃 시설들의 z (값이 없는 시각은 NaN).
+        반환 (T,): 시각마다 0 정상 · 1 개별 이상 · 2 공통 변화. 한 시각에 센서 하나라도 개별 이상이면 개별 이상이 이긴다."""
+        z_self = np.asarray(z_self, dtype=float)
+        over = np.abs(z_self) > self.k                                           # NaN 은 False
+        if len(z_peers):
+            zp = np.asarray(z_peers, dtype=float)
+            same = (np.sign(zp) == np.sign(z_self)[None]) & (np.abs(zp) > self.h)   # NaN 비교는 모두 False
+            shared = over & (same.sum(axis=0) >= self.m)
+        else:
+            shared = np.zeros_like(over)
+        out = np.zeros(len(z_self), dtype=int)
+        out[(over & shared).any(axis=1)] = self.COMMON
+        out[(over & ~shared).any(axis=1)] = self.INDIVIDUAL
+        return out
+
+
 class RuleDetector:
     """비교용: 고정 임계값 규칙 (화면 경보 기준: pH 5.8~8.5 · 탁도 0.5 NTU 초과 · 염소 0.1~4.0 mg/L). 점수 = 기준 밖이면 1, 아니면 0."""
 
