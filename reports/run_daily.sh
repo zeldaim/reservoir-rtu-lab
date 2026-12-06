@@ -10,23 +10,37 @@ export RTU_REPORT_DIR=${RTU_REPORT_DIR:-$HOME/rtu_reports}
 ENV_FILE=${RTU_REPORT_ENV:-$HOME/.rtu_reports.env}
 if [ -f "$ENV_FILE" ]; then set -a; . "$ENV_FILE"; set +a; fi
 PY=${PYTHON:-python}
+# 2026-12-03~06: 예약 작업이 매일 시작만 하고 30분 제한에 걸려 죽었다(끝 줄 없음, 0xC000013A). 어느 단계인지 로그로 알 수 없었다.
+# 그래서 외부 명령(docker · git push)마다 시간 제한을 두고, 단계마다 시각을 남긴다. 제한에 걸린 단계는 그 이름과 함께 기록된다.
+export GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never        # 예약 실행에서 자격 증명 창을 띄우고 기다리지 않게
+step() { echo "-- $(date +%T) $*"; }
+lim() { local s=$1; shift; timeout -k 10 "$s" "$@"; local rc=$?; [ $rc = 124 ] || [ $rc = 137 ] && echo "   시간 제한 ${s}s 초과: $*"; return $rc; }
 
 echo "== $(date '+%F %T') 시작 · 보고서 $RTU_REPORT_DIR"
-docker compose -f reports/ollama.compose.yml up -d >/dev/null 2>&1 || echo "Ollama 를 못 띄움 - 규칙 기반으로 계속"
-for _ in $(seq 1 60); do curl -sf http://127.0.0.1:11434/api/tags >/dev/null && break; sleep 2; done
-
-$PY reports/daily.py
-if [ "$(date +%u)" = 7 ]; then
-  $PY reports/comprehensive.py --from "$(date -d '6 days ago' +%F)"
+step "Ollama 켜기"
+if lim 240 docker compose -f reports/ollama.compose.yml up -d >/dev/null 2>&1; then
+  # 켜졌을 때만 준비를 기다린다 (못 켰는데 기다리면 4분을 버린다 - 12-07 추적에서 확인). curl 도 시간 제한
+  for _ in $(seq 1 60); do curl -sf --connect-timeout 2 -m 5 http://127.0.0.1:11434/api/tags >/dev/null && break; sleep 2; done
+else
+  echo "Ollama 를 못 띄움 - 규칙 기반으로 계속"
 fi
-$PY reports/dashboard.py                        # $RTU_REPORT_DIR/index.html - 더블클릭으로 연다
+
+step "일일 보고서"
+lim 900 $PY reports/daily.py
+if [ "$(date +%u)" = 7 ]; then
+  step "종합 보고서"
+  lim 900 $PY reports/comprehensive.py --from "$(date -d '6 days ago' +%F)"
+fi
+step "대시보드"
+lim 120 $PY reports/dashboard.py                # $RTU_REPORT_DIR/index.html - 더블클릭으로 연다
 
 # 대시보드 캡처 (rtu-shot 이미지가 있을 때만 - 만들기: docker build -t rtu-shot:1.49.1 reports/shot). 네트워크 없이 로컬 파일만 찍는다
 TODAY=$(date +%F)
-if docker image inspect rtu-shot:1.49.1 >/dev/null 2>&1; then
+step "캡처"
+if lim 60 docker image inspect rtu-shot:1.49.1 >/dev/null 2>&1; then
   mkdir -p "$RTU_REPORT_DIR/screenshots"
   W=$(cd "$RTU_REPORT_DIR" && (pwd -W 2>/dev/null || pwd))
-  MSYS_NO_PATHCONV=1 docker run --rm --network none --memory 1g --shm-size=512m -v "$W:/r" rtu-shot:1.49.1 /r/index.html "/r/screenshots/$TODAY.png" >/dev/null \
+  MSYS_NO_PATHCONV=1 lim 300 docker run --rm --network none --memory 1g --shm-size=512m -v "$W:/r" rtu-shot:1.49.1 /r/index.html "/r/screenshots/$TODAY.png" >/dev/null \
     && cp "$RTU_REPORT_DIR/screenshots/$TODAY.png" "$RTU_REPORT_DIR/screenshots/latest.png" && echo "캡처: screenshots/$TODAY.png"
 fi
 
@@ -35,6 +49,7 @@ fi
 #   - main 브랜치일 때만 (다른 브랜치에서 작업 중이면 그날은 건너뛰고 로그만)
 #   - 실행마다 새 커밋 → 같은 날 다시 돌려 파일이 덮어써져도 이전 버전은 git 이력에 남는다
 if [ "${RTU_REPORT_COMMIT:-0}" = 1 ]; then
+  step "커밋 · push"
   REPO=$(git -C "$RTU_REPORT_DIR" rev-parse --show-toplevel 2>/dev/null)
   BR=$(git -C "$REPO" rev-parse --abbrev-ref HEAD 2>/dev/null)
   REL=$(cd "$RTU_REPORT_DIR" && git rev-parse --show-prefix)
@@ -50,7 +65,7 @@ if [ "${RTU_REPORT_COMMIT:-0}" = 1 ]; then
       if git -C "$REPO" commit -q -m "report: $TODAY $(date +%H:%M) ($ST)" -- "$REL"; then
         echo "커밋: $(git -C "$REPO" log -1 --format=%h)"
         # 커밋이 됐을 때만 push (예전엔 커밋이 실패해도 'push 완료'를 찍었다). 실패하면 커밋은 남고 다음 실행의 push 가 함께 올린다
-        if git -C "$REPO" push -q 2>/dev/null || { git -C "$REPO" pull -q --rebase --autostash && git -C "$REPO" push -q; }; then
+        if lim 120 git -C "$REPO" push -q 2>/dev/null || { lim 120 git -C "$REPO" pull -q --rebase --autostash && lim 120 git -C "$REPO" push -q; }; then
           echo "push 완료"
         else
           echo "push 실패 - 커밋은 로컬에 남음, 다음 실행 때 함께 올라간다"
@@ -62,5 +77,6 @@ if [ "${RTU_REPORT_COMMIT:-0}" = 1 ]; then
   fi
 fi
 
-docker compose -f reports/ollama.compose.yml stop >/dev/null 2>&1    # GPU · 메모리를 하루 종일 잡고 있지 않게
+step "Ollama 끄기"
+lim 120 docker compose -f reports/ollama.compose.yml stop >/dev/null 2>&1    # GPU · 메모리를 하루 종일 잡고 있지 않게
 echo "== $(date '+%F %T') 끝"
