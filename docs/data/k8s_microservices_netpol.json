@@ -1,0 +1,332 @@
+{
+ "paths": 54,
+ "baseline_open": 54,
+ "expected_open": 14,
+ "mismatch": 0,
+ "rows": [
+  {
+   "src": "gateway",
+   "dst": "ingest",
+   "expected": true,
+   "open": true
+  },
+  {
+   "src": "gateway",
+   "dst": "operator",
+   "expected": true,
+   "open": true
+  },
+  {
+   "src": "gateway",
+   "dst": "report",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "gateway",
+   "dst": "redis",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "gateway",
+   "dst": "postgres",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "ingest",
+   "dst": "gateway",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "ingest",
+   "dst": "operator",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "ingest",
+   "dst": "report",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "ingest",
+   "dst": "redis",
+   "expected": true,
+   "open": true
+  },
+  {
+   "src": "ingest",
+   "dst": "postgres",
+   "expected": true,
+   "open": true
+  },
+  {
+   "src": "operator",
+   "dst": "gateway",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "operator",
+   "dst": "ingest",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "operator",
+   "dst": "report",
+   "expected": true,
+   "open": true
+  },
+  {
+   "src": "operator",
+   "dst": "redis",
+   "expected": true,
+   "open": true
+  },
+  {
+   "src": "operator",
+   "dst": "postgres",
+   "expected": true,
+   "open": true
+  },
+  {
+   "src": "report",
+   "dst": "gateway",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "report",
+   "dst": "ingest",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "report",
+   "dst": "operator",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "report",
+   "dst": "redis",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "report",
+   "dst": "postgres",
+   "expected": true,
+   "open": true
+  },
+  {
+   "src": "detection",
+   "dst": "gateway",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "detection",
+   "dst": "ingest",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "detection",
+   "dst": "operator",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "detection",
+   "dst": "report",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "detection",
+   "dst": "redis",
+   "expected": true,
+   "open": true
+  },
+  {
+   "src": "detection",
+   "dst": "postgres",
+   "expected": true,
+   "open": true
+  },
+  {
+   "src": "response",
+   "dst": "gateway",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "response",
+   "dst": "ingest",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "response",
+   "dst": "operator",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "response",
+   "dst": "report",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "response",
+   "dst": "redis",
+   "expected": true,
+   "open": true
+  },
+  {
+   "src": "response",
+   "dst": "postgres",
+   "expected": true,
+   "open": true
+  },
+  {
+   "src": "alert",
+   "dst": "gateway",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "alert",
+   "dst": "ingest",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "alert",
+   "dst": "operator",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "alert",
+   "dst": "report",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "alert",
+   "dst": "redis",
+   "expected": true,
+   "open": true
+  },
+  {
+   "src": "alert",
+   "dst": "postgres",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "redis",
+   "dst": "gateway",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "redis",
+   "dst": "ingest",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "redis",
+   "dst": "operator",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "redis",
+   "dst": "report",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "redis",
+   "dst": "postgres",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "postgres",
+   "dst": "gateway",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "postgres",
+   "dst": "ingest",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "postgres",
+   "dst": "operator",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "postgres",
+   "dst": "report",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "postgres",
+   "dst": "redis",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "external",
+   "dst": "gateway",
+   "expected": true,
+   "open": true
+  },
+  {
+   "src": "external",
+   "dst": "ingest",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "external",
+   "dst": "operator",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "external",
+   "dst": "report",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "external",
+   "dst": "redis",
+   "expected": false,
+   "open": false
+  },
+  {
+   "src": "external",
+   "dst": "postgres",
+   "expected": false,
+   "open": false
+  }
+ ]
+}

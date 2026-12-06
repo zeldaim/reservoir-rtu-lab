@@ -19,6 +19,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 from collections import Counter
@@ -26,6 +27,7 @@ from typing import List, Literal
 
 from pydantic import BaseModel, Field
 
+log = logging.getLogger("rtu")
 DEFAULT_MODEL = "claude-haiku-5-5"
 KST_OFFSET_S = 9 * 3600
 
@@ -246,7 +248,8 @@ def make_report(events: list[dict], client=None) -> tuple[str, dict]:
             report, engine = fn(), name
             break
         except Exception as e:                                # AI 장애가 관제를 멈추면 안 된다
-            error = f"{type(e).__name__}: {e}"[:200]
+            error = type(e).__name__                         # 응답에는 예외 종류만 - 메시지(내부 주소 · API 오류 본문)는 로그에만 (CWE-209)
+            log.warning("AI 엔진 %s 실패: %s: %s", name, type(e).__name__, str(e).replace("\r", "").replace("\n", " ")[:200])
     if report is None:
         report = rules_report(events)
     report["lcd_line"] = lcd_safe(report.get("lcd_line", ""))
