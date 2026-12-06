@@ -120,9 +120,17 @@ def free_port():
         return s.getsockname()[1]
 
 
+def cluster_secrets() -> dict:
+    """클러스터의 rtu-secrets 에서 시험에 필요한 값만 읽는다 (deploy.py up 으로 올렸든 Terraform 으로 올렸든 같게 동작). 출력하지 않는다."""
+    import base64
+    raw = json.loads(kc("-n", NS, "get", "secret", "rtu-secrets", "-o", "json"))["data"]
+    g = lambda k: base64.b64decode(raw[k]).decode()  # noqa: E731
+    return {"devices": json.loads(g("DEVICES")), "operators": json.loads(g("OPERATORS")), "internal_token": g("INTERNAL_TOKEN")}
+
+
 def e2e():
     from app.security import sign
-    s = load_secrets()
+    s = cluster_secrets()
     dev, op = s["devices"][0], s["operators"][0]
     port = free_port()
     pf = subprocess.Popen(KC + ["-n", NS, "port-forward", "svc/gateway", f"{port}:80"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
