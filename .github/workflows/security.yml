@@ -68,7 +68,10 @@ jobs:
       - name: 취약점 스캔
         run: docker run --rm -v "$PWD/out:/w" "$GRYPE" sbom:/w/sbom.cdx.json -o json > out/vulns.json
       - name: 배포 게이트 (수정 가능한 Critical/High 면 실패)
-        run: python3 supply-chain/gate.py out/vulns.json | tee out/gate.txt
+        # pipefail 이 없으면 파이프 끝의 tee 가 게이트의 실패 코드를 가린다 - 12-01~12-07 동안 게이트가 '차단'을 출력하고도 이 단계는 통과했다
+        run: |
+          set -o pipefail
+          python3 supply-chain/gate.py out/vulns.json | tee out/gate.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
