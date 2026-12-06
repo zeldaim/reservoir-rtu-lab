@@ -346,6 +346,20 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
   ], { x: 0.5, y: 3.2, w: 9.0, h: 1.8, fontSize: 14, paraSpaceAfter: 8 });
 }
 
+// ---- 7k2. 클러스터에서 실제로 돌린 결과 (화면) ----
+{
+  const s = slide("클러스터에서 실제로 돌린 결과", "WSL 의 kind 클러스터(kind-rtu)에서 게이트웨이를 거쳐 6가지를 확인한 터미널 화면입니다 (2026-12-07 다시 실행).");
+  const w = 6.3, h = w * 1150 / 1924;
+  s.addImage({ path: REPO + "k8s_microservices_e2e.png", x: 0.4, y: 1.15, w, h, altText: "kubectl get pods 로 본 파드 11개와 deploy.py e2e 6항목 결과, 모두 통과" });
+  T(s, [
+    { text: "차단이 운전원 화면에 보이기까지 수백 ms (수신 → 버스 → 탐지 → 대응)", options: { bullet: true, breakLine: true } },
+    { text: "같은 요청 40번, 파드 2개: 통과 1번", options: { bullet: true, breakLine: true } },
+    { text: "바깥에서 /internal 은 404", options: { bullet: true, breakLine: true } },
+    { text: "평문 · 인증서 없는 연결은 끊기고 mTLS 만 통과", options: { bullet: true, breakLine: true } },
+    { text: "RESTARTS 2: 앱 파드 8개가 22시간 전 두 번 재시작됨 (원인 미확인)", options: { bullet: true, color: HEX.red } },
+  ], { x: 6.85, y: 1.2, w: 2.75, h: 3.8, fontSize: 12, paraSpaceAfter: 7 });
+}
+
 // ---- 7l. 서비스 사이 mTLS + Terraform ----
 {
   const s = slide("서비스 사이 mTLS 와 Terraform", "각 구간에서 평문 접속과 인증서 없는 TLS 접속이 거부되고 올바른 인증서만 통과하는 것을 operator 파드 안에서 확인했습니다. 다만 CA 가 하나라 어느 서비스 인증서든 서버가 받아들이므로, 누가 누구를 부를 수 있는지는 NetworkPolicy 가 정합니다. Terraform 은 기존 kind 클러스터 안의 리소스만 다루고, state 에 키와 비밀이 들어가 레포에 올리지 않습니다. 상태 저장소는 emptyDir 이라 파드가 죽으면 데이터가 사라지는 실습 구성입니다.");
