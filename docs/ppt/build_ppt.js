@@ -218,22 +218,22 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
 
 // ---- 7f. 실제 공공데이터 시험 ----
 {
-  const s = slide("실제 공공데이터(K-water)로 시험했다", "정수장 36곳의 실제 수질(시간 단위, 9일). 앞 70% 로 학습하고 뒤 30% 로만 평가했습니다. 위조는 규정 범위 안의 크기로 주입한 것이고 실제 공격 데이터가 아닙니다. 센서 분해능 가정을 2배로 하면 pH -0.3 탐지율이 86% 에서 3% 로 떨어집니다.");
+  const s = slide("실제 공공데이터(K-water)로 시험했다", "정수장 36곳의 실제 수질(시간 단위, 15일 · 11-22~12-07). 앞 70% 로 학습하고 뒤 30% 로만 평가했습니다. 위조는 규정 범위 안의 크기로 주입한 것이고 실제 공격 데이터가 아닙니다. 센서 분해능 가정을 2배로 하면 pH -0.3 탐지율이 86% 에서 3% 로 떨어집니다.");
   const hd = (t) => ({ text: t, options: { bold: true, color: "FFFFFF", fill: { color: HEX.teal }, fontSize: 10, valign: "middle", align: "center" } });
   const c = (t, o) => ({ text: t, options: Object.assign({ fontSize: 10, valign: "middle", align: "center" }, o || {}) });
-  const data = [["pH -0.3", "0%", "86%", "92%"], ["pH -0.5", "0%", "97%", "100%"], ["탁도 +0.1", "0%", "92%", "92%"], ["염소 -0.3", "0%", "69%", "75%"], ["염소 -0.5", "6%", "86%", "86%"], ["정상 구간 오탐 (평균)", "0%", "0.05%", "0.05%"]];
-  const rows = data.map((r, i) => r.map((t, j) => c(t, { bold: j === 0 || (j === 2 && i < 5), color: j === 2 && i < 5 ? HEX.teal : (j === 1 && i < 5 ? HEX.red : HEX.ink), fill: { color: i % 2 ? "FFFFFF" : HEX.pale }, align: j === 0 ? "left" : "center" })));
+  const data = [["pH -0.3", "0%", "72%", "78%"], ["pH -0.5", "0%", "94%", "100%"], ["탁도 +0.1", "0%", "94%", "94%"], ["염소 -0.3", "0%", "75%", "78%"], ["염소 -0.5", "0%", "89%", "92%"], ["정상 오탐 평균 (9일 → 15일)", "0%", "0.05→3.7%", "0.05→4.0%"], ["정상 오탐 최악 시설 (15일)", "0%", "49.5%", "55.1%"]];
+  const rows = data.map((r, i) => r.map((t, j) => c(t, { bold: j === 0 || (j === 2 && i < 5) || (i >= 5 && j > 1), color: j === 2 && i < 5 ? HEX.teal : (j === 1 && i < 5 ? HEX.red : (i >= 5 && j > 1 ? HEX.red : HEX.ink)), fill: { color: i % 2 ? "FFFFFF" : HEX.pale }, align: j === 0 ? "left" : "center" })));
   s.addTable([[hd("규정 범위 안의 위조"), hd("고정 임계값 규칙"), hd("시설별 기준선"), hd("센서 간 관계")], ...rows],
-    { x: 0.4, y: 1.15, w: 5.6, colW: [1.9, 1.3, 1.2, 1.2], rowH: 0.36, border: { type: "solid", pt: 0.5, color: "D0D7DE" }, fontFace: "Malgun Gothic", margin: [0.02, 0.08, 0.02, 0.08] });
+    { x: 0.4, y: 1.15, w: 5.6, colW: [1.9, 1.3, 1.2, 1.2], rowH: 0.34, border: { type: "solid", pt: 0.5, color: "D0D7DE" }, fontFace: "Malgun Gothic", margin: [0.02, 0.08, 0.02, 0.08] });
   T(s, [
     { text: "임계값 규칙은 규정 범위 안의 위조를 거의 못 본다", options: { bullet: true, breakLine: true } },
-    { text: "실제 수질은 매우 안정적(pH ±0.01~0.09)이라 시설별 평소 값이 강한 기준", options: { bullet: true, breakLine: true } },
+    { text: "15일로 늘리자 오탐이 무너졌다: 여러 시설 pH 가 며칠에 걸쳐 천천히 내려간 실제 변화(원인 미확인)를 위조와 구분 못 함", options: { bullet: true, breakLine: true } },
     { text: "센서 간 관계는 상관이 약해 기준선보다 나을 게 없었다", options: { bullet: true, breakLine: true } },
     { text: "공개 데이터에는 약품 투입량이 없다", options: { bullet: true } },
   ], { x: 6.2, y: 1.15, w: 3.4, h: 2.6, fontSize: 12, paraSpaceAfter: 6 });
   card(s, 0.4, 3.95, 9.2, 1.2, "caveat-card");
   T(s, "한계 (숨기지 않는다)", { x: 0.55, y: 4.0, w: 3, h: 0.3, fontSize: 12, bold: true, color: HEX.red });
-  T(s, "주입한 위조이지 실제 공격이 아니다 · 9일 · 시간 단위 · 센서 분해능 가정에 크게 의존(가정을 2배로 하면 pH -0.3 탐지율 86% → 3%) · 센서 두 개를 같이 속이면 못 잡는다", { x: 0.55, y: 4.3, w: 8.9, h: 0.8, fontSize: 12, color: HEX.gray });
+  T(s, "주입한 위조이지 실제 공격이 아니다 · 시간 단위 · 9일 때 낮던 오탐은 평온한 구간에서만 맞았다 · 센서 분해능 가정에 크게 의존(9일 기준 가정 2배면 pH -0.3 탐지율 86% → 3%) · 센서 두 개를 같이 속이면 못 잡는다", { x: 0.55, y: 4.3, w: 8.9, h: 0.8, fontSize: 12, color: HEX.gray });
 }
 
 // ---- 7g. MQTT 취약 → 수정 ----
@@ -393,12 +393,12 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
 
 // ---- 9. 공정 관계 ML ----
 {
-  const s = slide("공정 관계: 규칙이 못 잡는 이상", "실제 K-water 하루 수요 모양(120개 탱크, 8일)으로 재시험. 이벤트 탐지율은 우연 경보를 뺀 값, 3 시드 평균, 정상 오탐 0.7%. 이상 종류당 10번이라 소수점 둘째 자리는 의미가 없음.");
+  const s = slide("공정 관계: 규칙이 못 잡는 이상", "실제 K-water 하루 수요 모양(120개 탱크, 15일)으로 재시험. 이벤트 탐지율은 우연 경보를 뺀 값, 3 시드 평균, 정상 오탐 0.8%. 이상 종류당 10번이라 소수점 둘째 자리는 의미가 없음.");
   const labels = ["펌프 약화", "모터 센서 위조", "설정값 조작", "밸브 고장"];
   s.addChart(pres.charts.BAR, [
     { name: "장치 기존 규칙", labels, values: [0, 0, 0, 0.77] },
-    { name: "수위만 보는 ML", labels, values: [0, 0.03, 0.90, 0.13] },
-    { name: "공정 관계 ML", labels, values: [0.77, 0.87, 0.87, 0.20] },
+    { name: "수위만 보는 ML", labels, values: [0, 0.13, 0.80, 0.37] },
+    { name: "공정 관계 ML", labels, values: [0.70, 0.93, 0.77, 0.27] },
   ], {
     x: 0.5, y: 1.2, w: 6.0, h: 3.9, barDir: "col", barGrouping: "clustered", chartColors: [HEX.gray, HEX.mid, HEX.teal],
     showLegend: true, legendPos: "b", legendFontSize: 11, legendFontFace: "+mn-lt", showValue: true, dataLabelFormatCode: "0.00;;;", dataLabelFontSize: 10, dataLabelFontFace: "+mn-lt", dataLabelPosition: "outEnd",
@@ -407,8 +407,8 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
     showTitle: true, title: "탐지율 (우연 보정)", titleFontSize: 12, titleFontFace: "+mn-lt", titleColor: HEX.ink,
   });
   T(s, [
-    { text: "관계가 깨지는 이상(모터 위조, 펌프 약화)은 규칙이 0, 관계 ML이 77~87%", options: { bullet: true, breakLine: true } },
-    { text: "밸브 고장은 규칙이 더 잘 잡음 (0.77 대 0.20): 보완이지 대체가 아님", options: { bullet: true, breakLine: true } },
+    { text: "관계가 깨지는 이상(모터 위조, 펌프 약화)은 규칙이 0, 관계 ML이 70~93%", options: { bullet: true, breakLine: true } },
+    { text: "밸브 고장은 규칙이 더 잘 잡음 (0.77 대 0.27): 보완이지 대체가 아님", options: { bullet: true, breakLine: true } },
     { text: "1시간 간격 실데이터라 하루 수요 주기만 맞춤. 1초 단위 동특성은 검증 못 함", options: { bullet: true } },
   ], { x: 6.7, y: 1.3, w: 2.8, h: 3.6, fontSize: 13, paraSpaceAfter: 8 });
 }

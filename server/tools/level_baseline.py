@@ -55,9 +55,13 @@ def main():
     rates["전체"] = [x for v in list(rates.values()) for x in v]
 
     span = (min(r["ts"] for r in t), max(r["ts"] for r in t))
+    days = (span[1] - span[0]).total_seconds() / 86400
+    prelim = days < 7                                # 1주 미만이면 예비 (예전에는 True 로 고정돼 있어 데이터가 쌓여도 '예비'라고 적었다)
     out = {"source": "K-water 공공데이터 정수지·배수지 수위 (aquaflow-pipeline curated_level)",
-           "period": [str(span[0]), str(span[1])], "rows": len(t), "tanks": len(series),
-           "preliminary": True, "note": "데이터 1주 미만 — 예비 기준선. 1주 이상 쌓이면 다시 계산",
+           "period": [str(span[0]), str(span[1])], "days": round(days, 1), "rows": len(t), "tanks": len(series),
+           "preliminary": prelim,
+           "note": ("데이터 1주 미만 — 예비 기준선. 1주 이상 쌓이면 다시 계산" if prelim else
+                    f"데이터 {days:.0f}일 — 하루 주기는 여러 번 보지만 주간 · 계절 변동은 아직 모른다. 최대값은 소수의 급변(수위가 0 m 로 떨어졌다 돌아오는 값 - 결측 · 점검으로 추정, 확인 안 됨)에 끌려가므로 기준으로는 p99 를 본다"),
            "rate_m_per_h": {}}
     for kd, xs in sorted(rates.items(), key=lambda kv: kv[0] != "전체"):
         out["rate_m_per_h"][kd] = {"n": len(xs), "median": quantile(xs, .5), "p95": quantile(xs, .95),
@@ -65,7 +69,7 @@ def main():
     Path(a.out).mkdir(parents=True, exist_ok=True)
     Path(a.out, "level_baseline.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
 
-    lines = [f"# 수위 정상 변화 속도 기준선 (예비)", "",
+    lines = [f"# 수위 정상 변화 속도 기준선{' (예비)' if out['preliminary'] else ''}", "",
              f"- 데이터: {out['source']}", f"- 기간: {out['period'][0]} ~ {out['period'][1]} · {out['rows']:,}행 · 탱크 {out['tanks']}개",
              f"- {out['note']}", "", "| 종류 | 변화 수 | 중앙값 (cm/h) | p95 | p99 | 최대 |", "|---|---|---|---|---|---|"]
     for kd, s in out["rate_m_per_h"].items():

@@ -53,7 +53,7 @@ def main():
     out = {"source": "K-water 정수지 · 배수지 수위 (aquaflow-data curated_level)", "period": [str(min(r["ts"] for r in rows)), str(max(r["ts"] for r in rows))],
            "tanks_used": used, "samples": len(rates), "interval": "1h", "hourly_demand": [round(float(x), 3) for x in demand],
            "rate_quantiles": {str(q): round(float(np.quantile(rates, q)), 4) for q in (0.5, 0.9, 0.99)},
-           "caveat": "1시간 간격 데이터라 1초 단위 동특성은 검증하지 못한다. 8일치라 주간 · 계절 변동은 모른다."}
+           "caveat": f"1시간 간격 데이터라 1초 단위 동특성은 검증하지 못한다. {(max(r['ts'] for r in rows) - min(r['ts'] for r in rows)).total_seconds() / 86400:.0f}일치라 계절 변동은 모른다."}
     Path(a.out).write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps({k: out[k] for k in ("period", "tanks_used", "samples", "rate_quantiles")}, ensure_ascii=False))
     print("hourly_demand", out["hourly_demand"])
