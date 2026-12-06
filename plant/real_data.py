@@ -24,6 +24,7 @@ class Series:
     use_kind: str
     ts: list[dt.datetime]
     vals: list[tuple[float, float, float]]                  # (pH, 탁도, 염소) 시간순, 결측 없음
+    code: str = ""                                          # 시설 코드 (앞 2자리 = 시도, 시설 간 교차 확인에 씀)
 
     def __len__(self) -> int:
         return len(self.ts)
@@ -35,6 +36,7 @@ class Series:
 def load(path: str | Path) -> dict[tuple[str, str], Series]:
     """CSV -> {(정수장, 용도): Series}. 세 값이 모두 있는 행만 쓰고 시간 순으로 정렬한다."""
     raw: dict[tuple[str, str], list[tuple[dt.datetime, tuple[float, float, float]]]] = {}
+    codes: dict[tuple[str, str], str] = {}
     with open(path, encoding="utf-8", newline="") as f:
         for r in csv.DictReader(f):
             try:
@@ -42,11 +44,13 @@ def load(path: str | Path) -> dict[tuple[str, str], Series]:
                 t = dt.datetime.fromisoformat(r["ts"])
             except (ValueError, KeyError, TypeError):
                 continue                                    # 결측 · 형식 오류는 버린다 (0 으로 채우지 않는다)
-            raw.setdefault((r["plant_name"], r.get("use_kind", "")), []).append((t, v))
+            key = (r["plant_name"], r.get("use_kind", ""))
+            raw.setdefault(key, []).append((t, v))
+            codes.setdefault(key, (r.get("plant_code") or "").strip())
     out = {}
     for k, items in raw.items():
         items.sort(key=lambda x: x[0])
-        out[k] = Series(k[0], k[1], [t for t, _ in items], [v for _, v in items])
+        out[k] = Series(k[0], k[1], [t for t, _ in items], [v for _, v in items], codes.get(k, ""))
     return out
 
 

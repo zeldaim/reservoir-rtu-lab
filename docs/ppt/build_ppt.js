@@ -227,13 +227,13 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
     { x: 0.4, y: 1.15, w: 5.6, colW: [1.9, 1.3, 1.2, 1.2], rowH: 0.34, border: { type: "solid", pt: 0.5, color: "D0D7DE" }, fontFace: "Malgun Gothic", margin: [0.02, 0.08, 0.02, 0.08] });
   T(s, [
     { text: "임계값 규칙은 규정 범위 안의 위조를 거의 못 본다", options: { bullet: true, breakLine: true } },
-    { text: "15일로 늘리자 오탐이 무너졌다: 여러 시설 pH 가 며칠에 걸쳐 천천히 내려간 실제 변화(원인 미확인)를 위조와 구분 못 함", options: { bullet: true, breakLine: true } },
+    { text: "15일: 여러 시설 pH 의 느린 실제 변화(원인 미확인)를 위조와 구분 못 함", options: { bullet: true, breakLine: true } },
     { text: "센서 간 관계는 상관이 약해 기준선보다 나을 게 없었다", options: { bullet: true, breakLine: true } },
-    { text: "공개 데이터에는 약품 투입량이 없다", options: { bullet: true } },
+    { text: "교차 확인: 이웃 2곳이 같이 움직이면 '공통 변화'로 낮춤(끄지 않음) → 최악 49.5% → 29%", options: { bullet: true } },
   ], { x: 6.2, y: 1.15, w: 3.4, h: 2.6, fontSize: 12, paraSpaceAfter: 6 });
   card(s, 0.4, 3.95, 9.2, 1.2, "caveat-card");
   T(s, "한계 (숨기지 않는다)", { x: 0.55, y: 4.0, w: 3, h: 0.3, fontSize: 12, bold: true, color: HEX.red });
-  T(s, "주입한 위조이지 실제 공격이 아니다 · 시간 단위 · 9일 때 낮던 오탐은 평온한 구간에서만 맞았다 · 센서 분해능 가정에 크게 의존(9일 기준 가정 2배면 pH -0.3 탐지율 86% → 3%) · 센서 두 개를 같이 속이면 못 잡는다", { x: 0.55, y: 4.3, w: 8.9, h: 0.8, fontSize: 12, color: HEX.gray });
+  T(s, "주입한 위조이지 실제 공격이 아니다 · 시간 단위 · 9일 때 낮던 오탐은 평온한 구간에서만 맞았다 · 센서 분해능 가정에 크게 의존(9일 기준 가정 2배면 pH -0.3 탐지율 86% → 3%) · 센서 두 개를 같이 속이면 못 잡는다 · 이웃 = 같은 시도(수계 정보 없음, 가정) · 약품 투입량 없음", { x: 0.55, y: 4.3, w: 8.9, h: 0.8, fontSize: 12, color: HEX.gray });
 }
 
 // ---- 7g. MQTT 취약 → 수정 ----
