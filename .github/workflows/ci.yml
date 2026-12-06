@@ -41,5 +41,7 @@ jobs:
         run: python tools/check_locks.py
       - name: 의존성 (하위까지 해시 고정 - 하나라도 다르면 설치 실패, 문서 3.51)
         run: pip install --require-hashes -r requirements-dev.lock
+      - name: 마이크로서비스 매니페스트가 생성기(gen.py)와 같은가 (손으로 고친 YAML 이 정책 표와 어긋나는 것을 막는다)
+        run: python network/k8s/microservices/gen.py --check
       - name: 시험 전체 (건너뛴 묶음이 있어도 실패)
         run: python tools/run_all_tests.py --strict
