@@ -291,6 +291,88 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
   T(s, "로컬 GPU(매일) + GitHub Actions(규칙 기반) · 개발 문서 3.52", { x: 0.35, y: 4.75, w: 9.3, h: 0.35, fontSize: 10, color: HEX.gray });
 }
 
+// ---- 7j. 서버를 서비스 9개로 나누기 (feat/microservices, 문서 3.56) ----
+{
+  const s = slide("서버를 서비스 9개로 나눴다", "한 프로세스였던 서버를 역할별로 나눴습니다. 같은 이미지가 SERVICE_ROLE 로 역할별 경로만 엽니다. 수신 평균 8.0→2.5ms 는 작은 규모의 값이라 성능 보증이 아닙니다. 나누면 장애 지점과 설정이 늘어난다는 값을 치렀고, 그 문제들은 다음 두 슬라이드에 있습니다. 한 PC 의 kind(Calico) 위 실측입니다.");
+  const box = (x, y, w, h, label, fill, fs) => s.addText(label, { shape: pres.ShapeType.roundRect, rectRadius: 0.06, x, y, w, h, fill: { color: fill }, color: "FFFFFF", fontSize: fs || 11, bold: true, align: "center", valign: "middle", fontFace: "Malgun Gothic", margin: 0.03 });
+  const arrow = (x1, y1, x2, y2, color) => s.addShape(pres.ShapeType.line, { x: x1, y: Math.min(y1, y2), w: x2 - x1, h: Math.abs(y2 - y1), flipV: y2 < y1, line: { color: color || HEX.gray, width: 1.5, endArrowType: "triangle" } });
+  const lab = (x, y, w, t) => T(s, t, { x, y, w, h: 0.25, fontSize: 9, color: HEX.gray, align: "center" });
+  // 동기 호출(위): 외부 → gateway → ingest · operator → report
+  box(0.35, 1.5, 1.1, 0.55, "외부\n(터널)", HEX.gray, 10);
+  box(1.85, 1.5, 1.25, 0.55, "gateway\n(nginx)", HEX.deep, 10);
+  box(3.55, 1.15, 1.4, 0.5, "ingest ×2", HEX.teal);
+  box(3.55, 1.95, 1.4, 0.5, "operator", HEX.teal);
+  box(5.4, 1.95, 1.2, 0.5, "report", HEX.teal);
+  arrow(1.45, 1.775, 1.85, 1.775);
+  arrow(3.1, 1.65, 3.55, 1.4);
+  arrow(3.1, 1.9, 3.55, 2.2);
+  arrow(4.95, 2.2, 5.4, 2.2);
+  lab(3.1, 2.55, 3.6, "동기 호출 (서버·클라이언트 모두 인증서)");
+  // 비동기(아래): Redis Streams
+  T(s, "비동기: Redis Streams", { x: 0.35, y: 2.95, w: 3.0, h: 0.28, fontSize: 11, bold: true, color: HEX.teal });
+  box(0.35, 3.3, 1.5, 0.5, "detection ×2", HEX.mid);
+  box(2.75, 3.3, 1.5, 0.5, "response", HEX.mid);
+  box(5.15, 3.3, 1.5, 0.5, "alert", HEX.mid);
+  arrow(1.85, 3.55, 2.75, 3.55);
+  arrow(4.25, 3.55, 5.15, 3.55);
+  lab(1.85, 3.25, 0.9, "detections");
+  lab(4.25, 3.25, 0.9, "alerts");
+  T(s, "ingest 가 events 를 발행 → detection", { x: 0.35, y: 3.85, w: 3.5, h: 0.25, fontSize: 9, color: HEX.gray });
+  // 저장소
+  box(0.35, 4.3, 4.3, 0.55, "Redis · 일련번호·레이트 리밋 공유 + 스트림", HEX.amber, 10);
+  box(4.85, 4.3, 3.0, 0.55, "PostgreSQL · 사건·탐지·대응", HEX.amber, 10);
+  T(s, "모든 서비스 → 저장소: TLS 전용 + 클라이언트 인증서", { x: 0.35, y: 4.9, w: 7.5, h: 0.25, fontSize: 10, color: HEX.red, bold: true });
+  // 오른쪽 설명
+  card(s, 7.0, 1.15, 2.6, 3.0, "why-card");
+  T(s, [
+    { text: "왜", options: { bold: true, color: HEX.teal, breakLine: true } },
+    { text: "일련번호·레이트 리밋이 프로세스 메모리라 워커를 늘리면 재전송 방어가 뚫렸다 (3.47)", options: { breakLine: true } },
+    { text: "결과", options: { bold: true, color: HEX.teal, breakLine: true } },
+    { text: "워커 2개에서 같은 요청: 메모리 2번 통과 → Redis 1번", options: { breakLine: true } },
+    { text: "수신 평균 8.0→2.5ms (작은 규모)", options: {} },
+  ], { x: 7.15, y: 1.25, w: 2.3, h: 2.8, fontSize: 11, paraSpaceAfter: 4 });
+}
+
+// ---- 7k. NetworkPolicy 실측 - 측정이 틀렸던 것까지 ----
+{
+  const s = slide("서비스 사이를 막고 측정했다 - 첫 측정은 틀렸다", "서비스마다 프로브 파드를 두고 54개 경로(출발 10 x 도착 6 서비스 중 자기 자신 제외)를 접속해 봤습니다. 정책이 없을 때 전부 열리는지 먼저 보는 것이 양성 대조입니다. 처음엔 27/54 만 열렸는데, 프로브 파드가 서비스 이름 라벨을 달아 Service 엔드포인트에 섞인 측정 결함이었습니다. 셀렉터를 고쳐 54/54 로 확인했습니다. 두 번째 정정은 허용표에 operator→redis 가 빠진 것인데, 파드가 정책 적용 전에 떠 있어 e2e 가 통과했다가 재시작하자 드러났습니다. 한 PC 의 kind + Calico 실측입니다.");
+  stat(s, 0.5, 1.2, 2.9, "54 → 14", "열린 경로: 정책 없음(양성 대조 54/54) → 적용 후 14개만, 표와 어긋난 것 0", HEX.teal);
+  stat(s, 3.55, 1.2, 2.9, "27 / 54", "처음 측정 결과. 정책이 없는데 절반이 막힘 = 정책이 아니라 측정이 틀렸다는 신호", HEX.red);
+  stat(s, 6.6, 1.2, 2.9, "재시작 후에야", "허용표 누락(operator→redis)은 파드를 다시 띄우자 타임아웃으로 드러났다", HEX.amber);
+  T(s, [
+    { text: "기본 거부 + 서비스마다 받는 곳·거는 곳을 표(FLOWS) 하나에서 생성, CI 가 표와 YAML 의 어긋남을 검사", options: { bullet: true, breakLine: true } },
+    { text: "교훈: 막힘 결과는 양성 대조가 먼저 있어야 믿을 수 있고, 정책 검증은 파드를 재시작한 뒤에 해야 한다", options: { bullet: true, breakLine: true } },
+    { text: "한계: 한 PC(kind + Calico), 소규모 서비스 9개의 측정이다", options: { bullet: true } },
+  ], { x: 0.5, y: 3.2, w: 9.0, h: 1.8, fontSize: 14, paraSpaceAfter: 8 });
+}
+
+// ---- 7l. 서비스 사이 mTLS + Terraform ----
+{
+  const s = slide("서비스 사이 mTLS 와 Terraform", "각 구간에서 평문 접속과 인증서 없는 TLS 접속이 거부되고 올바른 인증서만 통과하는 것을 operator 파드 안에서 확인했습니다. 다만 CA 가 하나라 어느 서비스 인증서든 서버가 받아들이므로, 누가 누구를 부를 수 있는지는 NetworkPolicy 가 정합니다. Terraform 은 기존 kind 클러스터 안의 리소스만 다루고, state 에 키와 비밀이 들어가 레포에 올리지 않습니다. 상태 저장소는 emptyDir 이라 파드가 죽으면 데이터가 사라지는 실습 구성입니다.");
+  const hd = (t) => ({ text: t, options: { bold: true, color: "FFFFFF", fill: { color: HEX.teal }, fontSize: 10, valign: "middle", align: "center" } });
+  const c = (t, o) => ({ text: t, options: Object.assign({ fontSize: 10, valign: "middle", align: "center" }, o || {}) });
+  const good = { color: HEX.teal, bold: true }, warn = { color: HEX.red, bold: true };
+  const data = [
+    [c("gateway → ingest · operator", { align: "left", bold: true }), c("nginx 가 인증서 제시 · 서버 검증, TLS 1.3"), c("TLS 만 받는 서버로 e2e 통과", good)],
+    [c("operator → report", { align: "left", bold: true }), c("mTLS + 내부 토큰(이중)"), c("평문 · 무인증서 거부, mTLS 200", good)],
+    [c("앱·워커 → Redis", { align: "left", bold: true }), c("TLS 전용 포트, 클라이언트 인증서 필수"), c("평문 · 무인증서 거부, mTLS PONG", good)],
+    [c("앱·워커 → Postgres", { align: "left", bold: true }), c("hostssl + 인증서 검증 + 비밀번호, 평문 reject"), c("평문 · 무인증서 거부, mTLS 쿼리", good)],
+    [c("외부 → gateway", { align: "left", bold: true }), c("평문 (터널이 TLS 를 끝냄)"), c("보호하지 않는 구간", warn)],
+  ].map((r, i) => r.map((x) => { x.options.fill = { color: i % 2 ? "FFFFFF" : HEX.pale }; return x; }));
+  s.addTable([[hd("구간"), hd("방식"), hd("음성 시험")], ...data],
+    { x: 0.4, y: 1.1, w: 9.2, colW: [2.5, 3.6, 3.1], rowH: 0.4, border: { type: "solid", pt: 0.5, color: "D0D7DE" }, fontFace: "Malgun Gothic", margin: [0.02, 0.08, 0.02, 0.08] });
+  card(s, 0.5, 3.95, 2.9, 1.2, "stat-card");
+  T(s, "72개", { x: 0.65, y: 4.0, w: 2.6, h: 0.5, fontSize: 22, bold: true, color: HEX.teal, valign: "middle" });
+  T(s, "Terraform 으로 처음부터 만든 리소스, 다시 plan 하면 변경 없음", { x: 0.65, y: 4.52, w: 2.6, h: 0.6, fontSize: 11, color: HEX.gray });
+  card(s, 3.55, 3.95, 5.95, 1.2, "limit-card");
+  T(s, "한계", { x: 3.7, y: 4.0, w: 5.6, h: 0.28, fontSize: 13, bold: true, color: HEX.red });
+  T(s, [
+    { text: "CA 가 하나: 서비스 신원 구분은 NetworkPolicy 몫", options: { bullet: true, breakLine: true } },
+    { text: "저장소는 emptyDir(실습용), 인증서 자동 갱신 없음", options: { bullet: true, breakLine: true } },
+    { text: "Terraform 은 기존 클러스터 안만, state 에 비밀이 들어가 레포 제외", options: { bullet: true } },
+  ], { x: 3.7, y: 4.3, w: 5.6, h: 0.85, fontSize: 11, color: HEX.gray, paraSpaceAfter: 2 });
+}
+
 // ---- 8. ML 접근 ----
 {
   const s = slide("ML은 어디에 쓰나", "핵심 메시지: 규칙과 경쟁하지 않고, 규칙이 못 보는 자리를 채운다. 이기는지 증명하는 것이 목적이 아니다.");
@@ -392,14 +474,14 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
     { text: "구조화 도구 호출이 안정적인 상위 모델 에이전트로 규칙이 무너지는 지점 시험", options: { bullet: true, breakLine: true } },
     { text: "실제 설비 데이터로 정상 기준선 재학습, 서버 탐지에 섀도 모드로 연결", options: { bullet: true, breakLine: true } },
     { text: "독립 두 번째 수위 센서로 상수 편향 위조 교차 확인", options: { bullet: true, breakLine: true } },
-    { text: "mTLS 신원을 테스트베드에 적용, 사이드카 이중화, 공정 ML 점수를 Prometheus 지표로", options: { bullet: true, breakLine: true } },
+    { text: "사이드카 이중화, 공정 ML 점수를 Prometheus 지표로 (서비스 사이 mTLS 는 서버 분리에서 적용)", options: { bullet: true, breakLine: true } },
     { text: "실물 ESP32, 장치까지 Modbus, 실제 방화벽 장비", options: { bullet: true } },
   ], { x: 0.5, y: 1.3, w: 5.2, h: 3.4, fontSize: 15, paraSpaceAfter: 10 });
   card(s, 6.0, 1.3, 3.5, 2.9, "links-card");
   T(s, "자료", { x: 6.2, y: 1.45, w: 3.1, h: 0.4, fontSize: 16, bold: true, color: HEX.teal });
   T(s, [
     { text: "소스: github.com/zeldaim/reservoir-rtu-lab", options: { breakLine: true } },
-    { text: "개발 문서: docs/개발문서_초안.md (3.1~3.39)", options: { breakLine: true } },
+    { text: "개발 문서: docs/개발문서_초안.md (3.1~3.56), docs/마이크로서비스_분리.md", options: { breakLine: true } },
     { text: "생성형 AI: 사고 리포트, 룰 초안 제안, 점검 보고서, 개발 도구(Claude Code)", options: {} },
   ], { x: 6.2, y: 1.95, w: 3.1, h: 2.6, fontSize: 12, color: HEX.gray, paraSpaceAfter: 8 });
 }
