@@ -566,7 +566,7 @@ def _prefill_normal(client, n=5000, seq0=1):
     tel = [{"t": 1, "type": "PLANT_TEL", "detail": "ph=7.20 ntu=0.400 cl=0.80"}] * 50
     for i in range(n // 50):
         st.add_events("site-a", "rtu-a1", seq0 + i, tel)
-    client.app.state.last_seq["rtu-a1"] = seq0 + n // 50 - 1
+    client.app.state.shared.claim_seq("rtu-a1", seq0 + n // 50 - 1)
     return seq0 + n // 50
 
 

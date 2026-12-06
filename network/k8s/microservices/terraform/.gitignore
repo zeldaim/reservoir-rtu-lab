@@ -1,0 +1,7 @@
+# state 에는 개인키 · 토큰 · 비밀번호가 평문으로 들어간다 - 절대 올리지 않는다
+.terraform/
+terraform.tfstate
+terraform.tfstate.*
+*.tfvars
+crash.log
+# 잠금 파일(.terraform.lock.hcl)은 프로바이더 버전 · 해시 고정이라 올린다
