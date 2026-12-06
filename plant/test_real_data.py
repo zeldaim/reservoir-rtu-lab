@@ -9,7 +9,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from plant import monitor, real_data, regmap  # noqa: E402
 from plant.plant_emulator import PlantEmulator  # noqa: E402
-from plant.real_detect import BaselineDetector, CrossPlantCheck, CrossTagDetector, RuleDetector, region_of  # noqa: E402
+from plant.real_detect import BaselineDetector, CrossPlantCheck, CrossTagDetector, RuleDetector, basin_of, region_of  # noqa: E402
 
 
 def make_csv(path, hours=200, plant="가상정수장", seed=1, missing_at=()):
@@ -149,6 +149,12 @@ def test_region_is_the_first_two_digits_of_the_plant_code_and_load_keeps_it(tmp_
     assert s.code == "1"
 
 
+def test_basin_follows_the_kwater_list_and_unknown_plants_get_no_neighbours():
+    assert basin_of("수지정수장") == basin_of("충주정수장") == "한강"           # 같은 수계라도 취수원은 다르다 (대권역 구분)
+    assert basin_of("아산 정수장(생활)") == "금강" and basin_of("구미정수장") == "낙동강" and basin_of("별량정수장") == "영산강"
+    assert basin_of("가상정수장") == ""                                        # 목록에 없으면 이웃 없음 = 기준선 그대로
+
+
 def _region_csv(path, plants, hours=240, shift_from=None, shift=0.0, seed=3):
     """같은 지역(코드 앞 2자리 41) 시설 여러 곳. shift_from 시각부터 지정 시설들의 pH 를 shift 만큼 옮긴다 (공통 원수 변화 흉내)."""
     rng = random.Random(seed)
@@ -166,7 +172,7 @@ def test_evaluate_cross_turns_a_regional_drift_into_common_and_still_sees_coordi
     from plant.real_eval import evaluate_cross
     plants = [("가", True), ("나", True), ("다", True), ("라", False)]
     sm = real_data.load(_region_csv(tmp_path / "r.csv", plants, shift_from=190, shift=-0.4))
-    r = evaluate_cross(sm, min_hours=100)
+    r = evaluate_cross(sm, min_hours=100, group="region")              # 합성 시설은 수계 목록에 없어 시도 코드로 묶는다
     assert r["plants"] == 4 and r["with_peers"] == 4
     assert r["normal"]["baseline_alarm"]["worst"] > 0.2                       # 기준선만 보면 공통 변화로 크게 울린다
     assert r["normal"]["individual"]["worst"] < r["normal"]["baseline_alarm"]["worst"]
@@ -174,7 +180,8 @@ def test_evaluate_cross_turns_a_regional_drift_into_common_and_still_sees_coordi
     # 알려진 약점: 지역 전체가 실제로 움직이는 동안 같은 방향으로 한 곳을 속이면 그것도 공통 변화로 분류된다 (개별 이상 0)
     assert r["single"]["pH -1.0"] < 0.5 and r["coordinated"]["visible"]["pH -1.0"] == 1.0
 
-    calm = evaluate_cross(real_data.load(_region_csv(tmp_path / "c.csv", plants)), min_hours=100)
+    calm = evaluate_cross(real_data.load(_region_csv(tmp_path / "c.csv", plants)), min_hours=100, group="region")
+    assert evaluate_cross(real_data.load(_region_csv(tmp_path / "c.csv", plants)), min_hours=100)["with_peers"] == 0   # 기본(수계)이면 이웃 없음
     assert calm["normal"]["individual"]["worst"] < 0.02
     assert calm["single"]["pH -1.0"] == 1.0                                    # 평온할 때 한 곳만 속이면 개별 이상
     assert calm["coordinated"]["individual"]["pH -1.0"] == 0.0                 # 이웃까지 같이 속이면 개별 이상으로는 못 잡는다 (알려진 약점)
