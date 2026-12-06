@@ -309,18 +309,18 @@ def netpol() -> int:
     bad = []
     rows = []
     for s, v in after.items():
-        for d, opened in v.items():
+        for d, is_open in v.items():
             want = expected(s, d)
-            rows.append({"src": s, "dst": d, "expected": want, "open": opened})
-            if opened != want:
-                bad.append((s, d, want, opened))
+            rows.append({"src": s, "dst": d, "expected": want, "open": is_open})
+            if is_open != want:
+                bad.append((s, d, want, is_open))
     print(f"(2) 정책 적용 뒤: {total}개 경로 중 허용 {allowed_n}개가 기대값, 어긋남 {len(bad)}개")
     for s, d, want, got in bad:
         print(f"    어긋남: {s} → {d} 기대 {'열림' if want else '막힘'} · 실측 {'열림' if got else '막힘'}")
     print("    허용된 호출: " + ", ".join(f"{r['src']}→{r['dst']}" for r in rows if r["open"]))
     ok = ok and not bad
     Path(ROOT / "docs" / "data" / "k8s_microservices_netpol.json").write_text(
-        json.dumps({"paths": total, "baseline_open": opened if False else sum(sum(v.values()) for v in before.values()),
+        json.dumps({"paths": total, "baseline_open": opened,
                     "expected_open": allowed_n, "mismatch": len(bad), "rows": rows}, ensure_ascii=False, indent=1), encoding="utf-8")
     kc("-n", gen.NS, "delete", "pod", "-l", "rtu/probe=1", "--wait=false", check=False)
     kc("delete", "namespace", EXTERNAL_NS, "--wait=false", check=False)
