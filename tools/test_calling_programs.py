@@ -5,6 +5,7 @@
   2) 셸: shell=True, os.system, os.popen, subprocess.getoutput/getstatusoutput                   -> 인자 리스트로 프로그램을 직접 부를 것 (CWE-78)
   3) 받은 문자열을 코드로 실행: eval(), exec()                                                    (CWE-94)
   4) 비밀번호 · 토큰을 명령줄 인자로 넘기기: subprocess 인자 리스트에 이름이 pw · password · token · secret 인 변수  (CWE-214, 프로세스 목록에 보인다)
+     같은 파일 안의 감싸는 함수(def docker(*args): subprocess.run([..., *args]))를 거친 호출도 본다 (2026-12-08, 처음엔 놓쳤다)
 예외가 꼭 필요하면 그 줄에 `# calling-ok: <이유>` 를 단다 (이유 없이 끄지 않게 이유를 필수로).
 """
 from __future__ import annotations
@@ -18,6 +19,7 @@ SKIP_DIRS = {".git", "__pycache__", ".venv", "venv", "node_modules"}
 SQL_CALLS = {"execute", "executemany", "executescript"}
 SHELL_FUNCS = {("os", "system"), ("os", "popen"), ("subprocess", "getoutput"), ("subprocess", "getstatusoutput")}
 SUBPROC_FUNCS = {"run", "call", "check_call", "check_output", "Popen"}
+PASS_THROUGH = {"enumerate", "zip", "sorted", "reversed", "list", "tuple", "iter", "dict", "set"}
 SECRET_NAME = re.compile(r"(^|_)(pw|pwd|passwd|password|token|secret)s?($|_)", re.I)
 
 
@@ -44,6 +46,35 @@ def _names_in(node: ast.AST):
             yield n.attr
 
 
+def _carried_names(node: ast.AST):
+    """식의 값이 그대로 담고 있을 수 있는 이름들. 함수 호출의 '인자'는 따라가지 않는다 -
+    `code = req(url, {"X-Token": token})[0]` 의 code 는 응답 코드지 토큰이 아니다 (12-08 감싸는 함수 검사를 넣으며 생긴 오탐).
+    호출 대상(`pw.items()` 의 pw)은 따라간다."""
+    if isinstance(node, ast.Call):
+        yield from _carried_names(node.func)
+        if isinstance(node.func, ast.Name) and node.func.id in PASS_THROUGH:      # enumerate(pw.items()) 는 값을 그대로 넘긴다
+            for a in node.args:
+                yield from _carried_names(a)
+        return
+    if isinstance(node, ast.Name):
+        yield node.id
+        return
+    if isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+        # 내포 안에서 새로 묶인 이름(`{n: s for n, s in ...}` 의 s)은 바깥 변수가 아니다 - 이름이 같아도 따라가지 않는다
+        bound = {t.id for g in node.generators for t in ast.walk(g.target) if isinstance(t, ast.Name)}
+        for g in node.generators:
+            yield from _carried_names(g.iter)
+        for part in ((node.key, node.value) if isinstance(node, ast.DictComp) else (node.elt,)):
+            yield from (x for x in _carried_names(part) if x not in bound)
+        return
+    if isinstance(node, ast.Attribute):
+        yield node.attr
+    if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Constant) and isinstance(node.slice.value, str):
+        yield node.slice.value                                                      # cfg['token']
+    for child in ast.iter_child_nodes(node):
+        yield from _carried_names(child)
+
+
 def findings(source: str, path: str = "<src>") -> list[str]:
     tree = ast.parse(source, filename=path)
     lines = source.splitlines()
@@ -55,8 +86,20 @@ def findings(source: str, path: str = "<src>") -> list[str]:
         for n in ast.walk(tree):
             src, dst = ((n.iter, n.target) if isinstance(n, ast.For)
                         else (n.value, n.targets[0]) if isinstance(n, ast.Assign) and len(n.targets) == 1 else (None, None))
-            if src is not None and any(SECRET_NAME.search(x) or x in tainted for x in _names_in(src)):
+            if src is not None and any(SECRET_NAME.search(x) or x in tainted for x in _carried_names(src)):
                 tainted |= {t.id for t in ast.walk(dst) if isinstance(t, ast.Name)}
+
+    # 감싸는 함수: *args 를 그대로 subprocess 인자 리스트에 펼쳐 넣는 함수. 이걸 거치면 처음 버전은 못 봤다
+    # (smartgrid/mqtt_security_demo.py 의 docker('run', ..., 'mosquitto_passwd', '-b', ..., u, p) 가 12-08 까지 남아 있었다).
+    wrappers: set[str] = set()
+    for fn in ast.walk(tree):
+        if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) and fn.args.vararg:
+            va = fn.args.vararg.arg
+            for c in ast.walk(fn):
+                if (isinstance(c, ast.Call) and isinstance(c.func, ast.Attribute) and isinstance(c.func.value, ast.Name)
+                        and c.func.value.id == "subprocess" and c.func.attr in SUBPROC_FUNCS and c.args
+                        and va in set(_names_in(c.args[0]))):
+                    wrappers.add(fn.name)
 
     def report(node, msg):
         if "# calling-ok:" not in lines[node.lineno - 1]:
@@ -80,6 +123,10 @@ def findings(source: str, path: str = "<src>") -> list[str]:
             leaked = sorted({n for n in _names_in(node.args[0]) if SECRET_NAME.search(n) or n in tainted})
             if leaked:
                 report(node, f"비밀값 {leaked} 을 명령줄 인자로 넘김 - 프로세스 목록에 보인다. 파일 · 표준입력으로 (CWE-214)")
+        if isinstance(f, ast.Name) and f.id in wrappers and node.args:
+            leaked = sorted({n for a in node.args for n in _names_in(a) if SECRET_NAME.search(n) or n in tainted})
+            if leaked:
+                report(node, f"비밀값 {leaked} 을 {f.id}() 를 거쳐 명령줄 인자로 넘김 - 프로세스 목록에 보인다 (CWE-214)")
     return out
 
 
@@ -96,6 +143,8 @@ def test_detector_catches_each_bad_pattern():
         "subprocess.run(['tool', '-b', user, pw])": "CWE-214",
         "subprocess.run(['curl', '-H', 'Bearer ' + api_token])": "CWE-214",
         "for u, p in pw.items():\n    subprocess.run(['mosquitto_passwd', '-b', 'f', u, p])": "CWE-214",
+        "def docker(*a):\n    subprocess.run(['docker', *a])\nfor u, p in pw.items():\n    docker('run', 'img', 'mosquitto_passwd', '-b', 'f', u, p)": "CWE-214",
+        "x = cfg['token']\nsubprocess.run(['tool', x])": "CWE-214",
     }
     for src, cwe in bad.items():
         got = findings(src)
@@ -109,6 +158,9 @@ def test_detector_passes_the_safe_forms():
         "db.execute(f'SELECT * FROM t')",                                    # 값이 끼어들지 않은 f-string
         "subprocess.run(['nft', '-f', '-'], input=script, check=True)",
         "subprocess.run(['mosquitto_passwd', '-U', '/c/passwd'])",
+        "code = req('u', {'X-Token': token})[0]\nsubprocess.run(['echo', str(code)])",       # 토큰으로 부른 결과(응답 코드)는 비밀이 아니다
+        "s = load_secrets()\nd = {n: s for n, s in svc.items()}\nsubprocess.run(['echo', *d])",             # 내포 안의 s 는 바깥 s 가 아니다
+        "def docker(*a):\n    subprocess.run(['docker', *a])\ndocker('run', 'img', 'mosquitto_passwd', '-U', '/c/passwd')",
         "ast.literal_eval(s)",
         "subprocess.run('make', shell=True)  # calling-ok: 고정 문자열, 시험용",
     ]
