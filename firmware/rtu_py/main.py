@@ -213,6 +213,12 @@ class Rtu(logic.Effects):
     async def run_forever(self):
         self.log("BOOT", "mode net_in_loop" if self.c.NET_IN_LOOP else "mode tasks")
         self.out("시리얼 명령: log = 사고 기록 전체 / stat = 지금 측정값 (10초마다 자동)")
+        warmup = getattr(self.transport, "warmup", None)           # 실제 HTTPS 전송(transport.py)에만 있다
+        if warmup is not None and getattr(self.c, "NET_WARMUP_MS", 0):
+            # 실제 전송이면 제어 작업보다 서버 연결을 먼저 맺는다 (TLS 메모리가 가장 넉넉할 때, transport.warmup).
+            # 그동안 제어는 돌지 않는다 - 펌프 핀은 hal 이 꺼짐(0)으로 시작하므로 넘치는 쪽으로는 가지 않는다.
+            self.out("NET 제어 시작 전에 서버 연결부터 (최대 %d초, 그동안 펌프 꺼짐)" % (self.c.NET_WARMUP_MS // 1000))
+            await warmup(self.c.NET_WARMUP_MS)
         tasks = [self.process_task(), self.input_task(), self.sound_task(), self.sensor_task(), self.env_task(),
                  self.console_task()]
         if self.c.PLANT_SENSORS:
