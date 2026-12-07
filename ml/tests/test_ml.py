@@ -48,6 +48,19 @@ def test_attacks_change_values_as_documented():
     assert n[50:60].std() > 0 and np.all(n[:50] == 0)
 
 
+def test_seed_spread_brackets_every_seed_and_keeps_seed_zero_as_is():
+    tanks = synthetic_tanks()
+    rs = [evaluate.run_eval(tanks, seed=s, folds=3, n_estimators=20) for s in (0, 1)]
+    sp = evaluate.spread(rs)
+    assert sp["seeds"] == [0, 1]
+    for m in evaluate.METHODS:
+        v = sp["false_alarm"][m]
+        assert v["min"] <= v["mean"] <= v["max"]
+        assert v["min"] == min(r["false_alarm"][m]["window_rate"] for r in rs) and v["max"] == max(r["false_alarm"][m]["window_rate"] for r in rs)
+    d = sp["detection"]["freeze"]["rule_freeze"]
+    assert d["min"] <= rs[0]["detection"]["freeze"]["rule_freeze"] <= d["max"]
+
+
 def test_run_eval_on_synthetic_data_is_sane():
     res = evaluate.run_eval(synthetic_tanks(), seed=0, folds=3, n_estimators=30)
     assert res["tanks"] == 24 and res["normal_windows_tested"] > 0
