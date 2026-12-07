@@ -226,6 +226,26 @@ def e2e():
         ok &= (r2.get("redis_mtls") == "True" and r2.get("pg_mtls") == "1"
                and r2.get("redis_plain") not in ("True",) and r2.get("redis_nocert") not in ("True",)
                and r2.get("pg_plain") != "1" and r2.get("pg_nocert") != "1")
+        # ⑦ 호출자 신원(CN) 검사: 같은 CA 의 진짜 인증서라도 허용 호출 표에 없는 서비스면 끊긴다.
+        #    NetworkPolicy 와 떼어 보려고 파드 안 루프백(127.0.0.1)으로 건다 - 루프백은 정책이 적용되지 않는다.
+        #    report 파드의 report 인증서 → report (허용: operator 만), ingest 파드의 ingest 인증서 → ingest (허용: gateway 만)
+        code3 = ("import http.client\n"
+                 "from app import mtls\n"
+                 "def t():\n"
+                 "    ctx=mtls.client_context(); ctx.check_hostname=False\n"
+                 "    try:\n"
+                 "        c=http.client.HTTPSConnection('127.0.0.1',8000,context=ctx,timeout=5); c.request('GET','/healthz'); return c.getresponse().status\n"
+                 "    except Exception as e: return type(e).__name__\n"
+                 "print(t())\n")
+        res7, why = {}, {}
+        for d in ("report", "ingest"):          # 복제본이 여럿이면 같은 파드에서 걸고 그 파드 기록을 본다
+            pod = kc("-n", NS, "get", "pod", "-l", f"{gen.LABEL}={d},app.kubernetes.io/part-of=rtu", "-o", "jsonpath={.items[0].metadata.name}").strip()
+            res7[d] = kc("-n", NS, "exec", pod, "--", "python", "-c", code3).strip()
+            # 다른 이유(포트 · 인증서 파일)로 실패해도 200 이 아니게 되므로, 서버가 CN 때문에 끊었다는 기록까지 확인한다
+            why[d] = f"mtls peer rejected cn={d}" in kc("-n", NS, "logs", pod, "--since=2m")
+        print(f"⑦ 같은 CA 다른 서비스 인증서: report 인증서 → report {res7['report']} · ingest 인증서 → ingest {res7['ingest']} "
+              f"(200 이 아니어야 함, ③ 의 operator → report 는 200) / 서버의 CN 거부 기록: report {why['report']} · ingest {why['ingest']}")
+        ok &= all(v != "200" for v in res7.values()) and all(why.values())
     finally:
         pf.terminate()
     print("결과:", "모두 통과" if ok else "실패 있음")

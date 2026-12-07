@@ -128,21 +128,13 @@ spec:
           image: "rtu-api:dev"
           imagePullPolicy: IfNotPresent
           command:
-            - uvicorn
-            - "app.main:app"
-            - "--host"
-            - 0.0.0.0
-            - "--port"
-            - "8000"
-            - "--proxy-headers"
-            - "--ssl-keyfile"
-            - /tls/tls.key
-            - "--ssl-certfile"
-            - /tls/tls.crt
-            - "--ssl-ca-certs"
-            - /tls/ca.crt
-            - "--ssl-cert-reqs"
-            - "2"
+            - python
+            - "-m"
+            - app.serve
+            - "--tls-dir"
+            - /tls
+            - "--allow"
+            - gateway
           env:
             - name: SERVICE_ROLE
               value: ingest
@@ -249,21 +241,13 @@ spec:
           image: "rtu-api:dev"
           imagePullPolicy: IfNotPresent
           command:
-            - uvicorn
-            - "app.main:app"
-            - "--host"
-            - 0.0.0.0
-            - "--port"
-            - "8000"
-            - "--proxy-headers"
-            - "--ssl-keyfile"
-            - /tls/tls.key
-            - "--ssl-certfile"
-            - /tls/tls.crt
-            - "--ssl-ca-certs"
-            - /tls/ca.crt
-            - "--ssl-cert-reqs"
-            - "2"
+            - python
+            - "-m"
+            - app.serve
+            - "--tls-dir"
+            - /tls
+            - "--allow"
+            - gateway
           env:
             - name: SERVICE_ROLE
               value: operator
@@ -377,21 +361,13 @@ spec:
           image: "rtu-api:dev"
           imagePullPolicy: IfNotPresent
           command:
-            - uvicorn
-            - "app.main:app"
-            - "--host"
-            - 0.0.0.0
-            - "--port"
-            - "8000"
-            - "--proxy-headers"
-            - "--ssl-keyfile"
-            - /tls/tls.key
-            - "--ssl-certfile"
-            - /tls/tls.crt
-            - "--ssl-ca-certs"
-            - /tls/ca.crt
-            - "--ssl-cert-reqs"
-            - "2"
+            - python
+            - "-m"
+            - app.serve
+            - "--tls-dir"
+            - /tls
+            - "--allow"
+            - operator
           env:
             - name: SERVICE_ROLE
               value: report
