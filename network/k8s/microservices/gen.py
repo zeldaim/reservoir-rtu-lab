@@ -17,7 +17,7 @@ sys.path.insert(0, str(HERE.parents[1]))
 import render  # noqa: E402  (to_yaml)
 
 NS = "rtu"
-API_IMG, REDIS_IMG, PG_IMG, NGINX_IMG = "rtu-api:dev", "rtu/redis:8.0.5-alpine", "rtu/postgres:18.1-alpine", "rtu/nginx:1.27-alpine"
+API_IMG, REDIS_IMG, PG_IMG, NGINX_IMG = "rtu-api:dev", "rtu/redis:8.2.12-up", "rtu/postgres:18.7-up", "rtu/nginx:1.29.8-up"   # images/*/Dockerfile (다이제스트 고정 + apk upgrade)
 
 # 서비스 표: 이름 → (종류, 역할/명령, 복제본 수, 서비스 포트)
 SERVICES = {

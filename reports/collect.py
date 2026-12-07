@@ -90,6 +90,12 @@ def collect_ci(b: Bag) -> None:
                 b.add("E-SEC-VULN-FIXABLE-HIGH", "ci", "수정 버전이 있는 Critical/High (배포 게이트 차단 대상)", len(fixable))
             else:
                 b.missing("M-SEC-VULN", "ci", "vulns.json 아티팩트 없음")
+            for g in sorted(Path(d).glob("third-party-*/gate.txt")):       # k8s 외부 이미지 게이트 (예외가 계속 살아 있는지 매일 보이게)
+                img = clean(g.parent.name.removeprefix("third-party-")).upper()
+                gm = re.search(r"차단 사유 (\d+)건 .* 예외 (\d+)건", g.read_text(encoding="utf-8"))
+                if gm:
+                    b.add(f"E-SEC-3P-{img}-BLOCKING", "ci", f"외부 이미지 {img.lower()} 차단 사유", int(gm.group(1)))
+                    b.add(f"E-SEC-3P-{img}-WAIVED", "ci", f"외부 이미지 {img.lower()} 예외로 인정", int(gm.group(2)))
             sbom = Path(d, "supply-chain", "sbom.cdx.json")
             if sbom.exists():
                 b.add("E-SEC-SBOM-COMPONENTS", "ci", "SBOM 구성요소 수", len(json.loads(sbom.read_text(encoding="utf-8")).get("components", [])))

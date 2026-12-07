@@ -39,7 +39,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: gateway
-          image: "rtu/nginx:1.27-alpine"
+          image: "rtu/nginx:1.29.8-up"
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
@@ -733,7 +733,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: redis
-          image: "rtu/redis:8.0.5-alpine"
+          image: "rtu/redis:8.2.12-up"
           imagePullPolicy: IfNotPresent
           command:
             - redis-server
@@ -850,7 +850,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: postgres
-          image: "rtu/postgres:18.1-alpine"
+          image: "rtu/postgres:18.7-up"
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 5432
