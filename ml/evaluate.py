@@ -10,6 +10,10 @@
   4. 시험용 탱크에서 (a) 정상 윈도우가 얼마나 오탐되는지 (b) 조작을 주입했을 때 얼마나 잡는지를 잰다.
   5. 같은 데이터로 단순 규칙(변화량 임계값 · 센서 멈춤)도 잰다 -> ML 이 규칙보다 나은지 정직하게 비교.
 조작은 합성이다(실제 데이터에는 라벨된 공격이 없다). "탐지" = 조작이 시작된 뒤 윈도우 길이(W) 안에 경보가 한 번이라도 울림.
+
+--seeds N (2026-12-07 추가): 탱크를 나누는 방법(시드)을 N 가지로 바꿔 다시 재고 평균 · 최소 · 최대를 같이 남긴다.
+경보 기준이 보정용 탱크 20여 개의 99.9% 분위 = **상위 몇 개 윈도우**로 정해져서, 어느 탱크가 보정에 들어가느냐에 결과가 크게 흔들린다.
+8일 데이터에서 시드 0 의 ML 멈춤 탐지 20% 는 시드 10개 중 최대였고 나머지는 0~7% 였다 (문서 3.16). 한 번 나눈 결과만 보고하면 안 된다.
 """
 import argparse
 import json
@@ -100,6 +104,25 @@ def run_eval(series, seed=0, folds=5, n_estimators=200):
     return res
 
 
+def spread(results):
+    """시드별 run_eval 결과 목록 -> {"seeds": [...], "false_alarm": {방법: {mean, min, max}}, "detection": {조작: {방법: {mean, min, max}}}}."""
+    def agg(vals):
+        return {"mean": float(np.mean(vals)), "min": float(np.min(vals)), "max": float(np.max(vals))}
+    out = {"seeds": [r["seed"] for r in results], "false_alarm": {}, "detection": {}}
+    for m in METHODS:
+        out["false_alarm"][m] = agg([r["false_alarm"][m]["window_rate"] for r in results])
+    for name in results[0]["detection"]:
+        out["detection"][name] = {m: agg([r["detection"][name][m] for r in results]) for m in METHODS}
+    return out
+
+
+def print_spread(sp):
+    print(f"\n시드 {len(sp['seeds'])}개(탱크 나누는 방법) - 평균 [최소~최대]")
+    print("  오탐: " + " · ".join(f"{m} {v['mean']*100:.2f}% [{v['min']*100:.2f}~{v['max']*100:.2f}]" for m, v in sp["false_alarm"].items()))
+    for name, d in sp["detection"].items():
+        print(f"  {name:10s} " + " ".join(f"{m} {v['mean']*100:.0f}%[{v['min']*100:.0f}~{v['max']*100:.0f}]" for m, v in d.items()))
+
+
 def print_table(res):
     print(f"탱크 {res['tanks']}개 · 시험한 정상 윈도우 {res['normal_windows_tested']:,}개 (W={res['window_samples']}, {res['folds']}-겹)")
     print("\n정상에서의 오탐 (낮을수록 좋음)")
@@ -118,10 +141,14 @@ def main():
     ap.add_argument("root", help="aquaflow-data 폴더 (읽기만 한다)")
     ap.add_argument("--out", default=str(Path(__file__).parent / "results" / "metrics.json"))
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--seeds", type=int, default=1, help="탱크 나누는 방법을 seed, seed+1, … 로 N 번 바꿔 범위를 같이 남긴다")
     a = ap.parse_args()
     series = data.load_series(a.root)
     res = run_eval(series, seed=a.seed)
     print_table(res)
+    if a.seeds > 1:
+        res["seed_spread"] = spread([res] + [run_eval(series, seed=a.seed + i) for i in range(1, a.seeds)])
+        print_spread(res["seed_spread"])
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")   # 집계 수치만 (원본 데이터 없음)
