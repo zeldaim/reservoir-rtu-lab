@@ -104,5 +104,357 @@
       "rule_all+ensemble": 0.15666666666666668,
       "n": 300
     }
+  },
+  "seed_spread": {
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "false_alarm": {
+      "ml_iforest": {
+        "mean": 0.010416666666666668,
+        "min": 0.0,
+        "max": 0.020833333333333332
+      },
+      "ml_lof": {
+        "mean": 0.014930555555555555,
+        "min": 0.0,
+        "max": 0.052083333333333336
+      },
+      "ml_ensemble": {
+        "mean": 0.01111111111111111,
+        "min": 0.0,
+        "max": 0.03819444444444445
+      },
+      "rule_write": {
+        "mean": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "rule_addr": {
+        "mean": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "rule_rate": {
+        "mean": 0.006944444444444445,
+        "min": 0.0,
+        "max": 0.03125
+      },
+      "rule_all": {
+        "mean": 0.006944444444444445,
+        "min": 0.0,
+        "max": 0.03125
+      },
+      "rule_all+ensemble": {
+        "mean": 0.016666666666666666,
+        "min": 0.003472222222222222,
+        "max": 0.059027777777777776
+      }
+    },
+    "detection": {
+      "recon_sweep": {
+        "ml_iforest": {
+          "mean": 0.48566666666666664,
+          "min": 0.0,
+          "max": 1.0
+        },
+        "ml_lof": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "ml_ensemble": {
+          "mean": 0.9986666666666666,
+          "min": 0.9866666666666667,
+          "max": 1.0
+        },
+        "rule_write": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "rule_addr": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "rule_rate": {
+          "mean": 0.8923333333333334,
+          "min": 0.8066666666666666,
+          "max": 1.0
+        },
+        "rule_all": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "rule_all+ensemble": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        }
+      },
+      "slow_recon": {
+        "ml_iforest": {
+          "mean": 0.02566666666666667,
+          "min": 0.0,
+          "max": 0.09333333333333334
+        },
+        "ml_lof": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "ml_ensemble": {
+          "mean": 0.9063333333333332,
+          "min": 0.08333333333333333,
+          "max": 1.0
+        },
+        "rule_write": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "rule_addr": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "rule_rate": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "rule_all": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "rule_all+ensemble": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        }
+      },
+      "slow_write": {
+        "ml_iforest": {
+          "mean": 0.07866666666666666,
+          "min": 0.0,
+          "max": 0.7866666666666666
+        },
+        "ml_lof": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "ml_ensemble": {
+          "mean": 0.5276666666666667,
+          "min": 0.0,
+          "max": 0.9466666666666667
+        },
+        "rule_write": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "rule_addr": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "rule_rate": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "rule_all": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "rule_all+ensemble": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        }
+      },
+      "odd_fc": {
+        "ml_iforest": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "ml_lof": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "ml_ensemble": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "rule_write": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "rule_addr": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "rule_rate": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "rule_all": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "rule_all+ensemble": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        }
+      },
+      "flood": {
+        "ml_iforest": {
+          "mean": 0.5826666666666667,
+          "min": 0.0,
+          "max": 1.0
+        },
+        "ml_lof": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "ml_ensemble": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "rule_write": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "rule_addr": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "rule_rate": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "rule_all": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "rule_all+ensemble": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        }
+      },
+      "fast_valid_poll": {
+        "ml_iforest": {
+          "mean": 0.489,
+          "min": 0.0,
+          "max": 1.0
+        },
+        "ml_lof": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "ml_ensemble": {
+          "mean": 0.8526666666666667,
+          "min": 0.0,
+          "max": 1.0
+        },
+        "rule_write": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "rule_addr": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "rule_rate": {
+          "mean": 0.8540000000000001,
+          "min": 0.7033333333333334,
+          "max": 1.0
+        },
+        "rule_all": {
+          "mean": 0.8540000000000001,
+          "min": 0.7033333333333334,
+          "max": 1.0
+        },
+        "rule_all+ensemble": {
+          "mean": 0.9506666666666665,
+          "min": 0.7733333333333333,
+          "max": 1.0
+        }
+      },
+      "irregular_valid_read": {
+        "ml_iforest": {
+          "mean": 0.08366666666666667,
+          "min": 0.023333333333333334,
+          "max": 0.14666666666666667
+        },
+        "ml_lof": {
+          "mean": 0.06233333333333333,
+          "min": 0.01,
+          "max": 0.14
+        },
+        "ml_ensemble": {
+          "mean": 0.07600000000000001,
+          "min": 0.02666666666666667,
+          "max": 0.15666666666666668
+        },
+        "rule_write": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "rule_addr": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "rule_rate": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "rule_all": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "rule_all+ensemble": {
+          "mean": 0.07600000000000001,
+          "min": 0.02666666666666667,
+          "max": 0.15666666666666668
+        }
+      }
+    }
   }
 }

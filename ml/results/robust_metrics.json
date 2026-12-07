@@ -1,25 +1,39 @@
 {
  "synthetic": true,
- "seeds": 3,
+ "seeds": 10,
  "ext_features": true,
  "false_alarm": {
-  "rule": 0.0015432098765432098,
-  "ml_unsup": 0.009259259259259259,
-  "rule+ml": 0.010802469135802469
+  "rule": 0.0023148148148148147,
+  "ml_unsup": 0.015046296296296297,
+  "rule+ml": 0.017361111111111112
+ },
+ "false_alarm_range": {
+  "rule": [
+   0.0,
+   0.006944444444444444
+  ],
+  "ml_unsup": [
+   0.0,
+   0.03009259259259259
+  ],
+  "rule+ml": [
+   0.0,
+   0.034722222222222224
+  ]
  },
  "detection": {
   "recon_sweep": {
    "rule": 1.0,
-   "ml_unsup": 1.0,
-   "ml_sup_unseen": 0.22111111111111112,
+   "ml_unsup": 0.9730000000000001,
+   "ml_sup_unseen": 0.10033333333333334,
    "rule+ml": 1.0,
    "ml_adds_over_rule": 0.0,
    "sup_adds_over_rule": 0.0
   },
   "slow_recon": {
    "rule": 1.0,
-   "ml_unsup": 0.006666666666666667,
-   "ml_sup_unseen": 0.0,
+   "ml_unsup": 0.10133333333333334,
+   "ml_sup_unseen": 0.089,
    "rule+ml": 1.0,
    "ml_adds_over_rule": 0.0,
    "sup_adds_over_rule": 0.0
@@ -27,7 +41,7 @@
   "slow_write": {
    "rule": 1.0,
    "ml_unsup": 0.0,
-   "ml_sup_unseen": 0.0011111111111111111,
+   "ml_sup_unseen": 0.004333333333333333,
    "rule+ml": 1.0,
    "ml_adds_over_rule": 0.0,
    "sup_adds_over_rule": 0.0
@@ -35,34 +49,218 @@
   "odd_fc": {
    "rule": 1.0,
    "ml_unsup": 0.0,
-   "ml_sup_unseen": 0.5744444444444444,
+   "ml_sup_unseen": 0.8666666666666666,
    "rule+ml": 1.0,
    "ml_adds_over_rule": 0.0,
    "sup_adds_over_rule": 0.0
   },
   "flood": {
    "rule": 1.0,
-   "ml_unsup": 0.9988888888888888,
-   "ml_sup_unseen": 0.9988888888888888,
+   "ml_unsup": 0.8736666666666666,
+   "ml_sup_unseen": 0.7366666666666667,
    "rule+ml": 1.0,
    "ml_adds_over_rule": 0.0,
    "sup_adds_over_rule": 0.0
   },
   "fast_valid_poll": {
-   "rule": 0.2811111111111111,
-   "ml_unsup": 0.32555555555555554,
+   "rule": 0.31533333333333335,
+   "ml_unsup": 0.4176666666666667,
    "ml_sup_unseen": 0.0,
-   "rule+ml": 0.45333333333333337,
-   "ml_adds_over_rule": 0.17222222222222225,
+   "rule+ml": 0.537,
+   "ml_adds_over_rule": 0.22166666666666662,
    "sup_adds_over_rule": 0.0
   },
   "irregular_valid_read": {
    "rule": 0.0,
-   "ml_unsup": 0.017777777777777778,
+   "ml_unsup": 0.025,
    "ml_sup_unseen": 0.0,
-   "rule+ml": 0.017777777777777778,
-   "ml_adds_over_rule": 0.017777777777777778,
+   "rule+ml": 0.025,
+   "ml_adds_over_rule": 0.025,
    "sup_adds_over_rule": 0.0
+  }
+ },
+ "detection_range": {
+  "recon_sweep": {
+   "rule": [
+    1.0,
+    1.0
+   ],
+   "ml_unsup": [
+    0.7333333333333333,
+    1.0
+   ],
+   "ml_sup_unseen": [
+    0.0,
+    0.6633333333333333
+   ],
+   "rule+ml": [
+    1.0,
+    1.0
+   ],
+   "ml_adds_over_rule": [
+    0.0,
+    0.0
+   ],
+   "sup_adds_over_rule": [
+    0.0,
+    0.0
+   ]
+  },
+  "slow_recon": {
+   "rule": [
+    1.0,
+    1.0
+   ],
+   "ml_unsup": [
+    0.0,
+    0.68
+   ],
+   "ml_sup_unseen": [
+    0.0,
+    0.89
+   ],
+   "rule+ml": [
+    1.0,
+    1.0
+   ],
+   "ml_adds_over_rule": [
+    0.0,
+    0.0
+   ],
+   "sup_adds_over_rule": [
+    0.0,
+    0.0
+   ]
+  },
+  "slow_write": {
+   "rule": [
+    1.0,
+    1.0
+   ],
+   "ml_unsup": [
+    0.0,
+    0.0
+   ],
+   "ml_sup_unseen": [
+    0.0,
+    0.04
+   ],
+   "rule+ml": [
+    1.0,
+    1.0
+   ],
+   "ml_adds_over_rule": [
+    0.0,
+    0.0
+   ],
+   "sup_adds_over_rule": [
+    0.0,
+    0.0
+   ]
+  },
+  "odd_fc": {
+   "rule": [
+    1.0,
+    1.0
+   ],
+   "ml_unsup": [
+    0.0,
+    0.0
+   ],
+   "ml_sup_unseen": [
+    0.0,
+    0.9966666666666667
+   ],
+   "rule+ml": [
+    1.0,
+    1.0
+   ],
+   "ml_adds_over_rule": [
+    0.0,
+    0.0
+   ],
+   "sup_adds_over_rule": [
+    0.0,
+    0.0
+   ]
+  },
+  "flood": {
+   "rule": [
+    1.0,
+    1.0
+   ],
+   "ml_unsup": [
+    0.0,
+    1.0
+   ],
+   "ml_sup_unseen": [
+    0.0,
+    1.0
+   ],
+   "rule+ml": [
+    1.0,
+    1.0
+   ],
+   "ml_adds_over_rule": [
+    0.0,
+    0.0
+   ],
+   "sup_adds_over_rule": [
+    0.0,
+    0.0
+   ]
+  },
+  "fast_valid_poll": {
+   "rule": [
+    0.04666666666666667,
+    0.7466666666666667
+   ],
+   "ml_unsup": [
+    0.0,
+    1.0
+   ],
+   "ml_sup_unseen": [
+    0.0,
+    0.0
+   ],
+   "rule+ml": [
+    0.04666666666666667,
+    1.0
+   ],
+   "ml_adds_over_rule": [
+    0.0,
+    0.7766666666666666
+   ],
+   "sup_adds_over_rule": [
+    0.0,
+    0.0
+   ]
+  },
+  "irregular_valid_read": {
+   "rule": [
+    0.0,
+    0.0
+   ],
+   "ml_unsup": [
+    0.0033333333333333335,
+    0.08
+   ],
+   "ml_sup_unseen": [
+    0.0,
+    0.0
+   ],
+   "rule+ml": [
+    0.0033333333333333335,
+    0.08
+   ],
+   "ml_adds_over_rule": [
+    0.0033333333333333335,
+    0.08
+   ],
+   "sup_adds_over_rule": [
+    0.0,
+    0.0
+   ]
   }
  }
 }

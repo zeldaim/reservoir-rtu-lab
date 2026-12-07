@@ -82,3 +82,10 @@ def test_personas_normal_stay_in_map_and_read_only():
     for w in wins:
         for t, fc, addr, qty, exc in w:
             assert 0 <= t < sim.WINDOW_S and fc in sim.READ_FCS and 0 <= addr < sim.MAP_SIZE and exc == 0
+
+def test_seed_spread_brackets_each_seed():
+    rs = [evaluate.run_eval(seed=s, n_clients=60, per_client=4, n_attack=40) for s in (0, 1)]
+    sp = evaluate.spread(rs)
+    for m in evaluate.METHODS:
+        v = sp["false_alarm"][m]
+        assert v["min"] == min(r["false_alarm"][m] for r in rs) <= v["mean"] <= v["max"] == max(r["false_alarm"][m] for r in rs)

@@ -117,9 +117,15 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(Path(__file__).resolve().parents[1] / "results" / "traffic_models.json"))
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--seeds", type=int, default=1, help="시드 N 개로 평균 · 최소 · 최대(처음 보는 공격 기준)를 같이 남긴다 (문서 3.18 정정)")
     a = ap.parse_args()
     res = run(a.seed)
     print_table(res)
+    if a.seeds > 1:
+        from traffic.evaluate import spread
+        res["seed_spread"] = sp = spread([res] + [run(a.seed + i) for i in range(1, a.seeds)])
+        for name, d in sp["detection"].items():
+            print(f"  {name:22s} " + " ".join(f"{m} {v['mean']*100:.0f}%[{v['min']*100:.0f}~{v['max']*100:.0f}]" for m, v in d.items()))
     Path(a.out).write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
 
 

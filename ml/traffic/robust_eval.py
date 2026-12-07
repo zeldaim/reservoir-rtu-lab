@@ -115,7 +115,7 @@ def run(seed=0, n_clients=360, per_client=6, n_attack=300, use_ext=True):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--seeds", type=int, default=3)
+    ap.add_argument("--seeds", type=int, default=10)   # 3 → 10 (2026-12-07): 3시드 평균은 운 좋은 시드에 끌려갔다 (문서 3.27 정정)
     ap.add_argument("--out", default=str(Path(__file__).resolve().parents[1] / "results" / "robust_metrics.json"))
     ap.add_argument("--no-ext", action="store_true", help="확장 특징 없이(기본 10개만) - 특징 효과 분리용")
     a = ap.parse_args()
@@ -133,8 +133,13 @@ def main():
         summ[n] = {k: g(k) for k in runs[0]["detection"][n]}
         print(f"{n:20s} {g('rule'):.2f}   {g('ml_unsup'):.2f}     {g('ml_sup_unseen'):.2f}        {g('rule+ml'):.2f}      {g('ml_adds_over_rule'):.2f}")
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+    lo = lambda f: float(np.min([f(r) for r in runs]))
+    hi = lambda f: float(np.max([f(r) for r in runs]))
+    rng_ = {n: {k: [lo(lambda r: r["detection"][n][k]), hi(lambda r: r["detection"][n][k])] for k in runs[0]["detection"][n]} for n in sim.ATTACKS}
     Path(a.out).write_text(json.dumps({"synthetic": True, "seeds": a.seeds, "ext_features": not a.no_ext,
-                                       "false_alarm": {k: mean(lambda r: r["false_alarm"][k]) for k in keys}, "detection": summ},
+                                       "false_alarm": {k: mean(lambda r: r["false_alarm"][k]) for k in keys},
+                                       "false_alarm_range": {k: [lo(lambda r: r["false_alarm"][k]), hi(lambda r: r["false_alarm"][k])] for k in keys},
+                                       "detection": summ, "detection_range": rng_},
                                       ensure_ascii=False, indent=1), encoding="utf-8")
 
 
