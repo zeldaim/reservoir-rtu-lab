@@ -69,3 +69,12 @@ def test_run_eval_on_synthetic_data_is_sane():
     assert res["detection"]["freeze"]["rule_freeze"] == 1.0           # 멈춤 규칙은 합성 데이터에서도 완벽
     assert res["detection"]["jump 0.8"]["rule_season"] > res["false_alarm"]["rule_season"]["window_rate"]   # 큰 조작은 우연보다 더 잡는다
     assert set(res["detection"]) == {n for n, _, _ in attacks.CONFIGS}
+
+
+def test_process_seed_spread_brackets_each_seed():
+    from process import evaluate as pe
+    def run(ev, ch, fa):
+        return {"false_alarm": {"rule": fa}, "detection": {"leak": {"rule": {"event_rate": ev, "chance_event_rate": ch}}}}
+    sp = pe.seed_spread([run(0.9, 0.1, 0.01), run(0.5, 0.0, 0.03), run(None, None, 0.02)], ["rule"])
+    assert sp["detection"]["leak"]["rule"] == [0.0, 0.8]        # None 은 0 으로 (평균 계산과 같게)
+    assert sp["false_alarm"]["rule"] == [0.01, 0.03]

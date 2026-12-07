@@ -3,6 +3,7 @@
 #   bash reports/run_daily.sh
 # 보고서 위치: RTU_REPORT_DIR (기본 ~/rtu_reports, 이 PC 에서는 별도 공개 레포 D:/rtu-reports = github.com/zeldaim/rtu-reports). RTU_REPORT_COMMIT=1 이면 그 폴더가 속한 레포에 커밋 · push. 서버 운영 근거까지 넣으려면 ~/.rtu_reports.env 에
 #   RTU_SERVER_URL=http://127.0.0.1:8090  RTU_OPERATOR_TOKEN=...  RTU_SITE=site-a   (레포에 두지 않는다)
+#   또는 RTU_SERVER=kind - WSL 의 kind 실습 클러스터에서 토큰을 그때그때 읽어 연결한다 (아래 '서버 근거', reports/kind_server.sh)
 # Ollama 가 안 뜨면 규칙 기반 보고서로 그대로 나온다 (보고서가 빠지는 날이 없게).
 set -u
 cd "$(dirname "$0")/.."
@@ -25,8 +26,28 @@ else
   echo "Ollama 를 못 띄움 - 규칙 기반으로 계속"
 fi
 
+# 서버 근거: RTU_SERVER=kind 이면 WSL 의 kind 클러스터(실습) 게이트웨이에 잠깐 연결해서 읽는다 (reports/kind_server.sh).
+# 클러스터가 꺼져 있으면 연결하지 않고, 보고서에는 그대로 '근거 없음(M-SERVER)' 으로 남는다 - 없는 근거를 만들지 않는다.
+PF=
+wslk() { MSYS_NO_PATHCONV=1 lim "$1" wsl -d Ubuntu -u root -e bash "/mnt$(pwd)/reports/kind_server.sh" "${@:2}"; }
+kind_stop() { if [ -n "$PF" ]; then wslk 30 stop; kill "$PF" 2>/dev/null; PF=; fi; true; }
+trap kind_stop EXIT
+if [ "${RTU_SERVER:-}" = kind ] && [ -z "${RTU_SERVER_URL:-}" ]; then
+  step "서버 근거 (kind)"
+  if wslk 30 check; then
+    MSYS_NO_PATHCONV=1 wsl -d Ubuntu -u root -e bash "/mnt$(pwd)/reports/kind_server.sh" forward >/dev/null 2>&1 &
+    PF=$!
+    for _ in $(seq 1 30); do curl -sf --connect-timeout 2 -m 5 "http://127.0.0.1:${RTU_KIND_PORT:-18090}/healthz" >/dev/null && break; sleep 1; done
+    RTU_OPERATOR_TOKEN=$(wslk 30 token 2>/dev/null)          # 변수로만 - 화면 · 로그에 찍지 않는다
+    export RTU_SERVER_URL="http://127.0.0.1:${RTU_KIND_PORT:-18090}" RTU_OPERATOR_TOKEN RTU_SITE=${RTU_SITE:-site-a} RTU_SERVER_KIND="kind 실습 클러스터"
+  else
+    echo "kind 클러스터 · 게이트웨이가 준비되지 않음 - 서버 근거 없이 계속"
+  fi
+fi
+
 step "일일 보고서"
 lim 900 $PY reports/daily.py
+kind_stop
 if [ "$(date +%u)" = 7 ]; then
   step "종합 보고서"
   lim 900 $PY reports/comprehensive.py --from "$(date -d '6 days ago' +%F)"

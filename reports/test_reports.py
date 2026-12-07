@@ -28,6 +28,9 @@ def test_status_rules():
     assert core.status(BASE + [{"id": "M-SERVER", "source": "server", "missing": True, "why": "x"}])[0] == "amber"
     det = {"id": "E-SRV-DET-MODBUS_UNAUTH_WRITE", "source": "server", "label": "탐지", "value": 1}   # 수집기는 탐지 종류 이름을 그대로 쓴다
     assert core.status(BASE + [det])[0] == "red"
+    lab = {"id": "E-SRV-SOURCE", "source": "server", "label": "서버 근거 출처", "value": "kind 실습 클러스터"}
+    lvl, why = core.status(BASE + [det, lab])
+    assert lvl == "amber" and why[0]["evidence"] == ["E-SRV-DET-MODBUS_UNAUTH_WRITE", "E-SRV-SOURCE"]   # 실습 클러스터의 공격은 '주의'
     assert core.status(BASE + ev(NUCLEI_TOTAL=10, NUCLEI_HIGH=0))[0] == "amber"
     assert core.status(BASE + ev(NUCLEI_TOTAL=7, NUCLEI_HIGH=7))[0] == "red"
 

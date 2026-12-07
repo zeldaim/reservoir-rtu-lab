@@ -130,9 +130,24 @@ def main():
         row = {m: {k: mean(lambda r: r["detection"][n][m][k] or 0) for k in ("window_recall", "event_rate", "delay_s", "chance_event_rate")} for m in ms}
         summ[n] = row
         print(f"{n:16s}" + "".join(f"{row[m]['event_rate'] - row[m]['chance_event_rate']:>+7.2f}/{row[m]['window_recall']:<6.2f}" for m in ms))
+    spread = seed_spread(runs, ms)
+    if a.seeds > 1:
+        print("시드별 범위 (우연 보정 이벤트 탐지율 최소~최대):")
+        for n, row in spread["detection"].items():
+            print(f"  {n:16s}" + "".join(f"  {m} {row[m][0]:+.2f}~{row[m][1]:+.2f}" for m in ms))
+        print("  오탐 " + "  ".join(f"{m} {v[0]:.3f}~{v[1]:.3f}" for m, v in spread["false_alarm"].items()))
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps({"synthetic": True, "seeds": a.seeds, "false_alarm": {m: mean(lambda r: r["false_alarm"][m]) for m in ms},
-                                       "detection": summ}, ensure_ascii=False, indent=1), encoding="utf-8")
+                                       "detection": summ, "seed_spread": spread}, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def seed_spread(runs, ms):
+    """시드마다 다른 결과의 [최소, 최대]. 평균만 보면 시드 3개짜리 운(3.16 · 3.18 · 3.27)을 못 알아본다."""
+    def rng(vals):
+        return [float(min(vals)), float(max(vals))]
+    det = {n: {m: rng([(r["detection"][n][m]["event_rate"] or 0) - (r["detection"][n][m]["chance_event_rate"] or 0) for r in runs])
+               for m in ms} for n in runs[0]["detection"]}
+    return {"false_alarm": {m: rng([r["false_alarm"][m] for r in runs]) for m in ms}, "detection": det}
 
 
 if __name__ == "__main__":
