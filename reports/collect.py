@@ -160,6 +160,8 @@ def collect_server(b: Bag) -> None:
     except (urllib.error.URLError, OSError, KeyError, ValueError) as e:
         b.missing("M-SERVER", "server", f"서버를 못 읽음: {e}")
         return
+    if os.environ.get("RTU_SERVER_KIND"):          # run_daily.sh 가 kind 실습 클러스터에 붙었을 때 - 운영 서버와 섞어 읽지 않게 출처를 남긴다
+        b.add("E-SRV-SOURCE", "server", "서버 근거 출처", os.environ["RTU_SERVER_KIND"])
     b.add("E-SRV-EVENTS-24H", "server", "최근 24시간 장치 사건 수 (최근 500건까지)", len(evs))
     b.add("E-SRV-DETECTIONS-24H", "server", "최근 24시간 탐지 수", len(dets))
     for kind, n in sorted(collections.Counter(d.get("kind", "?") for d in dets).items()):

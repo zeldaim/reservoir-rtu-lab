@@ -43,14 +43,18 @@ def status(evidence: list[dict]) -> tuple[str, list[dict]]:
         hit("red", "Nuclei 가 High 이상(인증 우회 등)을 찾았다", "E-NUCLEI-HIGH")
     elif (v("E-NUCLEI-TOTAL") or 0) > 0:
         hit("amber", "Nuclei 발견이 있다 (High 미만)", "E-NUCLEI-TOTAL")
+    lab = "실습" in str(v("E-SRV-SOURCE") or "")      # kind 실습 클러스터: 고위험 탐지는 대개 시연 · 시험 공격이라 '위험' 대신 '주의'
     for e in evidence:
         if e["id"].startswith("E-SRV-DET-") and e["id"][10:] in HIGH_RISK_DETECTIONS and (e.get("value") or 0) > 0:
-            hit("red", f"고위험 탐지 {e['id'][10:]} 가 있었다", e["id"])
+            if lab:
+                hit("amber", f"실습 클러스터에서 고위험 탐지 {e['id'][10:]} (시연 · 시험 공격일 수 있다 - 운영 서버라면 위험)", e["id"], "E-SRV-SOURCE")
+            else:
+                hit("red", f"고위험 탐지 {e['id'][10:]} 가 있었다", e["id"])
     if (v("E-KERNEL-KEV-AFFECTED") or 0) > 0:
         hit("amber", "운영 커널이 실제 악용된 커널 CVE(KEV)에 해당한다", "E-KERNEL-KEV-AFFECTED", "E-KERNEL-VERSION")
     if v("E-CI-TESTS-SKIPPED") not in (None, "없음"):
         hit("amber", "건너뛴 시험 묶음이 있다", "E-CI-TESTS-SKIPPED")
-    if (v("E-SRV-DETECTIONS-24H") or 0) > 0 and not any(o["level"] == "red" and o["why"].startswith("고위험") for o in out):
+    if (v("E-SRV-DETECTIONS-24H") or 0) > 0 and not any("고위험" in o["why"] for o in out):
         hit("amber", "탐지가 있었다 (고위험 종류는 아님)", "E-SRV-DETECTIONS-24H")
     miss = [e["id"] for e in evidence if e.get("missing")]
     if miss:
