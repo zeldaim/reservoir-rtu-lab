@@ -39,7 +39,7 @@ class Effects:
 
 
 # ── 사고 기록 ──────────────────────────────────────────
-MAX_TYPE, MAX_DETAIL = 11, 31      # 서버 저장 크기에 맞춰 자른다 (rtu.ino 의 Event 구조와 같은 크기)
+MAX_TYPE, MAX_DETAIL = 15, 31      # rtu.ino 의 Event 구조(type[16] · detail[32], 끝의 NUL 제외)와 같은 크기. 12-08 까지 11 이라 SENSOR_SUSPECT 가 SENSOR_SUSP 로 잘렸다
 
 
 class EventLog:
