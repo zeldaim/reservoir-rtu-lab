@@ -122,7 +122,8 @@ class HttpsTransport:
             idf = " idf_free=%d idf_largest=%d" % (sum(i[1] for i in info), max(i[2] for i in info))
         except (ImportError, AttributeError, OSError):
             pass
-        self.out("NET TLS 신뢰 인증서=%d 남은메모리=%d%s" % (len(roots), gc.mem_free(), idf))
+        which = "" if self.root_i is None else " (#%d)" % self.root_i     # 0 = WE1, 1 = WR1 (ca_roots.py 순서)
+        self.out("NET TLS 신뢰 인증서=%d%s 남은메모리=%d%s" % (len(roots), which, gc.mem_free(), idf))
         for b64 in roots:                                  # 신뢰 목록 (공개 인증서)
             ctx.load_verify_locations(cadata=binascii.a2b_base64(b64))
         del ca_roots
@@ -135,16 +136,8 @@ class HttpsTransport:
         gc.collect()
         ctx = self._tls_context() if self.tls else None
         gc.collect()
-        try:
-            self.reader, self.writer = await asyncio.wait_for(
-                asyncio.open_connection(self.host, self.port, ssl=ctx, server_hostname=self.host if self.tls else None), 30)
-        except Exception as e:
-            # mbedTLS: "The certificate is not correctly signed by the trusted CA" = 서버가 준 체인이 올린 인증서와 다르다.
-            # 메모리가 모자라 둘 다 올릴 수는 없으니 다음 연결에서는 다른 인증서 하나를 올린다 (WR1 <-> WE1).
-            if self.tls and self.root_i is not None and "signed" in str(e):
-                self.root_i += 1
-                self.out("NET 서버 체인이 올린 신뢰 인증서와 다름 - 다음 연결은 다른 인증서로")
-            raise
+        self.reader, self.writer = await asyncio.wait_for(
+            asyncio.open_connection(self.host, self.port, ssl=ctx, server_hostname=self.host if self.tls else None), 30)
         self.stats.conn_new += 1
         gc.collect()
 
@@ -166,14 +159,10 @@ class HttpsTransport:
         t0 = ticks_ms()
 
         async def attempt():
+            # 연결만 맺으면 인증서 확인이 아직 안 된 상태다 (핸드셰이크는 첫 요청 때) -> /healthz 가 200 이어야 성공.
             while True:
-                try:
-                    if await self.ensure():
-                        await self._connect()
-                        return True
-                except Exception as e:
-                    self.out("NET 부팅 연결 오류 (%s): %s" % (type(e).__name__, e))
-                    self._drop()
+                if await self.ensure() and await self._request("GET", "/healthz") == 200:
+                    return True
                 await sleep_ms(1000)
 
         try:
@@ -202,6 +191,12 @@ class HttpsTransport:
         except Exception as e:
             self.out("NET 연결 오류 %s (%s): %s" % ("새 연결" if fresh else "재사용 연결", type(e).__name__, e))
             self._drop()                                   # 다음에는 새로 맺는다
+            # MicroPython 은 TLS 핸드셰이크(인증서 확인)를 연결 때가 아니라 첫 쓰기 · 읽기 때 한다 -> 그 오류는 여기서 잡힌다.
+            # "The certificate is not correctly signed by the trusted CA" = 서버 체인이 올린 인증서와 다르다.
+            # 메모리가 모자라 둘 다 올릴 수는 없으니 다음 연결에서는 다른 인증서 하나를 올린다 (WE1 <-> WR1).
+            if self.tls and self.root_i is not None and "signed" in str(e):
+                self.root_i += 1
+                self.out("NET 서버 체인이 올린 신뢰 인증서와 다름 - 다음 연결은 다른 인증서로")
             return -1
 
     async def _read_response(self):
