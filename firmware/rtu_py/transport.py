@@ -15,7 +15,7 @@ import gc
 
 import config
 import sign
-from compat import asyncio, sleep_ms, unix_time
+from compat import asyncio, sleep_ms, ticks_diff, ticks_ms, unix_time
 
 NTP_MIN_VALID = 1700000000      # 이 값보다 작으면 시각이 아직 안 맞은 것 (2023-11)
 
@@ -42,6 +42,8 @@ class HttpsTransport:
         self.reader = self.writer = None
         self.seq = 0                 # 첫 시각 맞춤 때 유닉스 초 x 1000 에서 시작 -> 재부팅해도 계속 커진다
         self.wlan = None
+        # 신뢰 인증서를 하나만 올릴 때 그 번호 (None = TLS_ROOTS_MAX 규칙). 서버 체인과 안 맞으면 _connect 가 다음 번호로 바꾼다.
+        self.root_i = getattr(cfg, "TLS_ROOT_FIRST", None)
 
     # ── Wi-Fi + 시각 ──
     async def ensure(self):
@@ -106,9 +108,13 @@ class HttpsTransport:
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         ctx.verify_mode = ssl.CERT_REQUIRED               # 서버 인증서를 반드시 확인한다 (가짜 서버에 사건을 못 보내게)
         roots = ca_roots.CA_ROOTS_B64
-        n_roots = getattr(self.c, "TLS_ROOTS_MAX", 0)       # 0 = 목록 전부. 1 = 첫째(WE1)만 - 이 MicroPython 은 set_ciphers 가 없어 암호를 못 고르므로
-        if n_roots:                                         # 서버가 RSA 체인(WR1)을 주면 검증이 실패한다. 실패하면 오류 문구가 달라서 구분된다.
-            roots = roots[:n_roots]
+        if self.root_i is not None and roots:               # 하나만 올린다 (2개면 X509_ALLOC_FAILED, 2026-12-08 Wokwi 실측)
+            self.root_i %= len(roots)
+            roots = roots[self.root_i:self.root_i + 1]
+        else:
+            n_roots = getattr(self.c, "TLS_ROOTS_MAX", 0)   # 0 = 목록 전부. 1 = 첫째(WE1)만 - 이 MicroPython 은 set_ciphers 가 없어 암호를 못 고르므로
+            if n_roots:                                     # 서버가 RSA 체인(WR1)을 주면 검증이 실패한다. 실패하면 오류 문구가 달라서 구분된다.
+                roots = roots[:n_roots]
         idf = ""
         try:                                                # TLS(mbedTLS)는 파이썬 힙이 아니라 ESP-IDF 힙을 쓴다 - 그쪽 남은 양 (진단용)
             import esp32
@@ -129,8 +135,16 @@ class HttpsTransport:
         gc.collect()
         ctx = self._tls_context() if self.tls else None
         gc.collect()
-        self.reader, self.writer = await asyncio.wait_for(
-            asyncio.open_connection(self.host, self.port, ssl=ctx, server_hostname=self.host if self.tls else None), 30)
+        try:
+            self.reader, self.writer = await asyncio.wait_for(
+                asyncio.open_connection(self.host, self.port, ssl=ctx, server_hostname=self.host if self.tls else None), 30)
+        except Exception as e:
+            # mbedTLS: "The certificate is not correctly signed by the trusted CA" = 서버가 준 체인이 올린 인증서와 다르다.
+            # 메모리가 모자라 둘 다 올릴 수는 없으니 다음 연결에서는 다른 인증서 하나를 올린다 (WR1 <-> WE1).
+            if self.tls and self.root_i is not None and "signed" in str(e):
+                self.root_i += 1
+                self.out("NET 서버 체인이 올린 신뢰 인증서와 다름 - 다음 연결은 다른 인증서로")
+            raise
         self.stats.conn_new += 1
         gc.collect()
 
@@ -143,6 +157,31 @@ class HttpsTransport:
             pass
         self.reader = self.writer = None
         gc.collect()                                       # 닫은 TLS 버퍼를 바로 돌려받는다 (다시 연결할 공간)
+
+    async def warmup(self, timeout_ms):
+        """제어 작업을 시작하기 전에 Wi-Fi · 시각 · TLS 연결을 먼저 맺는다 (main.Rtu.run_forever 가 부른다).
+        왜: TLS 는 ESP-IDF 힙의 연속 공간이 필요한데, 작업들이 돌고 실패한 연결이 쌓이면 그 공간이 쪼개진다
+        (2026-12-08 Wokwi: 가장 큰 연속 공간 32KB -> 29KB -> 25KB). 맺은 연결은 연결 유지 요청으로 계속 쓴다.
+        timeout_ms 안에 못 맺으면 포기하고 False - 그 뒤는 평소처럼 net 작업이 다시 시도한다."""
+        t0 = ticks_ms()
+
+        async def attempt():
+            while True:
+                try:
+                    if await self.ensure():
+                        await self._connect()
+                        return True
+                except Exception as e:
+                    self.out("NET 부팅 연결 오류 (%s): %s" % (type(e).__name__, e))
+                    self._drop()
+                await sleep_ms(1000)
+
+        try:
+            ok = await asyncio.wait_for(attempt(), timeout_ms / 1000)
+        except asyncio.TimeoutError:
+            ok = False
+        self.out("NET 부팅 연결 %s %dms" % ("성공" if ok else "실패 - 제어를 시작하고 평소처럼 다시 시도", ticks_diff(ticks_ms(), t0)))
+        return ok
 
     # ── 요청 한 번 ──
     async def _request(self, method, path, body=None, headers=None):

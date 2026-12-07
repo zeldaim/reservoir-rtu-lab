@@ -117,7 +117,7 @@ def _mpy():
         pytest.skip("mpy-cross 가 없다 (pip install mpy-cross)")
 
 
-@pytest.mark.parametrize("name", ["ecu_secoc.py", "ecu_safety.py", "ecu_selftest.py", "sign.py"])
+@pytest.mark.parametrize("name", ["ecu_secoc.py", "ecu_safety.py", "ecu_selftest.py", "sign.py", "transport.py", "main.py", "config.py"])
 def test_compiles_with_mpy_cross(name, tmp_path):
     mpy = _mpy()
     p = mpy.run(str(FW / name), "-o", str(tmp_path / "x.mpy"), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
