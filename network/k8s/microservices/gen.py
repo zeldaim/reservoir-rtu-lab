@@ -134,6 +134,11 @@ def deployment(name: str, spec: dict, container: dict, volumes: list | None = No
                                            "volumes": volumes or [], **(pod_extra or {})}}}}
 
 
+def callers(name: str) -> list[str]:
+    """허용 호출 표에서 name 으로 오는 서비스 이름들 (= mTLS 서버가 받을 인증서 CN)."""
+    return sorted({src for src, dst, _, _ in FLOWS if dst == name and src in SERVICES})
+
+
 def service(name: str, spec: dict) -> dict:
     # 셀렉터에 part-of 까지 넣는다: 측정용 프로브 파드는 서비스 이름 라벨만 달고(정책 신원을 얻으려고) part-of 는 없어서,
     # 이름 라벨 하나만 보면 아무것도 듣지 않는 프로브가 엔드포인트에 섞여 연결의 절반이 거부된다.
@@ -167,7 +172,8 @@ def manifests() -> list[dict]:
             cmd = (["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"] if k == "api"
                    else ["python", "-m", "app.workers", s["role"]])
             if name in MTLS_SERVERS:
-                cmd += ["--ssl-keyfile", "/tls/tls.key", "--ssl-certfile", "/tls/tls.crt", "--ssl-ca-certs", "/tls/ca.crt", "--ssl-cert-reqs", "2"]
+                # CA 검증 + 호출자 인증서 이름(CN) 검사: 허용 호출 표에서 이 서비스로 오는 출발지만 받는다 (app/peer_check.py)
+                cmd = ["python", "-m", "app.serve", "--tls-dir", "/tls", "--allow", ",".join(callers(name))]
             c = {"name": name, "image": API_IMG, "imagePullPolicy": "IfNotPresent", "command": cmd, "env": app_env(name, s),
                  "securityContext": sec_ctx(1000), "volumeMounts": [tmp],
                  "resources": {"requests": {"cpu": "20m", "memory": "96Mi"}, "limits": {"memory": "384Mi"}}}
