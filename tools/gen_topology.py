@@ -8,7 +8,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 OUT = Path(__file__).resolve().parents[1] / "docs" / "img" / "topology.svg"
-W, H = 1500, 1665
+W, H = 1500, 1965
 C = {"ok": "#1a7f37", "bad": "#cf222e", "off": "#8c959f", "ink": "#1f2328", "zone": "#f6f8fa", "zoneb": "#d0d7de"}
 
 parts: list[str] = []
@@ -52,7 +52,7 @@ zone(1070, 450, 410, 260, "⑥ 정수장 관제 (시뮬레이션 · 이 PC)")
 zone(590, 730, 890, 190, "⑤ 스마트그리드 스택 (Docker Hub: siuj/smartgrid-flask 등 — 인증 없음)", right=True)
 
 # ① ESP32
-box(45, 110, 280, 130, "ESP32 RTU (MicroPython · C++ 원형)", ["asyncio 작업 7개: process · input · sound", "sensor · env · net · console", "사건 기록 · HMAC 서명 · TLS 전송", "Wokwi → 서버 전송 확인은 C++ 만 (3.38)"])
+box(45, 110, 280, 130, "ESP32 RTU (MicroPython · C++ 원형)", ["asyncio 작업 7개: process · input · sound", "sensor · env · net · console", "사건 기록 · HMAC 서명 · TLS 전송", "서버 전송: C++ 확인 · MicroPython 은 11-29 만 (3.38)"])
 box(45, 270, 280, 118, "입력 (센서)", ["초음파=수위 · PIR=침입", "DHT22=설비실 온습도", "LM35(가변저항)=모터 온도 · 버튼 4개", "ADC 3개(가변저항)=pH · 탁도 · 염소 (정수장)"])
 box(45, 400, 280, 100, "출력 (장치)", ["서보 2개=출입문 · 유출 밸브", "LED=유입 펌프 · 부저", "LCD 2줄 · 모터 과열 인터록"])
 box(45, 530, 280, 150, "현장 방어 (장치 안)", ["PIN 레이트 리밋 (60초 5회 → 30초 잠금,", "반복 시 2배, 최대 16배)", "수위 급변 · 넘침 · 고갈 경보", "인증 없는 움직임 = INTRUSION", "서명된 업데이트 적용은 미구현"])
@@ -140,17 +140,33 @@ zone(20, 1335, 1460, 300, "⑨ 탐지 연동 · 공급망 CI (2026-12-04 — Waz
 box(45, 1375, 300, 100, "서버 컨테이너 (③ 과 같은 코드)", ["격리 · 가짜 장치 · 볼륨 없음", "HTTP 요청 20개로 탐지 16종 발생", "DETECTION_LOG → JSON 한 줄"])
 box(400, 1375, 290, 100, "탐지 로그 파일", ["/var/log/rtu/detections.json", "룰 XML 은 rules/catalog.json 에서 생성", "(코드와 어긋나면 시험 실패)"])
 box(745, 1375, 330, 100, "Wazuh 매니저 (Docker 4.9.2 · 4.14.10)", ["localfile 수집 → alerts.json", "로그 19줄 → 알럿 19개 (RTU-001~016 일치)", "wazuh-logtest 샘플 25/25"])
-box(1130, 1375, 330, 100, "알림 전달 · 대시보드", ["Slack(알림봇) · indexer · dashboard", "연결하지 않음"], "off")
+box(1130, 1375, 330, 100, "Slack 알림 (ZenSOC 봇 · 웹훅)", ["레벨 7 이상 알럿 → 메시지 (25 → 23)", "실제 Slack 채널 수신 확인 (12-05)", "indexer · dashboard 는 연결 안 함"])
 arrow([(345, 1425), (400, 1425)], "쓰기", "ok", lx=372, ly=1417)
 arrow([(690, 1425), (745, 1425)], "읽기", "ok", lx=717, ly=1417)
-arrow([(1075, 1425), (1130, 1425)], "", "off")
+arrow([(1075, 1425), (1130, 1425)], "", "ok")
 box(745, 1500, 330, 60, "에이전트 → 매니저 전송", ["별도 에이전트 등록 · 암호화 전송은 안 함"], "off")
 arrow([(910, 1500), (910, 1475)], "", "off")
 box(45, 1500, 640, 110, "GitHub Actions 서명 (cosign keyless · OIDC) — main", ["SBOM · 취약점 결과 · 펌웨어 manifest 를 서명하고 바로 검증 (개인키 없음)", "서명자 신원 = 이 저장소의 security.yml@main · 투명성 로그(Rekor)에 시각이 남음", "장치는 이 서명을 검증하지 않는다 (장치 신뢰 기준 = 펌웨어에 박힌 ECDSA 공개키)"])
 
+# ⑩ 쿠버네티스 마이크로서비스 · ⑪ OPNsense 실측 (2026-12-05~08 추가: 문서 3.56 · network/opnsense/RESULT.md). 자세한 그림 = topology_k8s.svg
+zone(20, 1665, 900, 265, "⑩ 마이크로서비스 분리 (WSL kind-rtu · Calico — 한 PC 안의 클러스터, ③ 과 같은 코드)")
+zone(940, 1665, 540, 265, "⑪ 망분리 실측 (Hyper-V · OPNsense 26.7 VM)")
+box(45, 1705, 190, 82, "gateway (nginx)", ["유일한 입구 :8080", "/internal 은 404"])
+box(265, 1705, 190, 82, "ingest ×2 · operator", ["mTLS + 호출자 CN 확인", "(gateway 인증서만, 12-08)"])
+box(485, 1705, 190, 82, "report", ["mTLS · CN = operator 만", "+ 내부 토큰"])
+box(705, 1705, 190, 82, "탐지 · 대응 · 알림 워커", ["detection ×2 · response · alert", "Redis Streams 로 이어짐"])
+arrow([(235, 1746), (265, 1746)])
+arrow([(455, 1746), (485, 1746)])
+box(45, 1810, 850, 100, "공유 저장소 + 망 정책 (자세한 그림: docs/img/topology_k8s.png)", ["Redis (TLS 전용 포트 · 클라이언트 인증서) · PostgreSQL (hostssl + clientcert) — 모두 mTLS",
+    "NetworkPolicy 기본 거부: 정책 없음 54/54 열림(양성 대조) → 허용 14개만 · 어긋남 0 · Terraform 72개 리소스",
+    "한계: 운영 환경 아님 · 저장소 구간은 CN 확인 없이 CA 검증만"])
+box(965, 1705, 490, 82, "OPNsense 26.7 VM", ["IT 10.20.0.1 · OT 10.10.0.1 · DMZ 10.30.0.1", "규칙 = network/policy.json 에서 생성 (API)"])
+box(965, 1810, 490, 100, "probe VM (Alpine) 로 실측", ["규칙 전 양성 대조: IT→OT 3건이 열려 있었음", "규칙 후 10경로 10/10 일치 (허용 4 · 차단 6)", "한계: 구역당 IP 여러 개를 probe 한 대에 단 시험"])
+arrow([(1210, 1787), (1210, 1810)], "", "ok", both=True)
+
 # 제목 · 범례 · 정직한 표시
 header = (f'<text x="20" y="34" font-size="22" font-weight="800" fill="{C["ink"]}">무인 배수지 RTU 보안 관제 — 인프라 토폴로지</text>'
-          f'<text x="20" y="56" font-size="13" fill="#57606a">실제로 만들고 실행해 본 구성만 그림. 모든 구간이 이 PC 안(127.0.0.1)이거나 Wokwi 시뮬레이터 — 실제 시설 아님. 2026-12-04 (⑦ 필드버스 · ⑧ C 안전 라이브러리 · ⑨ 탐지 연동 · 공급망 CI 추가)</text>')
+          f'<text x="20" y="56" font-size="13" fill="#57606a">실제로 만들고 실행해 본 구성만 그림. 모든 구간이 이 PC 안(127.0.0.1)이거나 Wokwi 시뮬레이터 — 실제 시설 아님. 2026-12-08 갱신 (⑩ 쿠버네티스 마이크로서비스 · ⑪ OPNsense 실측 · Slack 알림 · 장치 전송 상태)</text>')
 legend = (f'<g transform="translate(20,{H - 14})"><line x1="0" y1="-4" x2="40" y2="-4" stroke="{C["ok"]}" stroke-width="2.2"/><text x="48" y="0" font-size="12" fill="#57606a">인증 · 서명 있음</text>'
           f'<line x1="170" y1="-4" x2="210" y2="-4" stroke="{C["bad"]}" stroke-width="2.2" stroke-dasharray="8 6"/><text x="218" y="0" font-size="12" fill="#57606a">인증 없음 (공격 표면)</text>'
           f'<line x1="370" y1="-4" x2="410" y2="-4" stroke="{C["off"]}" stroke-width="2.2" stroke-dasharray="8 6"/><text x="418" y="0" font-size="12" fill="#57606a">미연결 · 미구현</text></g>')
