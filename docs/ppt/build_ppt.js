@@ -17,6 +17,8 @@ pres.theme = { headFontFace: THEME.headFontFace, bodyFontFace: THEME.bodyFontFac
 pres.title = "무인 배수지 원격감시 장치(RTU) - 포트폴리오";
 const C = pres.SchemeColor;
 const REPO = "D:/reservoir-rtu-lab/docs/img/";
+// 자동 시험 수: GitHub Actions tests 워크플로의 묶음별 합계 (run_all_tests.py --strict). 바뀌면 여기만 고친다
+const CI_TOTAL = 812, CI_RUN = "8d8884d";
 
 // ---- 레이아웃 ----
 pres.defineSlideMaster({
@@ -348,27 +350,24 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
 
 // ---- 7k2. 클러스터에서 실제로 돌린 결과 (화면) ----
 {
-  const s = slide("클러스터에서 실제로 돌린 결과", "WSL 의 kind 클러스터(kind-rtu)에서 게이트웨이를 거쳐 6가지를 확인한 터미널 화면입니다 (2026-12-07 다시 실행).");
-  const w = 6.3, h = w * 1150 / 1924;
-  s.addImage({ path: REPO + "k8s_microservices_e2e.png", x: 0.4, y: 1.15, w, h, altText: "kubectl get pods 로 본 파드 11개와 deploy.py e2e 6항목 결과, 모두 통과" });
+  const s = slide("클러스터에서 실제로 돌린 결과", "WSL 의 kind 클러스터(kind-rtu)에서 게이트웨이를 거쳐 7가지를 확인한 터미널 화면입니다 (2026-12-08 실행). 터미널 출력을 글자 그대로 옮겨 찍은 것입니다. 노란 줄 7번은 12-08 에 더한 호출자 신원 검사입니다. alert 파드의 재시작 2번은 파드를 한꺼번에 다시 띄울 때 DB 보다 먼저 떠서 접속 시간 초과로 죽은 것입니다.");
+  const w = 9.2, h = w * 628 / 1600;
+  s.addImage({ path: REPO + "k8s_microservices_e2e.png", x: 0.4, y: 1.05, w, h, altText: "kubectl get pods 로 본 파드 11개와 deploy.py e2e 7항목 결과, 모두 통과" });
   T(s, [
-    { text: "차단이 운전원 화면에 보이기까지 수백 ms (수신 → 버스 → 탐지 → 대응)", options: { bullet: true, breakLine: true } },
-    { text: "같은 요청 40번, 파드 2개: 통과 1번", options: { bullet: true, breakLine: true } },
-    { text: "바깥에서 /internal 은 404", options: { bullet: true, breakLine: true } },
-    { text: "평문 · 인증서 없는 연결은 끊기고 mTLS 만 통과", options: { bullet: true, breakLine: true } },
-    { text: "RESTARTS 2: 앱 파드 8개가 22시간 전 두 번 재시작됨 (원인 미확인)", options: { bullet: true, color: HEX.red } },
-  ], { x: 6.85, y: 1.2, w: 2.75, h: 3.8, fontSize: 12, paraSpaceAfter: 7 });
+    { text: "① 차단이 운전원 화면에 보이기까지 127ms  ② 같은 요청 40번 → 통과 1번  ④ 바깥에서 /internal 은 404", options: { breakLine: true } },
+    { text: "⑤⑥ 평문 · 인증서 없는 연결은 끊김   ⑦ 같은 CA 라도 허용 표에 없는 서비스 인증서는 끊김 (서버 기록으로 확인)", options: { color: HEX.teal, bold: true } },
+  ], { x: 0.4, y: 4.75, w: 9.2, h: 0.6, fontSize: 11, paraSpaceAfter: 3 });
 }
 
 // ---- 7l. 서비스 사이 mTLS + Terraform ----
 {
-  const s = slide("서비스 사이 mTLS 와 Terraform", "각 구간에서 평문 접속과 인증서 없는 TLS 접속이 거부되고 올바른 인증서만 통과하는 것을 operator 파드 안에서 확인했습니다. 다만 CA 가 하나라 어느 서비스 인증서든 서버가 받아들이므로, 누가 누구를 부를 수 있는지는 NetworkPolicy 가 정합니다. Terraform 은 기존 kind 클러스터 안의 리소스만 다루고, state 에 키와 비밀이 들어가 레포에 올리지 않습니다. 상태 저장소는 emptyDir 이라 파드가 죽으면 데이터가 사라지는 실습 구성입니다.");
+  const s = slide("서비스 사이 mTLS 와 Terraform", "각 구간에서 평문 접속과 인증서 없는 TLS 접속이 거부되고 올바른 인증서만 통과하는 것을 operator 파드 안에서 확인했습니다. 처음에는 CA 가 하나라 같은 CA 의 어느 서비스 인증서든 받아들였습니다. 12-08 에 받는 쪽이 호출자 인증서 이름(CN)을 허용 호출 표와 비교하게 했습니다 - 망 정책과 같은 표에서 만듭니다. 저장소(Redis · Postgres) 구간은 아직 CA 만 봅니다. Terraform 은 기존 kind 클러스터 안의 리소스만 다루고, state 에 키와 비밀이 들어가 레포에 올리지 않습니다. 상태 저장소는 emptyDir 이라 파드가 죽으면 데이터가 사라지는 실습 구성입니다.");
   const hd = (t) => ({ text: t, options: { bold: true, color: "FFFFFF", fill: { color: HEX.teal }, fontSize: 10, valign: "middle", align: "center" } });
   const c = (t, o) => ({ text: t, options: Object.assign({ fontSize: 10, valign: "middle", align: "center" }, o || {}) });
   const good = { color: HEX.teal, bold: true }, warn = { color: HEX.red, bold: true };
   const data = [
     [c("gateway → ingest · operator", { align: "left", bold: true }), c("nginx 가 인증서 제시 · 서버 검증, TLS 1.3"), c("TLS 만 받는 서버로 e2e 통과", good)],
-    [c("operator → report", { align: "left", bold: true }), c("mTLS + 내부 토큰(이중)"), c("평문 · 무인증서 거부, mTLS 200", good)],
+    [c("operator → report", { align: "left", bold: true }), c("mTLS + 호출자 CN 검사 + 내부 토큰"), c("평문 · 무인증서 · 다른 서비스 인증서 거부", good)],
     [c("앱·워커 → Redis", { align: "left", bold: true }), c("TLS 전용 포트, 클라이언트 인증서 필수"), c("평문 · 무인증서 거부, mTLS PONG", good)],
     [c("앱·워커 → Postgres", { align: "left", bold: true }), c("hostssl + 인증서 검증 + 비밀번호, 평문 reject"), c("평문 · 무인증서 거부, mTLS 쿼리", good)],
     [c("외부 → gateway", { align: "left", bold: true }), c("평문 (터널이 TLS 를 끝냄)"), c("보호하지 않는 구간", warn)],
@@ -381,7 +380,7 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
   card(s, 3.55, 3.95, 5.95, 1.2, "limit-card");
   T(s, "한계", { x: 3.7, y: 4.0, w: 5.6, h: 0.28, fontSize: 13, bold: true, color: HEX.red });
   T(s, [
-    { text: "CA 가 하나: 서비스 신원 구분은 NetworkPolicy 몫", options: { bullet: true, breakLine: true } },
+    { text: "CA 가 하나(키가 새면 아무 이름 발급), 저장소 구간은 CN 검사 없음", options: { bullet: true, breakLine: true } },
     { text: "저장소는 emptyDir(실습용), 인증서 자동 갱신 없음", options: { bullet: true, breakLine: true } },
     { text: "Terraform 은 기존 클러스터 안만, state 에 비밀이 들어가 레포 제외", options: { bullet: true } },
   ], { x: 3.7, y: 4.3, w: 5.6, h: 0.85, fontSize: 11, color: HEX.gray, paraSpaceAfter: 2 });
@@ -450,15 +449,32 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
   ], { x: 6.7, y: 1.3, w: 2.8, h: 3.6, fontSize: 13, paraSpaceAfter: 8 });
 }
 
+// ---- 10b. 스스로 찾아 고친 오류 (12-07 ~ 12-08) ----
+{
+  const s = slide("다시 재 보고 찾은 오류 - 고친 것", "결과가 좋게 나온 것도 다시 의심했습니다. 네 가지 모두 '통과'로 보이던 것이 실제로는 틀렸던 경우입니다. 각각 고치기 전에 실패하는 시험을 먼저 만들어 확인했습니다. 자세한 것은 개발 문서 3.16 · 3.50 · 3.46 · 3.15 끝의 정정 항목에 있습니다.");
+  const items = [
+    ["ML 결과가 운이었다", "8일 데이터 ML 의 센서 멈춤 탐지 21% 는 탱크 분할 하나(시드 0)의 값. 시드 10개로는 대부분 0~2% → 평가를 여러 시드 범위로 바꿈 (3.16 · 3.18)"],
+    ["CI 게이트가 막지 않았다", "출력을 tee 로 받으며 pipefail 이 없어 '차단'을 출력해도 단계는 통과 (12-01 ~ 12-07). 고친 뒤 실제로 막힘을 확인 (3.50)"],
+    ["검사기의 사각지대", "비밀번호 명령줄 전달 검사가 감싸는 함수(docker(*args))를 못 봐 데모 1곳이 남아 있었다. 검사기를 고치자 그 줄을 잡음 (3.46)"],
+    ["시험이 버그를 굳혔다", "MicroPython 펌웨어가 SENSOR_SUSPECT 를 11자로 잘라 보냈고, 기존 시험이 그 11 을 정답으로 고정. 두 펌웨어 크기를 서로 대조하는 시험 추가 (3.15)"],
+  ];
+  items.forEach((it, i) => {
+    const y = 1.15 + i * 0.95;
+    card(s, 0.5, y, 9.0, 0.85, "fix-row");
+    T(s, it[0], { x: 0.7, y, w: 2.3, h: 0.85, fontSize: 14, bold: true, color: HEX.red, valign: "middle" });
+    T(s, it[1], { x: 3.05, y, w: 6.3, h: 0.85, fontSize: 11.5, valign: "middle" });
+  });
+}
+
 // ---- 11. 공급망 · 안전성 ----
 {
-  const s = slide("공급망과 안전성", "시험은 2026-11-29 기준 전부 통과.");
+  const s = slide("공급망과 안전성", `자동 시험 수는 GitHub Actions 의 main ${CI_RUN} 실행 기준(16묶음 전부 통과). 외부 이미지 게이트는 12-07, 취약점 DB 날짜에 따라 결과가 바뀔 수 있어 게이트 출력에 DB 시각을 남깁니다. postgres 의 gosu 35건은 이 배포에서 실행되지 않는다는 근거로 예외 처리했고 2027-03-07 에 만료됩니다.`);
   stat(s, 0.5, 1.3, 2.9, "SBOM · 서명", "펌웨어 SBOM, 빌드 서명, 서명된 업데이트만 적용", HEX.teal);
-  stat(s, 3.55, 1.3, 2.9, "High 3건 → 0", "취약점 스캔이 찾은 starlette 3건을 fastapi 업그레이드로 제거", HEX.amber);
-  stat(s, 6.6, 1.3, 2.9, "208개", "자동 시험 통과: 서버 60 · Modbus 계열(게이트웨이 · 사이드카 · 화면) 50 · 펌웨어 98", HEX.teal);
+  stat(s, 3.55, 1.3, 2.9, "외부 이미지 게이트", "redis · nginx: 수정 가능한 Critical/High 50 · 121건 → 0. postgres 35건(gosu)은 근거 · 만료일 있는 예외", HEX.amber);
+  stat(s, 6.6, 1.3, 2.9, `${CI_TOTAL}개`, "자동 시험 통과 (CI 16묶음: 펌웨어 · 서버 · Modbus · 정수장 · ML · 필드버스 · 공급망 …)", HEX.teal);
   T(s, [
     { text: "통신이 끊기고 서버가 죽고 센서가 위조돼도 로컬 인터록이 유지되는지 시험", options: { bullet: true, breakLine: true } },
-    { text: "서버는 이미지·의존성 다이제스트 고정, cosign 서명, 스캔 결과로 배포를 막는 게이트", options: { bullet: true } },
+    { text: "서버 · 외부 이미지: 다이제스트 고정, SBOM, 취약점 게이트로 배포를 막음, cosign 서명", options: { bullet: true } },
   ], { x: 0.5, y: 3.25, w: 9.0, h: 1.5, fontSize: 15, paraSpaceAfter: 8 });
 }
 
@@ -471,7 +487,7 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
     ["소형 에이전트", "로컬 모델 2종만 쓸 만했다(Mistral 제외). 더 영리한 에이전트의 위장은 시험하지 않았다"],
     ["오탐", "두 층을 합치면 사람 오탐 10%. 그래서 이상탐지는 경고 전용"],
     ["사이드카 우회", "RTU 를 방화벽이 직접 열면 우회된다. mTLS 신원은 프록시 단독 시험까지"],
-    ["오류도 기록", "비교군의 가짜 401, 내가 깨뜨린 에뮬레이터 인자를 찾아 고치고 다시 평가"],
+    ["오류도 기록", "가짜 401 · 시드 운 · 막지 않던 게이트 · 시험이 굳힌 버그를 찾아 고치고 다시 측정 (앞 슬라이드)"],
   ];
   items.forEach((it, i) => {
     const y = 1.15 + i * 0.66;
@@ -488,14 +504,15 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
     { text: "구조화 도구 호출이 안정적인 상위 모델 에이전트로 규칙이 무너지는 지점 시험", options: { bullet: true, breakLine: true } },
     { text: "실제 설비 데이터로 정상 기준선 재학습, 서버 탐지에 섀도 모드로 연결", options: { bullet: true, breakLine: true } },
     { text: "독립 두 번째 수위 센서로 상수 편향 위조 교차 확인", options: { bullet: true, breakLine: true } },
-    { text: "사이드카 이중화, 공정 ML 점수를 Prometheus 지표로 (서비스 사이 mTLS 는 서버 분리에서 적용)", options: { bullet: true, breakLine: true } },
+    { text: "사이드카 이중화, 공정 ML 점수를 Prometheus 지표로", options: { bullet: true, breakLine: true } },
+    { text: "서비스 신원: 저장소 구간도 인증서 이름으로, 인증서 자동 갱신 · 폐기", options: { bullet: true, breakLine: true } },
     { text: "실물 ESP32, 장치까지 Modbus, 실제 방화벽 장비", options: { bullet: true } },
-  ], { x: 0.5, y: 1.3, w: 5.2, h: 3.4, fontSize: 15, paraSpaceAfter: 10 });
+  ], { x: 0.5, y: 1.3, w: 5.2, h: 3.6, fontSize: 14, paraSpaceAfter: 8 });
   card(s, 6.0, 1.3, 3.5, 2.9, "links-card");
   T(s, "자료", { x: 6.2, y: 1.45, w: 3.1, h: 0.4, fontSize: 16, bold: true, color: HEX.teal });
   T(s, [
     { text: "소스: github.com/zeldaim/reservoir-rtu-lab", options: { breakLine: true } },
-    { text: "개발 문서: docs/개발문서_초안.md (3.1~3.56), docs/마이크로서비스_분리.md", options: { breakLine: true } },
+    { text: "개발 문서: docs/개발문서_초안.md (3.1~3.56, 부록 F 핵심 코드 48곳), docs/마이크로서비스_분리.md", options: { breakLine: true } },
     { text: "생성형 AI: 사고 리포트, 룰 초안 제안, 점검 보고서, 개발 도구(Claude Code)", options: {} },
   ], { x: 6.2, y: 1.95, w: 3.1, h: 2.6, fontSize: 12, color: HEX.gray, paraSpaceAfter: 8 });
 }
