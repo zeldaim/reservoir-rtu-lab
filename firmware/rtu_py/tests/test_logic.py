@@ -212,6 +212,13 @@ def test_event_log_ring_buffer_format_and_truncation():
         log.add(61000 + i, "FAIL", "%d/5 in 60s" % i)
     assert len(log.items) == 3 and log.items[0][2] == "1/5 in 60s"           # 가장 오래된 것부터 버림
     ev = log.add(0, "VERY_LONG_TYPE_NAME", "x" * 80)
-    assert len(ev[1]) == 11 and len(ev[2]) == 31
+    assert len(ev[1]) == 15 and len(ev[2]) == 31        # rtu.ino type[16] · detail[32] (12-08 전에는 11 을 고정해 잘림 버그까지 시험이 굳혔다)
     lines = log.dump_lines()
     assert lines[0] == "=== 사고 기록 3건 ===" and lines[-1].startswith("T+00:00  VERY_LONG_")
+
+
+def test_event_log_keeps_longest_event_type_whole():
+    """사건 종류는 15자까지 그대로 (rtu.ino type[16] 과 같음). 12-08 까지 11자로 잘라 SENSOR_SUSPECT 가 SENSOR_SUSP 로 서버에 갔다."""
+    log = logic.EventLog(out=lambda *_: None)
+    ev = log.add(1000, "SENSOR_SUSPECT", "x" * 40)
+    assert ev[1] == "SENSOR_SUSPECT" and len(ev[2]) == logic.MAX_DETAIL

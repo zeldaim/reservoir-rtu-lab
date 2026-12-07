@@ -158,7 +158,7 @@ class Rtu(logic.Effects):
             await sleep_ms(100)
 
     async def env_task(self):
-        # DHT 는 마이크로초 단위 타이밍으로 읽어서 읽는 동안 짧게 멈춘다. 그래서 읽기 주기를 길게(2초) 잡는다.
+        # DHT 는 마이크로초 단위 타이밍으로 읽어서 읽는 동안 짧게 멈춘다. 그래서 읽기 주기를 길게(config.ENV_READ_MS, 지금 30초) 잡는다.
         while True:
             try:
                 t, h = self.hal.dht_read()

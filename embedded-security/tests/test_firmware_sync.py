@@ -39,6 +39,11 @@ def test_pin_ack_and_event_type_buffer_are_wired():
     assert re.search(r'logEvent\("OPEN", "pin ok"\);\s*\n#if USE_ECU_CORE\s*\n\s*ackRequested = true;', text)     # PIN 이 맞으면 위조 의심 래치 해제 요청
     assert "struct Event { uint32_t ms; char type[16];" in text                                                    # SENSOR_SUSPECT(14자)가 안 잘린다
     assert len("SENSOR_SUSPECT") < 16
+    # MicroPython 판도 같은 크기로 자른다 (12-08 까지 11 이라 SENSOR_SUSPECT 가 SENSOR_SUSP 로 잘려 서버에 갔다 - 이 시험이 없어서 못 봤다)
+    py = (INO.parents[1] / "rtu_py" / "logic.py").read_text(encoding="utf-8")
+    m = re.search(r"^MAX_TYPE, MAX_DETAIL = (\d+), (\d+)", py, re.M)
+    n = re.search(r"struct Event \{ uint32_t ms; char type\[(\d+)\]; char detail\[(\d+)\]; \}", text)
+    assert m and n and (int(m[1]), int(m[2])) == (int(n[1]) - 1, int(n[2]) - 1), (m and m.groups(), n and n.groups())
     # 래치를 푸는 요청 플래그를 processTask 가 처리하고, sg_t 는 processTask 만 만진다
     assert text.count("sg_step(") == 1 and text.count("sg_operator_ack(") == 1 and "guardSg" in text
 
