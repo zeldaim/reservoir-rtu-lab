@@ -103,6 +103,16 @@ def run_eval(seed=0, n_clients=240, per_client=6, n_attack=300):
             "alert_quantile": Q_ALERT, "false_alarm": fa, "detection": de}
 
 
+def spread(results):
+    """시드별 run_eval 결과 -> 평균 · 최소 · 최대 (2026-12-07). 보정 정상이 288개 안팎이라 99.9% 속도 문턱이 사실상 최대값 하나로
+    정해져 시드마다 크게 흔들린다 - 시드 0 한 번의 결과만 쓰면 안 된다 (문서 3.18 정정)."""
+    agg = lambda v: {"mean": float(np.mean(v)), "min": float(np.min(v)), "max": float(np.max(v))}
+    ms = list(results[0]["false_alarm"])
+    return {"seeds": [r["seed"] for r in results],
+            "false_alarm": {m: agg([r["false_alarm"][m] for r in results]) for m in ms},
+            "detection": {a: {m: agg([r["detection"][a][m] for r in results]) for m in ms} for a in results[0]["detection"]}}
+
+
 def print_table(res):
     print(f"정상 시험 윈도우 {res['normal_test_windows']}개 · 윈도우 {res['window_s']:.0f}초 · 합성 트래픽")
     print("\n정상 오탐률 (낮을수록 좋음)")
@@ -118,9 +128,16 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(Path(__file__).resolve().parents[1] / "results" / "traffic_metrics.json"))
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--seeds", type=int, default=1, help="시드를 seed, seed+1, … 로 N 번 바꿔 평균 · 최소 · 최대를 같이 남긴다")
     a = ap.parse_args()
     res = run_eval(a.seed)
     print_table(res)
+    if a.seeds > 1:
+        res["seed_spread"] = sp = spread([res] + [run_eval(a.seed + i) for i in range(1, a.seeds)])
+        print(f"\n시드 {a.seeds}개 - 평균 [최소~최대]")
+        for name, d in sp["detection"].items():
+            print(f"  {name:22s} 규칙 전체 {d['rule_all']['mean']*100:.0f}% [{d['rule_all']['min']*100:.0f}~{d['rule_all']['max']*100:.0f}] · "
+                  f"규칙+앙상블 {d['rule_all+ensemble']['mean']*100:.0f}% [{d['rule_all+ensemble']['min']*100:.0f}~{d['rule_all+ensemble']['max']*100:.0f}]")
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
