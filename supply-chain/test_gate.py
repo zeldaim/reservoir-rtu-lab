@@ -31,3 +31,38 @@ def test_committed_server_scan_passes_default_and_fails_strict():
     data = json.load(open(p, encoding="utf-8"))
     assert gate.decide(data)["allow"] is True                        # 파이썬 의존성의 수정 가능한 High 는 0건 (3.11 에서 fastapi 를 올려 없앴다)
     assert gate.decide(data, strict=True)["allow"] is False          # 베이스 이미지의 수정 불가 High 가 있다 - 숨기지 않는다
+
+
+def loc(match, path):
+    match["artifact"]["locations"] = [{"path": path}]
+    return match
+
+
+W = [{"image": "rtu/postgres", "package": "stdlib", "path": "/usr/local/bin/gosu", "reason": "닿지 않음", "expires": "2027-03-07"}]
+
+
+def test_location_waiver_only_covers_that_package_at_that_path():
+    import datetime
+    ws = gate.active_waivers(W, "rtu/postgres", datetime.date(2026, 12, 7))
+    data = {"matches": [loc(m("CVE-G1", "High", "fixed", "stdlib", "go1.24.6"), "/usr/local/bin/gosu"),
+                        loc(m("CVE-G1", "High", "fixed", "stdlib", "go1.24.6"), "/usr/local/bin/other"),     # 같은 CVE, 다른 바이너리 -> 막는다
+                        loc(m("CVE-S", "High", "fixed", "libssl3", "3.5.9"), "/lib/apk/db/installed")]}
+    r = gate.decide(data, waivers=ws)
+    assert r["allow"] is False and [b["package"] for b in r["blocking"]] == ["stdlib go1.24.6", "libssl3 3.5.9"]
+    assert len(r["waived"]) == 1 and r["waived"][0]["reason"] == "닿지 않음"
+
+
+def test_waiver_expires_and_is_scoped_to_its_image():
+    import datetime
+    import pytest
+    assert gate.active_waivers(W, "rtu/postgres", datetime.date(2027, 3, 8)) == []        # 만료 뒤에는 다시 막는다
+    assert gate.active_waivers(W, "rtu/redis", datetime.date(2026, 12, 7)) == []          # 다른 이미지에는 안 걸린다
+    with pytest.raises(ValueError):
+        gate.active_waivers([{"package": "x", "path": "/x"}], "rtu/postgres")              # 이유 · 만료일 없는 예외는 받지 않는다
+
+
+def test_committed_waiver_file_is_valid():
+    p = Path(__file__).resolve().parent / "waivers.json"
+    for w in json.loads(p.read_text(encoding="utf-8")):
+        assert gate.active_waivers([w], w.get("image", ""), __import__("datetime").date.fromisoformat(w["reviewed"])) == [w]
+

@@ -1,6 +1,8 @@
 # 보안 파이프라인 (문서 3.50) - API-BOM · SBOM · 취약점 게이트 · 커널(Falco 룰 · KEV 커널 CVE) → 보고서 한 장.
 #   api-bom       코드에서 API 목록을 만들어 커밋본과 비교(드리프트) · 인증 분류 없는 새 API 면 실패 · CycloneDX 1.6 스키마 검증
 #   supply-chain  서버 이미지 빌드 → SBOM(syft) → 취약점(grype) → 배포 게이트(supply-chain/gate.py: 수정 가능한 Critical/High 면 차단)
+#   third-party   k8s 배포의 외부 이미지(redis · postgres · nginx 파생본, network/k8s/microservices/images) 각각 같은 SBOM → 취약점 → 게이트
+#                 (예외는 supply-chain/waivers.json: 패키지 + 위치 + 이유 + 만료일). 결과는 SARIF 로 Security 탭에도 올린다(push · 주간만)
 #   kernel        Falco 룰 검증 · 운영 호스트 커널(tools/kernel/target_kernel.txt)이 CISA KEV 커널 CVE 에 해당하는지 (경고만, 막지 않음)
 #   report        위 결과를 docs 형식의 Markdown 한 장으로 (작업 요약 + 아티팩트)
 # 도구 이미지 · 액션은 다이제스트 · 커밋 SHA 로 고정. 주 1회 다시 돈다 (취약점 DB · KEV 목록이 바뀌므로).
@@ -66,7 +68,7 @@ jobs:
           mkdir -p out
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$SYFT" docker:rtu-server:ci -o cyclonedx-json > out/sbom.cdx.json
       - name: 취약점 스캔
-        run: docker run --rm -v "$PWD/out:/w" "$GRYPE" sbom:/w/sbom.cdx.json -o json > out/vulns.json
+        run: docker run --rm -v "$PWD/out:/w" "$GRYPE" sbom:/w/sbom.cdx.json -o json=/w/vulns.json -o sarif=/w/vulns.sarif
       - name: 배포 게이트 (수정 가능한 Critical/High 면 실패)
         # pipefail 이 없으면 파이프 끝의 tee 가 게이트의 실패 코드를 가린다 - 12-01~12-07 동안 게이트가 '차단'을 출력하고도 이 단계는 통과했다
         run: |
@@ -77,6 +79,54 @@ jobs:
         with:
           name: supply-chain
           path: out/
+      - name: Security 탭에 올리기 (SARIF)
+        # PR(특히 Dependabot)은 security-events 쓰기 권한이 없어 올리지 않는다 - 게이트 판정은 위 단계가 PR 에서도 한다
+        if: always() && github.event_name != 'pull_request' && hashFiles('out/vulns.sarif') != ''
+        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+        with:
+          sarif_file: out/vulns.sarif
+          category: grype-rtu-server
+    permissions:
+      contents: read
+      security-events: write
+
+  third-party:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [redis, postgres, nginx]
+    env:
+      IMAGE: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 파생 이미지 빌드 (다이제스트 고정 + apk upgrade)
+        run: docker build --pull -t "rtu/$IMAGE:ci" "network/k8s/microservices/images/$IMAGE"
+      - name: SBOM · 취약점 스캔
+        run: |
+          mkdir -p out
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$SYFT" "docker:rtu/$IMAGE:ci" -o cyclonedx-json > out/sbom.cdx.json
+          docker run --rm -v "$PWD/out:/w" "$GRYPE" sbom:/w/sbom.cdx.json -o json=/w/vulns.json -o sarif=/w/vulns.sarif
+      - name: 배포 게이트 (예외 파일 적용 · 취약점 DB 시각 기록)
+        run: |
+          set -o pipefail
+          python3 supply-chain/gate.py out/vulns.json --waivers supply-chain/waivers.json --image "rtu/$IMAGE" | tee out/gate.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: third-party-${{ matrix.image }}
+          path: out/
+      - name: Security 탭에 올리기 (SARIF)
+        if: always() && github.event_name != 'pull_request' && hashFiles('out/vulns.sarif') != ''
+        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+        with:
+          sarif_file: out/vulns.sarif
+          category: grype-${{ matrix.image }}
 
   kernel:
     runs-on: ubuntu-24.04
