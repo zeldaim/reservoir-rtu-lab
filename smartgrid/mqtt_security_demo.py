@@ -159,8 +159,15 @@ def main() -> int:
         shutil.copy(HERE / "mosquitto.conf", anon_dir / "mosquitto.conf")
         shutil.copy(HERE / "mosquitto_secure.conf", sec_dir / "mosquitto.conf")
         shutil.copy(HERE / "mosquitto_acl", sec_dir / "acl")
-        for i, (u, p) in enumerate(pw.items()):
-            docker("run", "--rm", "-v", f"{sec_dir}:/c", IMAGE, "mosquitto_passwd", "-b", *(["-c"] if i == 0 else []), "/c/passwd", u, p)
+        # 비밀번호를 명령줄(-b)에 싣지 않는다 - 프로세스 목록에 보인다(CWE-214, 3.46 · mqtt_pki.py 와 같은 방식).
+        # 평문 passwd 를 임시 폴더에 쓰고 `mosquitto_passwd -U` 로 그 자리에서 해시한 뒤, 모든 줄이 해시인지 확인한다.
+        passwd = sec_dir / "passwd"
+        passwd.write_text("".join(f"{u}:{p}\n" for u, p in pw.items()), encoding="utf-8")
+        docker("run", "--rm", "-v", f"{sec_dir}:/c", IMAGE, "mosquitto_passwd", "-U", "/c/passwd")
+        hashed = passwd.read_text(encoding="utf-8").splitlines()
+        if len(hashed) != len(pw) or not all(l.split(":", 1)[-1].startswith("$") for l in hashed):
+            passwd.unlink(missing_ok=True)
+            raise RuntimeError("mosquitto_passwd -U 결과가 해시가 아니다 (평문 passwd 는 지웠다)")
 
         print("== 단계 A: 인증 없는 브로커 (기존 mosquitto.conf)")
         start_broker(names[0], 18830, anon_dir)
