@@ -535,7 +535,7 @@ def main():
     REC = evidence.Recorder(sh, api, hmi, rtu_local_read, SITE)
     t_start = time.time()
     # 순서: 허용된 출발지의 야간 명령(3·4)을 안전 모드 시험(2 · 7)보다 먼저 - 7 의 쓰기 시도도 같은 탐지를 만들어 10분 중복 제거에 가려지기 때문
-    # 12-08 추가(P · T · F1 · F2)는 각자 release() 로 시작한다. P 는 s2 앞 - s2 의 공격자 읽기가 같은 탐지를 10분 중복 제거에 묻기 때문
+    # 12-08 추가(P · T · F1 · F2 · 2차 C1 · I)는 각자 release() 로 시작한다. P 는 s2 앞 - s2 의 공격자 읽기가 같은 탐지를 10분 중복 제거에 묻기 때문
     # 12-08 2차: C1(S1 위조) · I(S4 주입) 추가. C1 과 F1 은 같은 창 키(rtu X)의 공정 탐지를 내므로 사이에 1분 넘게 다른 시나리오를 둔다
     results = [s0_baseline(), s1_discovery(), s3_s4_command_tamper(), c1_spoof(), p_polling(), s2_register_tamper(), s7_failsafe(),
                t_threshold_bypass(), i_injection(), f_sensor_stuck(), c_comm(), s5_alerts(), s8_report(), e_lateral(), e_replay(), e_firmware(), e_gate()]

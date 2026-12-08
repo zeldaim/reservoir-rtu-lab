@@ -34,9 +34,11 @@ docker compose -f testbed/docker-compose.yml down -v
 | `rtu_emulator/` | 가상 RTU - 펌웨어와 **같은 `logic.py`** + 탱크 물리 모델 + Modbus TCP 서버(입력 · 코일 · 홀딩 레지스터) + 서버 보고 + 안전 모드 수신. 의도적으로 인증이 없다 |
 | `router/rules.nft` | 정적 방화벽 규칙 (기본 거부, 허용 통로 2개) |
 | `router/fw.py` | 서버의 차단 목록을 방화벽 집합에 반영 (자동 대응의 패킷 수준 집행) |
-| `router/ids.py` | 네트워크 센서 - 원시 패킷에서 Modbus 쓰기 · 포트 스캔 · IT→OT 이동 시도를 서버에 보고, Wazuh 용 JSON 로그도 남김 |
-| `scenarios/attack.py` | 공격 도구 (nmap · pymodbus · 재전송) |
-| `scenarios/run_scenarios.py` | 시나리오 실행기 - 증거와 시간을 `docs/data/testbed_scenarios.json` 에 저장 |
+| `router/ids.py` | 네트워크 센서 - 원시 패킷에서 Modbus 쓰기 · 포트 스캔 · IT→OT 이동 시도 · 비정상 폴링 · 응답 지연/무응답 · 물질수지 · 예측 모델 불일치 · 형식 위반을 서버에 보고, Wazuh 용 JSON 로그와 Modbus pcap 도 남김 |
+| `scenarios/attack.py` | 공격 도구 (nmap · pymodbus · 고속 폴링 · 형식 위반 프레임 · 재전송) |
+| `scenarios/run_scenarios.py` | 시나리오 실행기 (17단계) - 증거와 시간을 `docs/data/testbed_scenarios.json` 에 저장 |
+| `scenarios/evidence.py` | 시나리오 S1~S6 증거 묶음(`docs/data/evidence/S*.json` · `S*.pcap`) · 통합 사고 타임라인 `timeline.md` |
+| `scenarios/measure.py` | 반복 측정 (라운드마다 새로 띄움 · 정상 운전 오탐 · 탐지/대응/복구 시간) → `docs/data/measure_summary.md` |
 | `docker-compose.yml` · `Dockerfile` | 망 3개 + 컨테이너 7개 |
 
 ## 두 노트북으로 옮기기 (확장 가이드 - 아직 실행해 보지 않았다)
@@ -47,7 +49,7 @@ docker compose -f testbed/docker-compose.yml down -v
 **격리된 두 대의 노트북 안에서만 한다. 학교 · 회사 · 공용 와이파이에는 스캔하지 않는다.**
 
 ## 한계 (솔직하게)
-- 한 PC 의 도커 위다. 방화벽은 **진짜 방화벽 장비(OPNsense 등)가 아니라 리눅스 라우터 컨테이너의 nftables** 다. OpenPLC · Node-RED · Wazuh · Kali 는 쓰지 않았다(SCADA 는 우리 최소 화면, 탐지는 서버 규칙, 공격은 nmap + 자작 스크립트).
+- 한 PC 의 도커 위다. 방화벽은 **진짜 방화벽 장비(OPNsense 등)가 아니라 리눅스 라우터 컨테이너의 nftables** 다. OpenPLC · Node-RED · Kali 는 쓰지 않았다(SCADA 는 우리 최소 화면, 탐지는 서버 규칙, 공격은 nmap + 자작 스크립트). Wazuh 는 이 테스트베드에 붙이지 않고, 테스트베드가 쓴 로그를 실제 매니저의 `wazuh-logtest` 에 넣어 확인했다(12-08).
 - 서버 컨테이너는 기존 이미지에 `ip` 명령이 없어 기본 경로를 지우지 못했다(나머지 컨테이너는 인터넷으로 나가는 길이 없는 것을 확인).
-- RTU 에뮬레이터의 물리 모델은 단순하다(탱크 + 1차 지연 모터). 실제 설비 동역학이 아니다.
+- RTU 에뮬레이터의 물리 모델은 단순하다(탱크 물질수지 · 펌프 곡선 · 토리첼리 밸브 · 1차 지연 모터, 값은 가정). 실제 설비 동역학이 아니다.
 - 센서는 IPv4 TCP 만 본다. 정상 흉내 공격(허용 출발지 · 정상 속도)은 못 잡는다 - 시나리오 3 · 4 가 보여 주듯 이 경우 단서는 **데이터 무결성(SCADA 값 ↔ 장치 상태)과 운전 시간**뿐이다.

@@ -80,3 +80,22 @@ RTU_OPERATOR_TOKEN=<운전원 토큰> python server/tools/detections_exporter.py
 ```
 
 ![Grafana 대시보드](img/grafana_dashboard.png)
+
+## 7. 도커 테스트베드 - 장애 · 공격 시나리오 · 증거 · 반복 측정 · Wazuh (2026-12-08)
+
+```
+python testbed/scenarios/run_scenarios.py                      # 새로 띄워 17단계 (약 2분) → docs/data/testbed_scenarios.json
+                                                               #   + 시나리오 S1~S6 증거 docs/data/evidence/S*.json · S*.pcap · timeline.md
+python testbed/scenarios/measure.py --rounds 5 --soak 120      # 라운드마다 새로 띄움 (약 20분) → docs/data/measure_summary.md
+docker compose -f testbed/docker-compose.yml down -v           # 끝나면 꼭 내린다
+```
+증거 확인: `sha256sum docs/data/evidence/S1.pcap` 이 `S1.json` 의 `pcap.sha256` 과 같아야 한다.
+
+실제 Wazuh 매니저로 룰 확인 (도커 이미지 약 3GB, 매니저가 뜨는 데 약 1분 30초):
+```
+docker exec otlab-router-1 cat /var/log/ot-ids/events.json > ids.json      # 테스트베드가 떠 있을 때
+docker exec otlab-server-1 cat /tmp/detections.json > det.json
+WAZUH_IMG=zensoc/wazuh-manager:4.14.10 python tools/wazuh_logtest.py ids.json det.json
+```
+기대: `불일치 없음`. 12-08 에 쓴 실제 로그는 `wazuh/samples/testbed_real_*_2026-12-08.json` 에 있다 (그 파일을 인자로 줘도 된다).
+절차 · 복구는 `docs/런북_장애_공격.md`, 숫자 해석은 개발 문서 3.58.
