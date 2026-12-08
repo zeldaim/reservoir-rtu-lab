@@ -207,11 +207,26 @@ class Sensor:
             return []
         tank = physics.Tank(TANK_CM, seg[0][1])
 
-        def rate(x):                                                # 그 표본 시점의 예측 변화율 (cm / 공정초)
-            tank.level = x[1]
-            return (tank.pump_flow(x[5]) - tank.valve_flow(x[4]) - physics.DEMAND_MEAN) * CM_PER_LPS
-        pred = sum((rate(a) + rate(b)) / 2 * (b[0] - a[0]) * self.scale for a, b in zip(seg, seg[1:]))
-        res = act - pred
+        def rate(level, valve, pump):                               # 그 표본 시점의 예측 변화율 (cm / 공정초)
+            tank.level = level
+            return (tank.pump_flow(pump) - tank.valve_flow(valve) - physics.DEMAND_MEAN) * CM_PER_LPS
+        # 코일 · 레지스터 어긋남 (12-08 시연 녹화에서 발견): SCADA 는 코일(FC01)을 먼저, 수위(FC04)를 나중에 읽는다. 그 사이에
+        # RTU 가 펌프 · 밸브를 바꾸면 그 표본의 수위는 '다음' 코일 상태로 움직인 값이다 → 한 표본(공정 3초)을 반대로 계산해 6~10cm 오차.
+        # 그래서 각 표본의 상태를 {이번 코일, 다음 코일} 중 하나로 보고 예측을 범위로 만든다. 상태가 그대로인 구간은 범위 = 한 점 (위조 탐지 그대로).
+        # 마지막 표본은 '다음 코일'을 아직 모르므로 판정은 한 표본(벽시계 1초) 늦게: 창의 끝을 끝에서 두 번째 표본으로 둔다.
+        if len(seg) < 3:
+            return []
+        lo, hi, mid = [], [], []
+        for i, x in enumerate(seg[:-1]):
+            nxt = seg[i + 1]
+            rs = [rate(x[1], v, p) for v, p in {(x[4], x[5]), (nxt[4], nxt[5])}]
+            lo.append(min(rs)), hi.append(max(rs)), mid.append(rate(x[1], x[4], x[5]))
+
+        def integ(r):
+            return sum((r[i] + r[i + 1]) / 2 * (seg[i + 1][0] - seg[i][0]) * self.scale for i in range(len(r) - 1))
+        act = seg[-2][1] - seg[0][1]
+        pred, p_lo, p_hi = integ(mid), integ(lo), integ(hi)
+        res = act - p_hi if act > p_hi else act - p_lo if act < p_lo else 0.0     # 범위 밖으로 벗어난 만큼
         if abs(res) > MODEL_TOL_CM and self._once("PROC_MODEL", rtu, now, 60.0):
             return [{"type": "PROC_MODEL", "detail": f"res={res:.0f} pred={pred:.0f} act={act} rtu={rtu}"}]
         return []

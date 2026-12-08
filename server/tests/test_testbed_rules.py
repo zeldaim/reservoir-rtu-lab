@@ -124,6 +124,16 @@ def test_model_mismatch_isolates_the_sensor_with_safe_mode():
     assert "PROCESS_MODEL_MISMATCH" in respond.SENSOR_ISOLATE_KINDS
 
 
+def test_finished_process_anomaly_is_not_detected_again_after_dedupe_window():
+    # 12-08 시연 녹화: S1 이 끝난 뒤 98초에 같은 사건을 다시 탐지해 안전 모드 · 센서 격리를 다시 걸었다 (중복 제거 60초 < 되돌아보기 600초)
+    old = [ev("PROC_MODEL", "res=-11 pred=-15 act=-26 rtu=192.168.10.10", NOW - 98),
+           ev("PROC_BALANCE", "res=-8 exp=-18 act=-26 rtu=192.168.10.10", NOW - 98)]
+    assert modbus_detect.model_mismatch(old, NOW) == [] and modbus_detect.mass_balance(old, NOW) == []
+    assert modbus_detect.PROCESS_LOOKBACK_S <= modbus_detect.PROCESS_DEDUPE_S
+    fresh = [ev("PROC_MODEL", "res=-11 pred=-15 act=-26 rtu=192.168.10.10", NOW - 30)]
+    assert len(modbus_detect.model_mismatch(fresh, NOW)) == 1        # 이상이 계속되면 센서가 새 사건을 보내 계속 잡힌다
+
+
 def test_command_injection_from_malformed_frames_and_rejected_setpoints():
     out = modbus_detect.command_injections([ev("MB_BAD", "fc90 ip=192.168.30.10", NOW - 3),
                                             ev("CFG_REJECT", "LEVEL_HIGH 999 by 192.168.20.66", NOW - 1),

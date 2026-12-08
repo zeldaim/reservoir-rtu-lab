@@ -2,12 +2,12 @@
  "id": "S5",
  "name": "통신 지연 (800ms)",
  "passed": true,
- "attack_start": 1796703372.3633099,
- "end": 1796703374.4317384,
+ "attack_start": 1796728037.008434,
+ "end": 1796728038.557451,
  "before": {
-  "level": 160,
+  "level": 165,
   "q_in": 0.0,
-  "q_out": 21.2,
+  "q_out": 21.6,
   "valve": true,
   "pump": false,
   "manual": false,
@@ -16,8 +16,8 @@
  },
  "rtu_local_before": {
   "ok": true,
-  "level": 158,
-  "motor": 43.2,
+  "level": 164,
+  "motor": 44.4,
   "bits": 0,
   "coils": [
    true,
@@ -31,10 +31,10 @@
  },
  "inputs": [
   {
-   "t": 1796703372.5618966,
+   "t": 1796728037.215502,
    "actor": "router (장애 주입)",
    "action": "tc netem delay 800ms",
-   "dev": "eth1"
+   "dev": "eth0"
   }
  ],
  "rules": [
@@ -50,38 +50,38 @@
  ],
  "detections": [
   {
-   "t": 1796703373.9156754,
-   "after_s": 1.55,
+   "t": 1796728038.2779691,
+   "after_s": 1.27,
    "kind": "COMM_DEGRADED",
    "rule": "RTU-018",
-   "detail": "통신 지연: 192.168.10.10 응답 800ms (기준 500ms)"
+   "detail": "통신 지연: 192.168.10.10 응답 801ms (기준 500ms)"
   }
  ],
  "responses": [
   {
-   "t": 1796703373.9176142,
-   "after_s": 1.55,
+   "t": 1796728038.2811477,
+   "after_s": 1.27,
    "action": "NOTIFY",
    "target": "operator",
-   "detail": "통신 지연: 192.168.10.10 응답 800ms (기준 500ms) → 운전원 알림 (SCADA 값이 늦거나 멈춤 - RTU 자체 제어는 계속, 현장 확인)"
+   "detail": "통신 지연: 192.168.10.10 응답 801ms (기준 500ms) → 운전원 알림 (SCADA 값이 늦거나 멈춤 - RTU 자체 제어는 계속, 현장 확인)"
   }
  ],
  "sensor_log": [
   {
-   "t": 1796703373.9101226,
+   "t": 1796728038.2681835,
    "type": "MB_RESP_SLOW",
-   "detail": "ms=800 rtu=192.168.10.10"
+   "detail": "ms=801 rtu=192.168.10.10"
   }
  ],
  "rtu_reports": [],
  "pcap": {
   "file": "docs/data/evidence/S5.pcap",
   "frames": 45,
-  "bytes": 4197,
-  "sha256": "038820f6ff0f14cdbb1ede1f49ed5d3332219976a40bad62e3be990e7c7965d6",
+  "bytes": 4195,
+  "sha256": "8b541de5c6277dbd679c9c022c20a94adaba0a1b8eaa36c79cfc6e2de7841800",
   "window": [
-   1796703371.363,
-   1796703374.432
+   1796728036.008,
+   1796728038.557
   ]
  },
  "operator": [],
