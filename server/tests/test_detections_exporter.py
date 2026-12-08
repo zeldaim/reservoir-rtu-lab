@@ -27,5 +27,30 @@ def test_labels_are_escaped_and_truncated_so_the_text_format_stays_valid():
     assert '\\"' in line and "\n" not in line.split("} ")[0] and len(line) < 260
 
 
+def ev(t, typ, detail):
+    return {"received_at": t, "type": typ, "detail": detail, "device_id": "rtu-001"}
+
+
+def test_reservoir_state_comes_from_the_last_signed_device_events():
+    # 받은 순서대로: 급수(L50) → 경보(190cm) → 배수(L173). 수위 · 밸브 · 펌프는 마지막 값
+    evs = [ev(30.0, "CONTROL", "L173 valve open pump off"), ev(10.0, "CONTROL", "L50 valve shut pump on"),
+           ev(20.0, "ALARM", "HH 190cm overflow risk"), ev(25.0, "LOCKOUT", "#1 30s")]
+    text = render([], [], True, evs)
+    for line in ("rtu_device_state_known 1", "rtu_level_cm 173", "rtu_level_reported_at 30.0", "rtu_valve_open 1", "rtu_pump_on 0",
+                 "rtu_device_last_event_time 30.0", 'rtu_device_events_24h{type="CONTROL"} 2', 'rtu_device_event_recent{type="LOCKOUT",detail="#1 30s"} 25.0'):
+        assert line in text, line
+
+
+def test_level_from_a_jump_or_alarm_updates_level_but_not_valve_and_pump():
+    text = render([], [], True, [ev(1.0, "CONTROL", "L50 valve shut pump on"), ev(2.0, "LEVEL_JUMP", "99->111cm 61cm/s")])
+    assert "rtu_level_cm 111" in text and "rtu_valve_open 0" in text and "rtu_pump_on 1" in text
+
+
+def test_no_level_known_until_the_device_reports_one():
+    text = render([], [], True, [ev(1.0, "FAIL", "1/5 in 60s")])
+    assert "rtu_device_state_known 0" in text and "rtu_level_cm" not in text
+    assert "rtu_device_state_known" not in render([], [])          # 사건을 안 넘기면(옛 호출) 배수지 지표는 없다
+
+
 def test_unreadable_server_is_reported_as_not_ok():
     assert "rtu_exporter_ok 0" in render([], [], ok=False)
