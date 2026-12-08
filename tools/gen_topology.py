@@ -8,7 +8,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 OUT = Path(__file__).resolve().parents[1] / "docs" / "img" / "topology.svg"
-W, H = 1500, 2195
+W, H = 1500, 2405
 C = {"ok": "#1a7f37", "bad": "#cf222e", "off": "#8c959f", "ink": "#1f2328", "zone": "#f6f8fa", "zoneb": "#d0d7de"}
 
 parts: list[str] = []
@@ -87,7 +87,7 @@ box(1300, 765, 160, 130, "Grafana", ["이미지만 있고", "연결하지 않음
 box(1090, 485, 370, 62, "정수장 에뮬레이터 (Modbus :5030)", ["10단계 공정 모델 · 센서 19개 · 3개는 RTU 가 잰 값"])
 box(1090, 560, 370, 62, "보안 사이드카 + 센서 관계 모니터", ["신원 · 역할 · 값 범위 정책 / 관계 R1~R4 실시간 탐지"])
 box(1090, 635, 178, 62, "정수장 SCADA 화면", ["읽기 전용 :8110"])
-box(1282, 635, 178, 62, "Prometheus + Grafana", ["지표 :9102 · :9103"])
+box(1282, 635, 178, 62, "Prometheus + Grafana", ["지표 :9102~:9105 · ⑬ 참고"])
 
 # ── 연결 ──
 arrow([(325, 145), (365, 145), (365, 280), (405, 280)])                                      # ESP32 → 터널
@@ -173,9 +173,21 @@ box(1105, 2000, 350, 120, "시나리오 (자동: 재현 → 탐지 → 복구)",
 arrow([(300, 2060), (370, 2060)], "Modbus", "bad", both=True)
 arrow([(700, 2060), (770, 2060)], "평문", "bad", both=True)
 
+# ⑬ 장치 → 서버 → 배수지 상태 대시보드 (2026-12-08 밤 추가: 문서 3.59). 테스트베드(⑫)는 공정이 시뮬레이션 - 여기는 Wokwi 회로 위 펌웨어가 보낸 사건
+zone(20, 2180, 1460, 190, "⑬ 배수지 상태 관제 연동 (장치 서명 사건 → 서버 → Grafana · 2026-12-08) — 수위는 제어 전환 · 경보 · 급변 때만 보고 (연속값 아님)")
+box(45, 2220, 250, 120, "Wokwi C++ 장치 (rtu.ino)", ["CONTROL L173 valve open ...", "LOCKOUT · INTRUSION · ALARM", "MicroPython 은 TLS 실패 (A)"])
+box(345, 2220, 250, 120, "RTU 관제 서버 :8090", ["서명 · 시각 · 일련번호 확인 뒤", "사건 저장 (SQLite)", "규칙 탐지 · 대응"])
+box(645, 2220, 250, 120, "detections_exporter :9105", ["운전원 토큰으로 읽기 전용", "사건 → 수위 · 밸브 · 펌프 ·", "인터록 · 마지막 수신 · 경보 수"])
+box(945, 2220, 200, 120, "Prometheus :9090", ["5초마다 수집", "127.0.0.1 에만 열림"])
+box(1195, 2220, 260, 120, "Grafana rtu-reservoir :3000", ["패널 12개: 수위 게이지 · 계단 추이", "장치 경보 ↔ 서버 탐지 분리", "가짜 장치로 확인 · 실기 미확인"])
+arrow([(295, 2280), (345, 2280)], "HTTPS 터널|서명", "ok", lx=320, ly=2262)
+arrow([(595, 2280), (645, 2280)], "토큰", "ok", lx=620, ly=2270)
+arrow([(895, 2280), (945, 2280)], "평문", "bad", lx=920, ly=2270)
+arrow([(1145, 2280), (1195, 2280)], "", "ok")
+
 # 제목 · 범례 · 정직한 표시
 header = (f'<text x="20" y="34" font-size="22" font-weight="800" fill="{C["ink"]}">무인 배수지 RTU 보안 관제 — 인프라 토폴로지</text>'
-          f'<text x="20" y="56" font-size="13" fill="#57606a">실제로 만들고 실행해 본 구성만 그림. 모든 구간이 이 PC 안(127.0.0.1)이거나 Wokwi 시뮬레이터 — 실제 시설 아님. 2026-12-08 갱신 (⑩ 쿠버네티스 · ⑪ OPNsense 실측 · ⑫ 도커 테스트베드 탐지 층 · Slack 알림 · 장치 전송 상태)</text>')
+          f'<text x="20" y="56" font-size="13" fill="#57606a">실제로 만들고 실행해 본 구성만 그림. 모든 구간이 이 PC 안(127.0.0.1)이거나 Wokwi 시뮬레이터 — 실제 시설 아님. 2026-12-08 갱신 (⑩ 쿠버네티스 · ⑪ OPNsense 실측 · ⑫ 도커 테스트베드 탐지 층 · ⑬ 배수지 상태 대시보드 · Slack 알림 · 장치 전송 상태)</text>')
 legend = (f'<g transform="translate(20,{H - 14})"><line x1="0" y1="-4" x2="40" y2="-4" stroke="{C["ok"]}" stroke-width="2.2"/><text x="48" y="0" font-size="12" fill="#57606a">인증 · 서명 있음</text>'
           f'<line x1="170" y1="-4" x2="210" y2="-4" stroke="{C["bad"]}" stroke-width="2.2" stroke-dasharray="8 6"/><text x="218" y="0" font-size="12" fill="#57606a">인증 없음 (공격 표면)</text>'
           f'<line x1="370" y1="-4" x2="410" y2="-4" stroke="{C["off"]}" stroke-width="2.2" stroke-dasharray="8 6"/><text x="418" y="0" font-size="12" fill="#57606a">미연결 · 미구현</text></g>')
