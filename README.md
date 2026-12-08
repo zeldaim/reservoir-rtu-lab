@@ -60,7 +60,9 @@ python tools/run_all_tests.py        # 묶음별 통과 수 (필요한 패키지
 
 초록 = 인증 · 서명 있는 구간, 빨강 점선 = 인증 없는 구간(공격 표면), 회색 점선 = 연결하지 않음 · 미확인. 실제로 만들고 실행해 본 구성만 그렸다 (원본 `docs/img/topology.svg` · 생성 `tools/gen_topology.py`). 위쪽 ①~⑥ 은 장치 · 망 · 서버 · SCADA · 정수장 · 스마트그리드, 아래쪽 **⑦ 필드버스(가상 CAN · SocketCAN)** 와 **⑧ C 안전 라이브러리 · Python/C 동등성 검증**이 이번에 더한 부분이다. ⑧ 의 `rtu.ino` 연결과 ⑦ 의 서버 연결은 회색 점선(실서버 연결 미확인, Wokwi 래치 · PIN 해제는 사용자 보고)으로 그렸다.
 
-추가 그림 (2026-12-08): 쿠버네티스 마이크로서비스 토폴로지 `docs/img/topology_k8s.png`(`gen.py` 의 허용 호출 표에서 생성) · 장치 → 서버 전송 경로와 트러블슈팅 `docs/img/topology_device_tls.png`([`docs/트러블슈팅_2026-12-08.md`](docs/트러블슈팅_2026-12-08.md)).
+추가 그림 (2026-12-08): 쿠버네티스 마이크로서비스 토폴로지 `docs/img/topology_k8s.png`(`gen.py` 의 허용 호출 표에서 생성) · 도커 테스트베드 탐지 층 · 장애/공격 시나리오 `docs/img/topology_testbed.png` · 장치 → 서버 전송 경로와 트러블슈팅 `docs/img/topology_device_tls.png`([`docs/트러블슈팅_2026-12-08.md`](docs/트러블슈팅_2026-12-08.md)).
+
+문서가 많아서 목적별 안내를 따로 뒀다: [`docs/README.md`](docs/README.md).
 
 장애 · 공격 런북 (2026-12-08): 도커 테스트베드에 탱크 물질수지 모델 · 패킷 센서의 비정상 폴링 · 응답 지연/단절 · 물질수지 탐지를 더하고, 비정상 폴링 · 임계치 우회 · 센서 고정 · 통신 지연/단절을 재현 → 탐지 → 복구 → 복구 확인까지 자동화(15/15) - [`docs/런북_장애_공격.md`](docs/런북_장애_공격.md), 개발 문서 3.57.
 
@@ -104,7 +106,7 @@ python tools/run_all_tests.py        # 묶음별 통과 수 (필요한 패키지
 | 10a | 발전 · 양수 연결 — 수위 · 밸브로 계산한 전력 ↔ 계량 보고 일관성 탐지 (스마트그리드 모사) | **완료(2026-11-29)** — `server/app/grid.py`, 서버 시험 37개 통과. 가정값 식이며 실제 스마트그리드 프로토콜이 아니고 수위 위조는 못 잡는다 (문서 3.12) |
 | 10b | 스마트그리드 스택 연결 — Docker Hub 이미지(`siuj/smartgrid-flask`)에서 꺼낸 소스(`smartgrid/`)에 RTU 상태를 브리지로 전달 | **완료(2026-11-29)** — RTU 서버 → 브리지 → Flask → MongoDB · MQTT, 구독자 수신까지 확인 (문서 3.14). 스택은 인증이 없고 브리지→Flask 구간도 마찬가지(위조 POST 가 그대로 저장되는 것 확인). Grafana 는 연결 안 함 |
 | 12 | 보강 5종(2026-11-29): 쓰기 기본 거부(3.21) · 구역 분리 정책 + 컨테이너 검증(3.22, `network/`) · 안전성 검증과 센서 위조 방어(3.24) · 공격 · 방어 측정(3.25, `tools/measure_defense.py`) · SCADA 화면(`modbus/scada_hmi.py`) | 완료 - 한계는 각 절에 |
-| 13 | **Virtual OT 테스트베드**(2026-11-29): 실제 IP 대역 3개 · nftables 라우터 · 네트워크 센서 · RTU 에뮬레이터(펌웨어와 같은 `logic.py`) · 공격 · 방어 8단계 + 추가 시나리오 자동 실행 | 11/11 통과 (문서 3.26, `testbed/`). 한 PC 의 도커이며 OPNsense · Wazuh · OpenPLC · Kali 는 쓰지 않음 |
+| 13 | **Virtual OT 테스트베드**(2026-11-29): 실제 IP 대역 3개 · nftables 라우터 · 네트워크 센서 · RTU 에뮬레이터(펌웨어와 같은 `logic.py`) · 공격 · 방어 8단계 + 추가 시나리오 자동 실행 | 11/11 통과 (문서 3.26, `testbed/`) → 12-08 장애 · 공격 4개 추가 15/15 (3.57, [런북](docs/런북_장애_공격.md)). 한 PC 의 도커이며 OPNsense · Wazuh · OpenPLC · Kali 는 쓰지 않음 |
 | 14 | **룰 카탈로그 · Wazuh 룰 생성 · 인증 거부 탐지**(2026-12-02): 탐지 16종을 `rules/catalog.json` 한 곳에 모으고(코드와 어긋나면 시험 실패) Wazuh 룰 XML 을 거기서 생성(`tools/gen_wazuh_rules.py`, `wazuh/`), 서버 탐지를 JSON 로그로 내보냄(`DETECTION_LOG`), 장치 구간 서명 위조 · 재전송 거부를 탐지로 기록 | 서버 시험 84 → 104개 (문서 3.54). **실제 Wazuh 매니저 `wazuh-logtest` 는 못 돌림** |
 | 15 | **필드버스(가상 CAN) · C 안전 라이브러리 · 하드웨어 · 공급망 확장**(2026-12-02~03): 가상 CAN 버스 · 센서/액추에이터 ECU · 메시지 인증 · CAN-IDS(경보 5종 → 카탈로그 → Wazuh 룰) · IDS 와 독립인 안전 로직(와치독 · 인터락 · 비상정지) · 전력 이상 탐지 · 리눅스 SocketCAN · Verilog CAN-IDS/인터락(Yosys 넷리스트 + cocotb) · Secure Boot/롤백/전원 차단 모델 · RTOS 태스크 모델 · 펌웨어 SBOM 게이트 · **C 안전 라이브러리와 Python/C 동등성 검증(공통 벡터 58개)** · rtu.ino 연결. **전부 시뮬레이션**, CI 통과. Wokwi 확인: MicroPython 공유 로직 자가시험 32/32 통과(수동). Wokwi rtu.ino 의 부팅 · 주기 · 기존 기능 · 위조 의심 래치 · PIN 해제는 사용자 보고(래치 시리얼 로그는 없음). 미확인: 실제 Wazuh 매니저, 실물 CAN/MCU ([개발문서](docs/개발문서_필드버스.md) · [시나리오 매트릭스](docs/시나리오_매트릭스.md) · [검증 보고서](docs/검증_보고서_동등성.md)) | **구현 · CI 통과** |
 | 16 | **서버 서비스 분리 · NetworkPolicy · mTLS · Terraform**(2026-12-06): 같은 코드를 역할별 서비스 9개로, 탐지 · 대응은 Redis Streams 워커. 허용 표에서 생성한 NetworkPolicy(양성 대조 54/54 → 14개만 열림), 서비스 사이 mTLS(HTTP 3구간 + Redis + PostgreSQL), Terraform 재현 72개 리소스 - `docs/마이크로서비스_분리.md`, 개발 문서 3.56 | **구현 · CI 통과** |

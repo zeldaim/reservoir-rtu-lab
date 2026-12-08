@@ -5,6 +5,8 @@
                                     SERVICES · FLOWS · MTLS_SERVERS 를 그대로 읽어 그린다 - 표가 바뀌면 그림도 바뀐다.
                                     표에 있는데 그림에 자리가 없는 서비스 · 경로가 생기면 멈춘다 (그림이 조용히 낡지 않게).
   docs/img/topology_device_tls.svg  장치 → 서버 전송 경로와 2026-12-08 트러블슈팅 지점 (docs/트러블슈팅_2026-12-08.md).
+  docs/img/topology_testbed.svg     도커 테스트베드의 탐지 층: 패킷 센서 · 탱크 물리 · 고장 주입 · 장애/공격 시나리오 P · T · F1 · F2
+                                    (docs/런북_장애_공격.md). 탐지 지연은 docs/data/testbed_scenarios.json 에서 읽는다.
 
 그리는 기준은 tools/gen_topology.py 와 같다: 실제로 만들고 실행해 본 것만, 확인 못 한 것은 회색 점선.
 """
@@ -236,6 +238,77 @@ def device_tls():
            "Wokwi ESP32 → Cloudflare 빠른 터널 → 이 PC 의 cloudflared · nginx · FastAPI. 실제로 실행한 것만 그림. 2026-12-08")
 
 
+def testbed():
+    """도커 테스트베드(otlab): 세 망 · 라우터의 패킷 센서 · RTU 물리 모델 · 시나리오 주입 지점. 측정값은 결과 파일에서 읽는다."""
+    import json
+    res = json.loads((ROOT / "docs" / "data" / "testbed_scenarios.json").read_text(encoding="utf-8"))
+    ev = {r["step"]: r["evidence"] for r in res["results"]}
+    for k in ("P", "T", "F1", "F2"):
+        assert k in ev, f"결과 파일에 {k} 단계가 없다 - run_scenarios.py 를 먼저 돌릴 것"
+    s = Svg(1480, 930)
+    s.zone(20, 75, 290, 400, "공격망 192.168.30.0/24")
+    s.zone(330, 75, 400, 400, "IT 망 192.168.20.0/24")
+    s.zone(750, 75, 300, 400, "라우터 (세 망의 .254)")
+    s.zone(1070, 75, 390, 400, "OT 망 192.168.10.0/24")
+
+    s.box(40, 120, 250, 100, "공격자 .30.10", ["nmap 스캔 · 고속 폴링 (P)", "무인증 설정값 쓰기 (2)", "기본 차단 (위 점선) · P · 2 때만 노출"], "off")
+    s.box(350, 120, 360, 118, "SCADA 콘솔 .20.20", ["1초마다 FC04 0~4 · FC01 읽기", "(--poll-s 1, 12-08 - 예전엔 화면 열 때만)", "쓰기 허용 출발지 하나 · 침해 가정 (T · 3·4)"])
+    s.box(350, 262, 360, 118, "관제 서버 .20.10", ["규칙 RTU-001~020 (12-08 +4)", "탐지 → 차단 · 안전 모드 · 알림", "운전원 API · 차단 목록"])
+    s.box(350, 400, 360, 60, "침해된 PC .20.66", ["OT 이동 시도 (E1) · 재전송 (E2)"], "off")
+
+    s.box(770, 120, 260, 82, "nftables 기본 거부", ["허용: SCADA → RTU :502 (평문)", "RTU 사건 → 서버 (서명)"])
+    s.box(770, 222, 260, 190, "패킷 센서 ids.py", ["NET_SCAN · NET_LATERAL · MB_WRITE",
+          "12-08: NET_POLL · MB_RATE", "MB_RESP_SLOW · MB_NO_RESP", "(요청 · 응답을 거래 번호로 짝지음)",
+          "PROC_BALANCE (FC04 응답으로", "수위 ↔ 유입 - 유출 · 시간 배율 ×3)", "→ events.json · modbus.pcap"])
+    s.box(770, 425, 260, 40, "tc netem (OT 쪽) - F2", [], "off")
+
+    s.box(1090, 120, 350, 100, "RTU 에뮬레이터 .10.10", ["판단 로직 = 펌웨어 logic.py 그대로", "Modbus TCP :502 - 인증 없음", "TIME_SCALE 3 (공정 3배속)"])
+    s.box(1090, 238, 350, 118, "탱크 물리 physics.py (12-08)", ["A·dh/dt = Q_in - Q_out (1 m²)", "펌프 곡선 · 밸브 토리첼리 √h · 수요", "IR3 유입 · IR4 유출 (×10 L/s)", "넘침 = 별도 고수위 스위치(참 수위)"])
+    s.box(1090, 374, 350, 90, "고장 주입 · 조작반", ["/tmp/rtu_fault level_stuck (F1)", "/tmp/rtu_ack = 현장 PIN 확인", "센서 의심 래치는 Modbus 로 못 풂"])
+
+    s.arrow([(710, 170), (770, 170)], "", "bad")
+    s.arrow([(1030, 160), (1090, 160)], "Modbus 평문", "bad", lx=1060, ly=150)
+    s.arrow([(275, 120), (275, 67), (1005, 67), (1005, 120)], "", "off")      # 구역 제목 위로 지나간다 (기본 차단 · P 때만 노출)
+    s.arrow([(770, 300), (710, 300)], "서명 보고", "ok", lx=740, ly=290)
+    s.arrow([(710, 340), (770, 340)], "차단 목록", "ok", lx=740, ly=332)
+    s.arrow([(1090, 190), (1030, 190)], "", "ok")                            # RTU 사건 (서명) → 라우터 → 서버
+
+    s.marker(310, 145, "P")
+    s.marker(730, 145, "T")
+    s.marker(1070, 420, "F1")
+    s.marker(750, 445, "F2", C["warn"])
+
+    s.zone(20, 495, 1440, 385, f"장애 · 공격 시나리오 - 재현 → 탐지 → 복구 → 복구 확인 자동 ({res['passed']}/{res['total']} 통과 · {res['seconds']}초 · {res['measured_at']})")
+    hdr = [(70, "재현"), (420, "센서 사건 → 서버 탐지 (규칙 · Wazuh)"), (930, "탐지까지"), (1060, "복구 (런북)")]
+    for x, t in hdr:
+        s.text(x, 550, t, 13, 800, C["ink"])
+    rows = [
+        ("P", None, "허용 밖 출발지가 120회 고속 읽기", "NET_POLL · MB_RATE → UNKNOWN_POLLER (017 · 100116) · FLOOD", f"{ev['P'].get('unknown_poller_detected_after_s')}초",
+         "노출 닫기 · 출발지 확인 (읽기는 막지 않음)"),
+        ("T", None, "침해된 콘솔이 수위 상한 170 → 189", "MB_WRITE → SETPOINT_RISK (020 · 100119), IP 허용 목록 규칙은 못 봄", f"{ev['T'].get('detect_after_s')}초",
+         "기본값 170 으로 · 콘솔 계정 확인"),
+        ("F1", None, "수위 센서 값이 멈춤 (참 수위는 변함)", "PROC_BALANCE → MASS_BALANCE (019 · 100118)", f"{ev['F1'].get('detect_after_s')}초",
+         "센서 교체 → 래치면 조작반 확인 → 유량과 일치"),
+        ("F2", C["warn"], "OT 링크 지연 800ms → 손실 100%", "MB_RESP_SLOW · MB_NO_RESP → COMM_DEGRADED (018 · 100117)",
+         f"{ev['F2'].get('delay_detect_after_s')} · {ev['F2'].get('loss_detect_after_s')}초", f"링크 복구, SCADA {ev['F2'].get('hmi_recovered_after_s')}초 뒤 재개"),
+    ]
+    for i, (m, col, what, det, t, fix) in enumerate(rows):
+        y = 590 + i * 46
+        s.marker(45, y - 5, m, col)
+        s.text(70, y, what, 13, 700, C["ink"])
+        s.text(420, y, det, 12.5)
+        s.text(930, y, t, 13, 700, C["ok"])
+        s.text(1060, y, fix, 12.5)
+    s.text(40, 786, "새 규칙 4개는 모두 '알림만': 장애와 공격을 신호만으로 구분 못 하고, 읽기 차단 · 안전 모드가 운전을 해칠 수 있어서. "
+                    "명령 주입은 기존 2 · 3·4 · 7 단계(차단 + 안전 모드).", 12.5, 600, C["ink"])
+    s.text(40, 812, "만들며 찾은 문제: 센서가 공정 시간 배율(×3)을 몰라 물질수지가 늘 어긋남 · SCADA 가 화면 열 때만 폴링 · 고장 해제 뒤 래치로 탱크가 빔 · "
+                    "E2 가 IDS 보고를 83분 막음 (13/15 → 15/15)", 12.5, 600, C["bad"])
+    s.text(40, 838, "한계: 물리 · 기준값은 가정 · 펌프와 밸브가 모두 멈춘 구간의 센서 고장은 못 잡음 · 지연은 한 방향만 · 실제 Wazuh 에 넣어 보지 않음", 12.5)
+    s.save(IMG / "topology_testbed.svg", "도커 테스트베드 - 패킷 탐지 · 탱크 물리 · 장애/공격 시나리오",
+           "한 PC 안의 Docker 망 세 개 (otlab). 실제 설비 아님. 측정값은 docs/data/testbed_scenarios.json 에서 읽음. 2026-12-08")
+
+
 if __name__ == "__main__":
     k8s()
     device_tls()
+    testbed()
