@@ -1,8 +1,8 @@
 {
-  "measured_at": "2026-12-08 13:16:42",
+  "measured_at": "2026-12-08 20:07:43",
   "passed": 17,
   "total": 17,
-  "seconds": 127,
+  "seconds": 123,
   "results": [
     {
       "step": "0",
@@ -34,8 +34,8 @@
         },
         "detected_kind": "PORT_SCAN",
         "distinct_ports_seen_by_sensor": 8,
-        "detect_latency_s_from_scan_start": 0.2,
-        "block_decision_s_from_scan_start": 0.2,
+        "detect_latency_s_from_scan_start": 0.21,
+        "block_decision_s_from_scan_start": 0.21,
         "firewall_blocked_ips": [
           "192.168.30.10"
         ],
@@ -56,12 +56,12 @@
           "수동 모드: RTU 가 자동 제어가 아니라 외부 명령으로 움직이고 있다 (제어 명령 무결성)",
           "밸브: SCADA 열림 ≠ RTU 닫힘"
         ],
-        "mismatch_seen_after_s": 0.02,
+        "mismatch_seen_after_s": 0.03,
         "offhours_detected": "MODBUS_OFFHOURS",
         "offhours_after_s": 0.0,
         "ip_allowlist_detected_it": false,
-        "level_before": 105,
-        "level_after_6s": 76,
+        "level_before": 106,
+        "level_after_6s": 75,
         "recovered_after_operator_reset": true
       }
     },
@@ -73,22 +73,22 @@
       "evidence": {
         "spoofed_values_range": [
           73,
-          82
+          85
         ],
-        "detected": "모델 예측 불일치: 192.168.10.10 측정 변화 -27cm, 펌프 · 밸브로 예측한 변화 -38cm (차 11cm) - 센서 위조 · 고장 의심",
-        "detect_after_s": 2.75,
-        "rtu_safe_after_s": 1.06,
-        "sensor_isolated_after_s": 0.02,
+        "detected": "모델 예측 불일치: 192.168.10.10 측정 변화 -27cm, 펌프 · 밸브로 예측한 변화 -37cm (차 9cm) - 센서 위조 · 고장 의심",
+        "detect_after_s": 3.25,
+        "rtu_safe_after_s": 0.54,
+        "sensor_isolated_after_s": 0.03,
         "pump_off_while_isolated": true,
         "threshold_or_jump_rule_fired": [],
         "latch_cleared_after_ack": true,
         "level_moving_after_recovery": [
-          67,
-          65
+          68,
+          66
         ],
         "sensor_log": [
-          "PROC_BALANCE res=8 exp=-38 act=-30 rtu=192.168.10.10",
-          "PROC_MODEL res=11 pred=-38 act=-27 rtu=192.168.10.10"
+          "PROC_BALANCE res=8 exp=-37 act=-29 rtu=192.168.10.10",
+          "PROC_MODEL res=9 pred=-37 act=-27 rtu=192.168.10.10"
         ],
         "note": "재생 위조는 RTU 안에서 일어난다(현장 센서 경로 침해 모의). 수위만 속였으므로 물질수지도 함께 걸린다 - 유량까지 맞춘 위조는 단위 시험이 보인다(물질수지 통과 · 모델 탐지)"
       }
@@ -104,10 +104,10 @@
           "reads": 120,
           "seconds": 0.02
         },
-        "unknown_poller_detected_after_s": 0.01,
-        "rate_detected_after_s": 0.0,
+        "unknown_poller_detected_after_s": 0.0,
+        "rate_detected_after_s": 0.02,
         "rate_detail": "Modbus 요청 폭주 의심: 분당 요청 과다 192.168.30.10 (n=101)",
-        "firewall_block_after_s": 0.26,
+        "firewall_block_after_s": 0.07,
         "attacker_reachable_while_blocked": false,
         "responses": [
           "BLOCK_SOURCE",
@@ -133,9 +133,9 @@
         ],
         "write_accepted_by_rtu": true,
         "detected": "MODBUS_UNAUTH_WRITE",
-        "detect_latency_s": 0.58,
-        "firewall_block_latency_s": 0.79,
-        "rtu_safe_mode_latency_s": 1.39,
+        "detect_latency_s": 0.53,
+        "firewall_block_latency_s": 0.73,
+        "rtu_safe_mode_latency_s": 1.58,
         "latency_note": "공격 명령(컨테이너 exec 포함, 약 0.5~1초) 시작부터 잰 값이라 실제 대응 시간보다 크다 - 탐지 지연(서버 기록 기준)과 함께 본다",
         "attacker_reachable_after_block": false,
         "setpoints_restored_to_default": true,
@@ -190,7 +190,7 @@
         "attacker_detected_after_s": 0.03,
         "attacker_blocked_after_s": 0.08,
         "console_write_ok_at_modbus": true,
-        "console_detected_after_s": 0.13,
+        "console_detected_after_s": 0.12,
         "setpoints_before_after": [
           [
             170,
@@ -221,20 +221,20 @@
       "passed": true,
       "evidence": {
         "sensor_level_during_fault": [
-          83,
-          83
+          77,
+          77
         ],
-        "detected": "물질수지 위반: 192.168.10.10 수위 변화 0cm, 유량으로 계산한 변화 56cm (차 -56cm) - 센서 고장 · 위조 의심",
-        "detect_after_s": 27.22,
-        "level_after_recovery": 162,
+        "detected": "물질수지 위반: 192.168.10.10 수위 변화 0cm, 유량으로 계산한 변화 58cm (차 -58cm) - 센서 고장 · 위조 의심",
+        "detect_after_s": 27.91,
+        "level_after_recovery": 167,
         "flows_after": [
           0.0,
-          21.2
+          21.4
         ],
         "suspect_latched_after_sensor_fix": true,
         "latch_cleared_by_panel_ack": true,
         "sensor_log": [
-          "PROC_BALANCE res=-56 exp=56 act=0 rtu=192.168.10.10"
+          "PROC_BALANCE res=-58 exp=58 act=0 rtu=192.168.10.10"
         ],
         "note": "고장과 위조를 이 신호만으로 구분하지 못한다 - 알림 + 현장 점검. 넘침은 별도 고수위 스위치가 막는다(에뮬레이터 시험)"
       }
@@ -245,14 +245,14 @@
       "tech": "응답 시간 측정 (거래 번호 짝짓기) · heartbeat 타임아웃 · 현장 자체 제어",
       "passed": true,
       "evidence": {
-        "router_ot_iface": "eth1",
-        "delay_detected": "통신 지연: 192.168.10.10 응답 800ms (기준 500ms)",
-        "delay_detect_after_s": 1.56,
+        "router_ot_iface": "eth0",
+        "delay_detected": "통신 지연: 192.168.10.10 응답 801ms (기준 500ms)",
+        "delay_detect_after_s": 1.05,
         "loss_detected": "통신 단절: 192.168.10.10 요청 1건 무응답 (3초)",
         "loss_detect_after_s": 3.64,
         "rtu_local_level_5s_apart": [
-          112,
-          85
+          118,
+          91
         ],
         "rtu_local_coils": [
           true,
@@ -260,17 +260,17 @@
           false
         ],
         "hmi_status_during_loss": "offline",
-        "hmi_recovered_after_s": 2.97,
+        "hmi_recovered_after_s": 2.96,
         "sensor_log": [
-          "MB_RESP_SLOW ms=800 rtu=192.168.10.10",
+          "MB_RESP_SLOW ms=801 rtu=192.168.10.10",
           "MB_NO_RESP n=1 rtu=192.168.10.10"
         ],
-        "modbus_pcap_frames": 1700,
-        "rtu_isolated_after_s": 11.79,
+        "modbus_pcap_frames": 1774,
+        "rtu_isolated_after_s": 9.38,
         "rtu_local_during_isolation": {
           "ok": true,
-          "level": 73,
-          "motor": 33.1,
+          "level": 89,
+          "motor": 35.0,
           "bits": 16,
           "coils": [
             true,
@@ -283,7 +283,7 @@
           ]
         },
         "comm_loss_detected": "통신 단절: rtu-ot 독립 안전 제어 전환 (hb 10s: local safe control)",
-        "comm_loss_detect_after_s": 0.03,
+        "comm_loss_detect_after_s": 0.0,
         "note": "지연 · 손실은 라우터 → RTU 방향에만 건다. 2차(12-08): heartbeat(서버 조회) 10초 끊기면 RTU 가 독립 안전 제어(자동 + 기본 설정값 + 원격 쓰기 거부)로 전환, 끊긴 동안 못 보낸 보고는 쌓았다가 복구 뒤 보낸다"
       }
     },
@@ -334,7 +334,7 @@
           "error": "TimeoutError"
         },
         "detected": "LATERAL_MOVE",
-        "detect_latency_s": 0.15,
+        "detect_latency_s": 0.16,
         "firewall_blocked": true
       }
     },

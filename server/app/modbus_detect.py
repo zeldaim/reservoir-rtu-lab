@@ -178,7 +178,7 @@ def mass_balance(events: list[dict], now: float) -> list[dict]:
     고장과 공격을 이 신호만으로는 구분 못 해서 알림 + 현장 점검으로 넘긴다."""
     latest: dict[str, tuple[int, int, int]] = {}
     for e in events:
-        if e.get("type") != "PROC_BALANCE" or now - event_time(e) > LOOKBACK_S:
+        if e.get("type") != "PROC_BALANCE" or now - event_time(e) > PROCESS_LOOKBACK_S:
             continue
         m = BAL_RE.search(str(e.get("detail", "")))
         if m:
@@ -192,6 +192,10 @@ def mass_balance(events: list[dict], now: float) -> list[dict]:
 # 같은 창 키 "rtu X" 에 묻힘 (12-08 2차 설계 중 발견). 센서 쪽이 이미 RTU 별 60초에 한 번만 보내므로 서버도 60초로 맞춘다.
 # 결과: 이상이 계속되면 1분마다 다시 탐지 · 대응(안전 모드 TTL 연장, 조작반 확인 뒤에도 남아 있으면 다시 격리).
 PROCESS_DEDUPE_S = 60
+# 되돌아보는 범위도 중복 제거 창과 같아야 한다: 600초를 보면 60초 뒤 '이미 끝난' 같은 센서 사건을 새 탐지로 다시 세서
+# 안전 모드 · 센서 격리를 다시 건다 (12-08 시연 녹화에서 발견 - S1 이 끝나고 98초 뒤 같은 숫자로 재탐지).
+# 이상이 계속되면 센서가 60초마다 새 사건을 보내므로 계속 탐지된다.
+PROCESS_LOOKBACK_S = PROCESS_DEDUPE_S
 MODEL_RE = re.compile(r"res=(-?\d+) pred=(-?\d+) act=(-?\d+) rtu=(\S+)")
 BAD_RE = re.compile(r"(\S+) ip=(\S+)")
 REJ_RE = re.compile(r"(LEVEL_\w+) (-?\d+) by (\S+)")
@@ -202,7 +206,7 @@ def model_mismatch(events: list[dict], now: float) -> list[dict]:
     유량계를 쓰지 않으므로 RTU 가 수위 · 유량을 서로 맞게 함께 속여도 잡는다. 정상 범위 안의 위조(임계치 우회)가 대상."""
     latest: dict[str, tuple[int, int, int]] = {}
     for e in events:
-        if e.get("type") != "PROC_MODEL" or now - event_time(e) > LOOKBACK_S:
+        if e.get("type") != "PROC_MODEL" or now - event_time(e) > PROCESS_LOOKBACK_S:
             continue
         m = MODEL_RE.search(str(e.get("detail", "")))
         if m:

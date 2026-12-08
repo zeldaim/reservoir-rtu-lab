@@ -7,9 +7,9 @@
    "S1": {
     "passed": true,
     "detected": true,
-    "detect_s": 1.42,
-    "response_s": 1.42,
-    "recovery_s": 9.25,
+    "detect_s": 20.24,
+    "response_s": 20.25,
+    "recovery_s": 27.65,
     "other_kinds": [
      "PROCESS_MASS_BALANCE"
     ]
@@ -19,7 +19,7 @@
     "detected": true,
     "detect_s": 0.47,
     "response_s": 0.48,
-    "recovery_s": 8.91,
+    "recovery_s": 8.57,
     "other_kinds": [
      "MODBUS_FLOOD"
     ]
@@ -27,26 +27,25 @@
    "S3": {
     "passed": true,
     "detected": true,
-    "detect_s": 0.67,
-    "response_s": 0.67,
-    "recovery_s": 6.57,
+    "detect_s": 0.57,
+    "response_s": 0.57,
+    "recovery_s": 5.86,
     "other_kinds": [
-     "MODBUS_FLOOD",
      "MODBUS_OFFHOURS"
     ]
    },
    "S4": {
     "passed": true,
     "detected": true,
-    "detect_s": 0.84,
-    "response_s": 0.85,
-    "recovery_s": 6.69,
+    "detect_s": 0.57,
+    "response_s": 0.57,
+    "recovery_s": 6.58,
     "other_kinds": []
    },
    "S5": {
     "passed": true,
     "detected": true,
-    "detect_s": 1.14,
+    "detect_s": 2.09,
     "response_s": null,
     "recovery_s": null,
     "other_kinds": []
@@ -54,9 +53,9 @@
    "S6": {
     "passed": true,
     "detected": true,
-    "detect_s": 14.37,
+    "detect_s": 14.85,
     "response_s": null,
-    "recovery_s": 16.92,
+    "recovery_s": 16.93,
     "other_kinds": [
      "COMM_DEGRADED"
     ]
@@ -71,9 +70,9 @@
    "S1": {
     "passed": true,
     "detected": true,
-    "detect_s": 1.62,
-    "response_s": 1.62,
-    "recovery_s": 9.11,
+    "detect_s": 2.06,
+    "response_s": 2.06,
+    "recovery_s": 8.98,
     "other_kinds": [
      "PROCESS_MASS_BALANCE"
     ]
@@ -81,9 +80,9 @@
    "S2": {
     "passed": true,
     "detected": true,
-    "detect_s": 0.46,
-    "response_s": 0.46,
-    "recovery_s": 8.58,
+    "detect_s": 0.45,
+    "response_s": 0.45,
+    "recovery_s": 8.26,
     "other_kinds": [
      "MODBUS_FLOOD"
     ]
@@ -91,25 +90,26 @@
    "S3": {
     "passed": true,
     "detected": true,
-    "detect_s": 0.63,
-    "response_s": 0.64,
-    "recovery_s": 6.6,
+    "detect_s": 0.58,
+    "response_s": 0.58,
+    "recovery_s": 5.77,
     "other_kinds": [
+     "MODBUS_FLOOD",
      "MODBUS_OFFHOURS"
     ]
    },
    "S4": {
     "passed": true,
     "detected": true,
-    "detect_s": 0.57,
-    "response_s": 0.59,
-    "recovery_s": 6.22,
+    "detect_s": 0.92,
+    "response_s": 0.93,
+    "recovery_s": 9.14,
     "other_kinds": []
    },
    "S5": {
     "passed": true,
     "detected": true,
-    "detect_s": 1.26,
+    "detect_s": 1.13,
     "response_s": null,
     "recovery_s": null,
     "other_kinds": []
@@ -117,9 +117,9 @@
    "S6": {
     "passed": true,
     "detected": true,
-    "detect_s": 14.92,
+    "detect_s": 12.2,
     "response_s": null,
-    "recovery_s": 16.91,
+    "recovery_s": 14.9,
     "other_kinds": [
      "COMM_DEGRADED"
     ]
@@ -134,9 +134,9 @@
    "S1": {
     "passed": true,
     "detected": true,
-    "detect_s": 1.85,
-    "response_s": 1.85,
-    "recovery_s": 8.87,
+    "detect_s": 2.0,
+    "response_s": 2.0,
+    "recovery_s": 9.42,
     "other_kinds": [
      "PROCESS_MASS_BALANCE"
     ]
@@ -144,9 +144,9 @@
    "S2": {
     "passed": true,
     "detected": true,
-    "detect_s": 0.48,
-    "response_s": 0.48,
-    "recovery_s": 8.32,
+    "detect_s": 0.45,
+    "response_s": 0.45,
+    "recovery_s": 9.09,
     "other_kinds": [
      "MODBUS_FLOOD"
     ]
@@ -154,26 +154,25 @@
    "S3": {
     "passed": true,
     "detected": true,
-    "detect_s": 0.57,
-    "response_s": 0.57,
-    "recovery_s": 6.41,
+    "detect_s": 0.64,
+    "response_s": 0.64,
+    "recovery_s": 6.28,
     "other_kinds": [
-     "MODBUS_FLOOD",
      "MODBUS_OFFHOURS"
     ]
    },
    "S4": {
     "passed": true,
     "detected": true,
-    "detect_s": 0.6,
-    "response_s": 0.61,
-    "recovery_s": 6.54,
+    "detect_s": 0.59,
+    "response_s": 0.59,
+    "recovery_s": 6.18,
     "other_kinds": []
    },
    "S5": {
     "passed": true,
     "detected": true,
-    "detect_s": 1.26,
+    "detect_s": 1.38,
     "response_s": null,
     "recovery_s": null,
     "other_kinds": []
@@ -181,9 +180,9 @@
    "S6": {
     "passed": true,
     "detected": true,
-    "detect_s": 14.44,
+    "detect_s": 12.76,
     "response_s": null,
-    "recovery_s": 17.4,
+    "recovery_s": 14.85,
     "other_kinds": [
      "COMM_DEGRADED"
     ]
@@ -198,9 +197,9 @@
    "S1": {
     "passed": true,
     "detected": true,
-    "detect_s": 1.99,
-    "response_s": 1.99,
-    "recovery_s": 9.02,
+    "detect_s": 2.01,
+    "response_s": 2.02,
+    "recovery_s": 8.95,
     "other_kinds": [
      "PROCESS_MASS_BALANCE"
     ]
@@ -210,7 +209,7 @@
     "detected": true,
     "detect_s": 0.46,
     "response_s": 0.46,
-    "recovery_s": 8.13,
+    "recovery_s": 8.26,
     "other_kinds": [
      "MODBUS_FLOOD"
     ]
@@ -219,8 +218,8 @@
     "passed": true,
     "detected": true,
     "detect_s": 0.55,
-    "response_s": 0.56,
-    "recovery_s": 5.72,
+    "response_s": 0.55,
+    "recovery_s": 6.26,
     "other_kinds": [
      "MODBUS_FLOOD",
      "MODBUS_OFFHOURS"
@@ -229,15 +228,15 @@
    "S4": {
     "passed": true,
     "detected": true,
-    "detect_s": 0.54,
-    "response_s": 0.55,
-    "recovery_s": 6.38,
+    "detect_s": 0.63,
+    "response_s": 0.63,
+    "recovery_s": 6.67,
     "other_kinds": []
    },
    "S5": {
     "passed": true,
     "detected": true,
-    "detect_s": 1.4,
+    "detect_s": 1.27,
     "response_s": null,
     "recovery_s": null,
     "other_kinds": []
@@ -245,9 +244,9 @@
    "S6": {
     "passed": true,
     "detected": true,
-    "detect_s": 13.29,
+    "detect_s": 12.33,
     "response_s": null,
-    "recovery_s": 14.83,
+    "recovery_s": 14.87,
     "other_kinds": [
      "COMM_DEGRADED"
     ]
@@ -262,9 +261,9 @@
    "S1": {
     "passed": true,
     "detected": true,
-    "detect_s": 1.35,
-    "response_s": 1.35,
-    "recovery_s": 9.01,
+    "detect_s": 2.15,
+    "response_s": 2.16,
+    "recovery_s": 9.05,
     "other_kinds": [
      "PROCESS_MASS_BALANCE"
     ]
@@ -272,9 +271,9 @@
    "S2": {
     "passed": true,
     "detected": true,
-    "detect_s": 0.45,
+    "detect_s": 0.46,
     "response_s": 0.46,
-    "recovery_s": 8.09,
+    "recovery_s": 8.33,
     "other_kinds": [
      "MODBUS_FLOOD"
     ]
@@ -282,26 +281,25 @@
    "S3": {
     "passed": true,
     "detected": true,
-    "detect_s": 0.61,
-    "response_s": 0.61,
-    "recovery_s": 5.98,
+    "detect_s": 0.67,
+    "response_s": 0.68,
+    "recovery_s": 6.86,
     "other_kinds": [
-     "MODBUS_FLOOD",
      "MODBUS_OFFHOURS"
     ]
    },
    "S4": {
     "passed": true,
     "detected": true,
-    "detect_s": 0.59,
-    "response_s": 0.59,
-    "recovery_s": 6.44,
+    "detect_s": 0.56,
+    "response_s": 0.56,
+    "recovery_s": 6.27,
     "other_kinds": []
    },
    "S5": {
     "passed": true,
     "detected": true,
-    "detect_s": 1.36,
+    "detect_s": 1.28,
     "response_s": null,
     "recovery_s": null,
     "other_kinds": []
@@ -309,9 +307,9 @@
    "S6": {
     "passed": true,
     "detected": true,
-    "detect_s": 15.1,
+    "detect_s": 14.42,
     "response_s": null,
-    "recovery_s": 17.25,
+    "recovery_s": 16.92,
     "other_kinds": [
      "COMM_DEGRADED"
     ]

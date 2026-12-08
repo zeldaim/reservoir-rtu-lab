@@ -2,10 +2,10 @@
  "id": "S3",
  "name": "비인가 제어 명령 (설정값 변경)",
  "passed": true,
- "attack_start": 1796703324.7310483,
- "end": 1796703330.6816707,
+ "attack_start": 1796727989.4295027,
+ "end": 1796727996.0285635,
  "before": {
-  "level": 57,
+  "level": 58,
   "q_in": 0.0,
   "q_out": 2.4,
   "valve": false,
@@ -16,7 +16,7 @@
  },
  "rtu_local_before": {
   "ok": true,
-  "level": 57,
+  "level": 58,
   "motor": 25.4,
   "bits": 0,
   "coils": [
@@ -31,7 +31,7 @@
  },
  "inputs": [
   {
-   "t": 1796703325.020787,
+   "t": 1796727989.6740787,
    "actor": "attacker 192.168.30.10",
    "action": "FC06 write holding 0",
    "value": 60
@@ -59,15 +59,15 @@
  ],
  "detections": [
   {
-   "t": 1796703325.2741616,
-   "after_s": 0.54,
+   "t": 1796727989.9306743,
+   "after_s": 0.5,
    "kind": "MODBUS_UNAUTH_WRITE",
    "rule": "RTU-002",
    "detail": "비인가 Modbus 쓰기 1건: 192.168.30.10 → fc6 주소 0 값 60 (읽기 전용 구간 - 통과함)"
   },
   {
-   "t": 1796703325.8723335,
-   "after_s": 1.14,
+   "t": 1796727990.634076,
+   "after_s": 1.2,
    "kind": "MODBUS_FLOOD",
    "rule": "RTU-005",
    "detail": "Modbus 요청 폭주 의심: 분당 요청 과다 192.168.20.20 (n=101)"
@@ -75,36 +75,36 @@
  ],
  "responses": [
   {
-   "t": 1796703325.276362,
-   "after_s": 0.55,
+   "t": 1796727989.933543,
+   "after_s": 0.5,
    "action": "BLOCK_SOURCE",
    "target": "192.168.30.10",
    "detail": "비인가 쓰기 1건 → 192.168.30.10 쓰기 차단 15분"
   },
   {
-   "t": 1796703325.2784088,
-   "after_s": 0.55,
+   "t": 1796727989.9356828,
+   "after_s": 0.51,
    "action": "SAFE_MODE",
    "target": "site",
    "detail": "비인가 Modbus 쓰기 탐지 → 안전 모드 15분 (모든 쓰기 거부)"
   },
   {
-   "t": 1796703325.874062,
-   "after_s": 1.14,
+   "t": 1796727990.635528,
+   "after_s": 1.21,
    "action": "NOTIFY",
    "target": "operator",
    "detail": "Modbus 요청 폭주 의심: 분당 요청 과다 192.168.20.20 (n=101) → 운전원 알림 (읽기는 막지 않는다 - 감시 계속)"
   },
   {
-   "t": 1796703329.9738882,
-   "after_s": 5.24,
+   "t": 1796727994.8579175,
+   "after_s": 5.43,
    "action": "UNBLOCK",
    "target": "192.168.30.10",
    "detail": "운전원 op 이 차단 해제 (있었음)"
   },
   {
-   "t": 1796703329.978048,
-   "after_s": 5.25,
+   "t": 1796727994.888161,
+   "after_s": 5.46,
    "action": "SAFE_MODE_OFF",
    "target": "site",
    "detail": "운전원 op 이 안전 모드 해제 (있었음)"
@@ -112,71 +112,76 @@
  ],
  "sensor_log": [
   {
-   "t": 1796703325.2713585,
+   "t": 1796727989.9272773,
    "type": "MB_WRITE",
    "detail": "fc6 a0 v60 ip=192.168.30.10"
   },
   {
-   "t": 1796703325.8656785,
+   "t": 1796727990.629756,
    "type": "MB_RATE",
    "detail": "rate n=101 ip=192.168.20.20"
   },
   {
-   "t": 1796703329.7171772,
+   "t": 1796727994.57557,
    "type": "MB_WRITE",
    "detail": "fc5 a2 v1 ip=192.168.20.20"
   }
  ],
  "rtu_reports": [
   {
-   "t": 1796703325.2803738,
+   "t": 1796727989.9375954,
    "type": "MB_RX",
    "detail": "fc6 a0 v60 ip=192.168.30.10 ok"
   },
   {
-   "t": 1796703325.2832763,
+   "t": 1796727989.9551024,
    "type": "CFG_CHANGE",
    "detail": "LEVEL_HIGH 170->60 by 192.168.3"
   },
   {
-   "t": 1796703325.989318,
+   "t": 1796727989.9579296,
+   "type": "CONTROL",
+   "detail": "L57 valve shut pump off"
+  },
+  {
+   "t": 1796727990.8683488,
    "type": "SAFE_MODE",
    "detail": "on: auto + default setpoints"
   },
   {
-   "t": 1796703329.722631,
+   "t": 1796727994.579147,
    "type": "MB_RX",
    "detail": "fc5 a2 v1 ip=192.168.20.20 rej"
   },
   {
-   "t": 1796703329.9998448,
+   "t": 1796727995.8871179,
    "type": "SAFE_MODE",
    "detail": "off"
   }
  ],
  "pcap": {
   "file": "docs/data/evidence/S3.pcap",
-  "frames": 340,
-  "bytes": 31455,
-  "sha256": "50ee569c8e5228d239475b0303d3fe7ef778248a4d229eb449aa13264d54b4f1",
+  "frames": 481,
+  "bytes": 44713,
+  "sha256": "10b68c0ebf765d157fa7989964905b0fca7f074b182b0870da0bf083b5d5abb2",
   "window": [
-   1796703323.731,
-   1796703330.682
+   1796727988.43,
+   1796727996.029
   ]
  },
  "operator": [
   {
-   "t": 1796703329.959827,
+   "t": 1796727994.8299258,
    "what": "안전 모드 중 SCADA 콘솔 쓰기 거부 확인 (7단계)"
   },
   {
-   "t": 1796703329.959828,
+   "t": 1796727994.829927,
    "what": "운전원: 출발지 확인 뒤 차단 · 안전 모드 해제 (release)"
   }
  ],
  "recovery": {
-  "recovered_at": 1796703330.6816678,
-  "after_s": 5.95,
+  "recovered_at": 1796727996.028561,
+  "after_s": 6.6,
   "setpoints_restored_by_safe_mode": true,
   "attacker_reachable_after_block": false,
   "console_write_rejected_in_safe_mode": true,

@@ -259,6 +259,23 @@ def test_spoofed_level_with_matching_fake_flows_fools_the_balance_but_not_the_mo
     assert len(model) == 1 and len(model[0]["detail"]) <= 64
 
 
+def test_model_tolerates_coil_read_one_sample_behind_the_level():
+    """12-08 시연 녹화 오탐 재현: 배수(밸브 열림)가 50cm 에서 급수(펌프 켬)로 바뀔 때 코일은 옛 상태, 수위 · 유량은 새 상태로 읽힌
+    표본이 하나 있다 (실제 pcap: L53 '밸브 열림 · 펌프 꺼짐' 인데 유입 18.5). 예전 계산은 res=10 으로 탐지했다."""
+    import physics
+    tk, rows, prev, on = physics.Tank(200, 111, seed=5), [], None, False
+    for i in range(20):
+        on = on or tk.level <= 53                                   # 하한 근처에서 급수로 전환 (그 뒤 유지)
+        true = (not on, on)                                         # (밸브, 펌프)
+        coil = prev if prev and prev != true else true              # 바뀐 첫 표본은 코일이 한 박자 늦다
+        tk.step(3.0, true[1], true[0])                              # 이번 표본의 수위 · 유량은 새 상태로 움직인 값
+        rows.append((round(tk.level), round(tk.q_in * 10), round(tk.q_out * 10), coil[0], coil[1]))
+        prev = true
+    assert any(r[3] and r[1] > 0 for r in rows), "어긋난 표본이 만들어지지 않았다"
+    evs = plant_run(ids.Sensor(OT, IT, {SCADA_IP}, time_scale=3), rows)
+    assert not any(e["type"] == "PROC_MODEL" for e in evs), evs
+
+
 def test_model_is_skipped_until_coil_states_are_known():
     s = ids.Sensor(OT, IT, {SCADA_IP}, time_scale=3)
     assert not any(e["type"] == "PROC_MODEL" for e in feed_plant(s, [120] * 30, 0, 0))   # 코일을 한 번도 못 봄
