@@ -104,13 +104,14 @@ def main():
 
     fw_set("exposed_direct", rs.ATTACKER)
     time.sleep(1)
-    w_direct = tool("attacker", "write-coil", RTU, 2, 1, port=502)
-    rd_direct = tool("attacker", "read", RTU, port=502)
-    tool("attacker", "write-coil", RTU, 2, 0, port=502)          # 되돌리기
+    # 쓰고 같은 연결로 바로 읽는다. 따로 읽으면(docker exec 두 번, 약 1초) 서버가 이 쓰기를 탐지해 건 자동 대응과 경쟁한다:
+    # 공격자 차단이 먼저면 읽기 실패(coils=None), 안전 모드가 먼저면 RTU 가 수동 모드를 풀어 False (12-08 시연 녹화 4회 중 2회 실패)
+    w_direct = tool("attacker", "write-coil-read", RTU, 2, 1, port=502)
+    tool("rtu", "write-coil", "127.0.0.1", 2, 0, port=502)      # 되돌리기는 RTU 안에서 (공격자는 이미 차단됐을 수 있다)
     fw_set("exposed_direct", rs.ATTACKER, add=False)
     step("SC6", "RTU 직접 개방: 사이드카를 우회해서 수동 모드가 켜진다 (알려진 한계 확인)",
-         w_direct.get("ok") is True and rd_direct.get("coils", [None] * 3)[2] is True,
-         직접_쓰기=w_direct.get("ok"), 수동모드_코일=rd_direct.get("coils"), 해석="사이드카는 RTU 로 가는 유일한 경로일 때만 보호한다 - 방화벽이 RTU 를 직접 열면 소용없다")
+         w_direct.get("ok") is True and (w_direct.get("coils") or [None] * 3)[2] is True,
+         직접_쓰기=w_direct.get("ok"), 수동모드_코일=w_direct.get("coils"), 해석="사이드카는 RTU 로 가는 유일한 경로일 때만 보호한다 - 방화벽이 RTU 를 직접 열면 소용없다")
     rs.release()
 
     out = ROOT / "docs" / "data" / "testbed_sidecar.json"
