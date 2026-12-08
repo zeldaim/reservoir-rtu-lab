@@ -50,6 +50,14 @@ PC 한 대(Windows, RAM 16GB, RTX 5060) 안에 묶음 여섯 개(관제 서버 �
 
 위 줄은 운영 데이터(브리지가 관제 서버 API 를 읽어 스마트그리드 Flask · MongoDB · Mosquitto 로, 정수장 브리지가 TLS MQTT 로 보내 exporter · Prometheus · Grafana 까지), 아래 줄은 보증 근거(CI 결과 · 레포 파일 → 수집기 → 코드 규칙이 상태, 로컬 LLM 이 서술 → 검증기 → 보고서 · 대시보드 · 캡처 → `rtu-reports`). 빨간 점선 = 인증 없는 구간 - 스마트그리드 쪽 익명 `grid/data` 위조는 아직 통한다(3.42).
 
+![쿠버네티스 마이크로서비스 토폴로지: 밖 → gateway → ingest · operator → report, 워커 3종, 모든 서비스가 Redis · PostgreSQL 에 mTLS](img/topology_k8s.png)
+
+쿠버네티스로 나눈 서버(개발 문서 3.56): 화살표 14개가 NetworkPolicy 로 열린 경로 전부다. 원본 `network/k8s/microservices/gen.py` 의 `SERVICES` · `FLOWS` 에서 `tools/gen_topology_extra.py` 가 그린다.
+
+![장치 → 서버 전송 경로와 2026-12-08 트러블슈팅 다섯 지점](img/topology_device_tls.png)
+
+장치 → 서버 전송 경로(Wokwi → Cloudflare 빠른 터널 → cloudflared · nginx · FastAPI)와 2026-12-08 에 막힌 지점: `docs/트러블슈팅_2026-12-08.md`.
+
 **호스트를 나눌 때 바꿀 연결:** 장치 · 게이트웨이 → 서버(127.0.0.1 에만 연 포트를 호스트 IP 로 + 두 호스트 사이 방화벽 허용) · Prometheus → 지표(같음) · Wazuh → ZenSOC 봇(`alerts.json` 파일 공유라 호스트를 못 넘음 → 봇을 매니저 쪽에 두거나 syslog 로) · 서버 → Ollama(주소만, 같은 IT 구역 안에서) · 사이드카 → RTU(평문 Modbus 라 자르지 않는다 - OT 구역은 한 호스트에). 자르는 선이 IT ↔ OT 경계와 겹치면 라우터 역할을 실제 방화벽이 맡게 된다.
 
 그림 원본은 SVG 자체다(좌표를 직접 쓴 파일, 텍스트 편집기로 고친다). 위 1 절의 Mermaid 그림은 글로 쓰는 요약판이다.

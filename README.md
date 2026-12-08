@@ -60,6 +60,8 @@ python tools/run_all_tests.py        # 묶음별 통과 수 (필요한 패키지
 
 초록 = 인증 · 서명 있는 구간, 빨강 점선 = 인증 없는 구간(공격 표면), 회색 점선 = 연결하지 않음 · 미확인. 실제로 만들고 실행해 본 구성만 그렸다 (원본 `docs/img/topology.svg` · 생성 `tools/gen_topology.py`). 위쪽 ①~⑥ 은 장치 · 망 · 서버 · SCADA · 정수장 · 스마트그리드, 아래쪽 **⑦ 필드버스(가상 CAN · SocketCAN)** 와 **⑧ C 안전 라이브러리 · Python/C 동등성 검증**이 이번에 더한 부분이다. ⑧ 의 `rtu.ino` 연결과 ⑦ 의 서버 연결은 회색 점선(실서버 연결 미확인, Wokwi 래치 · PIN 해제는 사용자 보고)으로 그렸다.
 
+추가 그림 (2026-12-08): 쿠버네티스 마이크로서비스 토폴로지 `docs/img/topology_k8s.png`(`gen.py` 의 허용 호출 표에서 생성) · 장치 → 서버 전송 경로와 트러블슈팅 `docs/img/topology_device_tls.png`([`docs/트러블슈팅_2026-12-08.md`](docs/트러블슈팅_2026-12-08.md)).
+
 ## 부품 → 역할
 
 | 수업 부품 | 역할 | 수업 |

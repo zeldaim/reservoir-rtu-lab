@@ -71,8 +71,8 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
 // ---- 3. 구조 ----
 {
   const s = slide("시스템 구성", "초록 = 인증·서명 구간, 빨강 점선 = 인증 없는 구간(공격 표면). 모두 이 PC 안과 시뮬레이터입니다.");
-  const h = 3.85, w = h * 2250 / 1440;
-  s.addImage({ path: REPO + "topology.png", x: 0.5, y: 1.15, w, h, altText: "인프라 토폴로지: 장치, 터널, 관제 서버, Modbus 게이트웨이, SCADA, 스마트그리드 스택" });
+  const h = 3.85, w = h * 2250 / 1403;      // topology_core.png = 전체 그림(topology.png)의 ①~⑥ 구역
+  s.addImage({ path: REPO + "topology_core.png", x: 0.5, y: 1.15, w, h, altText: "인프라 토폴로지: 장치, 터널, 관제 서버, Modbus 게이트웨이, SCADA, 스마트그리드 스택" });
   T(s, "초록: 인증·서명이 있는 구간", { x: 6.9, y: 1.4, w: 2.7, h: 0.5, fontSize: 14, color: HEX.teal, bold: true });
   T(s, "빨강 점선: 인증이 없는 구간 (Modbus, 스마트그리드 스택) = 공격 표면", { x: 6.9, y: 2.0, w: 2.7, h: 1.0, fontSize: 14, color: HEX.red });
   T(s, "이 대비가 프로젝트의 보안 주제", { x: 6.9, y: 3.3, w: 2.7, h: 0.8, fontSize: 14, color: HEX.gray });
@@ -386,6 +386,13 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
   ], { x: 3.7, y: 4.3, w: 5.6, h: 0.85, fontSize: 11, color: HEX.gray, paraSpaceAfter: 2 });
 }
 
+// ---- 7m. 쿠버네티스 토폴로지 (gen.py 에서 생성한 그림) ----
+{
+  const s = slide("쿠버네티스 토폴로지 - 허용 경로 14개가 전부", "그림은 network/k8s/microservices/gen.py 의 서비스 표 · 허용 호출 표에서 자동으로 그립니다(tools/gen_topology_extra.py). 표가 바뀌면 그림도 바뀌고, 그림에 자리가 없는 서비스가 생기면 생성이 멈춥니다. 화살표 14개가 NetworkPolicy 로 열린 경로 전부입니다.");
+  const h = 4.05, w = h * 1640 / 930;
+  s.addImage({ path: REPO + "topology_k8s.png", x: (10 - w) / 2, y: 1.1, w, h, altText: "쿠버네티스 토폴로지: 밖 → gateway → ingest · operator → report, 워커 3종, 모든 서비스가 Redis · PostgreSQL 에 mTLS 로 연결" });
+}
+
 // ---- 8. ML 접근 ----
 {
   const s = slide("ML은 어디에 쓰나", "핵심 메시지: 규칙과 경쟁하지 않고, 규칙이 못 보는 자리를 채운다. 이기는지 증명하는 것이 목적이 아니다.");
@@ -464,6 +471,13 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
     T(s, it[0], { x: 0.7, y, w: 2.3, h: 0.85, fontSize: 14, bold: true, color: HEX.red, valign: "middle" });
     T(s, it[1], { x: 3.05, y, w: 6.3, h: 0.85, fontSize: 11.5, valign: "middle" });
   });
+}
+
+// ---- 10c. 장치 → 서버 전송 트러블슈팅 (12-08) ----
+{
+  const s = slide("장치 → 서버 전송: 오늘 막힌 것 (12-08)", "MicroPython 장치에서 서버 전송을 다시 시도했습니다. 같은 펌웨어 코드가 PC 의 MicroPython(같은 mbedTLS 계열)에서는 터널에 서명 사건을 보내 200 을 받았지만, Wokwi ESP32 에서는 인증서 확인이 계속 실패했습니다. 원인은 확정하지 못했고(메모리 가설), 서버 전송 시연은 C++ 장치로 합니다. 자세한 것은 docs/트러블슈팅_2026-12-08.md.");
+  const h = 4.05, w = h * 1480 / 860;
+  s.addImage({ path: REPO + "topology_device_tls.png", x: (10 - w) / 2, y: 1.1, w, h, altText: "장치에서 Cloudflare 터널을 거쳐 서버로 가는 경로와 12-08 트러블슈팅 다섯 지점" });
 }
 
 // ---- 11. 공급망 · 안전성 ----
