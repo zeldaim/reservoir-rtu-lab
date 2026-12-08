@@ -1,0 +1,31 @@
+# 2026-12-08 21:5x 배수지 대시보드 exporter /metrics 표본 (가짜 장치 시험 사건 포함 - 3.59.3)
+rtu_exporter_ok 1
+rtu_device_state_known 1
+rtu_level_cm 172
+rtu_level_reported_at 1796732288.9158342
+rtu_valve_open 1
+rtu_pump_on 0
+rtu_interlock 0
+rtu_device_last_event_time 1796732288.9158342
+rtu_device_events_24h{type="ALARM"} 1
+rtu_device_events_24h{type="BOOT"} 1
+rtu_device_events_24h{type="CLOSE"} 2
+rtu_device_events_24h{type="CONTROL"} 3
+rtu_device_events_24h{type="FAIL"} 5
+rtu_device_events_24h{type="INTRUSION"} 1
+rtu_device_events_24h{type="KEY_LOCKED"} 1
+rtu_device_events_24h{type="LEVEL_JUMP"} 2
+rtu_device_events_24h{type="LOCKOUT"} 1
+rtu_device_events_24h{type="MOTION"} 2
+rtu_device_events_24h{type="OPEN"} 2
+rtu_device_events_24h{type="UNLOCK"} 1
+rtu_device_event_recent{type="FAIL",detail="4/5 in 60s"} 1796732140.915656
+rtu_device_event_recent{type="FAIL",detail="5/5 in 60s"} 1796732140.915656
+rtu_device_event_recent{type="LOCKOUT",detail="#1 30s"} 1796732140.915656
+rtu_device_event_recent{type="KEY_LOCKED",detail="input during lockout"} 1796732140.915656
+rtu_device_event_recent{type="UNLOCK",detail="lockout ended"} 1796732140.915656
+rtu_device_event_recent{type="INTRUSION",detail="motion without pin auth"} 1796732140.915656
+rtu_device_event_recent{type="OPEN",detail="pin ok"} 1796732288.9158342
+rtu_device_event_recent{type="MOTION",detail="after pin auth"} 1796732288.9158342
+rtu_device_event_recent{type="CLOSE",detail="auto lock"} 1796732288.9158342
+rtu_device_event_recent{type="CONTROL",detail="L172 valve open pump off"} 1796732288.9158342

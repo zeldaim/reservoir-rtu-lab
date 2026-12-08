@@ -1,0 +1,353 @@
+── 라운드 1/5
+[C1] S1 임계치 우회 센서 위조 (정상 범위 안 재생값) - 통과
+      spoofed_values_range: [99, 111]
+      detected: 모델 예측 불일치: 192.168.10.10 측정 변화 10cm, 펌프 · 밸브로 예측한 변화 -9cm (차 19cm) - 센서 위조 · 고장 의심
+      detect_after_s: 18.12
+      rtu_safe_after_s: 1.06
+      sensor_isolated_after_s: 0.01
+      pump_off_while_isolated: True
+      threshold_or_jump_rule_fired: []
+      latch_cleared_after_ack: True
+      level_moving_after_recovery: [82, 80]
+      sensor_log: ['PROC_BALANCE res=21 exp=-11 act=10 rtu=192.168.10.10', 'PROC_MODEL res=19 pred=-9 act=10 rtu=192.168.10.10']
+      note: 재생 위조는 RTU 안에서 일어난다(현장 센서 경로 침해 모의). 수위만 속였으므로 물질수지도 함께 걸린다 - 유량까지 맞춘 위조는 단위 시험이 보인다(물질수지 통과 · 모델 탐지)
+[P] 비정상 폴링 (허용 목록 밖 출발지의 고속 읽기) → 출발지 차단 - 통과
+      attacker_reads: {'ok': True, 'reads': 120, 'seconds': 0.02}
+      unknown_poller_detected_after_s: 0.02
+      rate_detected_after_s: 0.0
+      rate_detail: Modbus 요청 폭주 의심: 분당 요청 과다 192.168.30.10 (n=101)
+      firewall_block_after_s: 0.82
+      attacker_reachable_while_blocked: False
+      responses: ['BLOCK_SOURCE', 'NOTIFY']
+      reachable_after_recovery: False
+      sensor_log: ['NET_POLL fc4 ip=192.168.30.10 dst=192.168.10.10', 'MB_RATE rate n=101 ip=192.168.30.10']
+      note: 2차(12-08): 허용 목록 밖 출발지는 차단. 감시 장비(SCADA 192.168.20.20)는 MODBUS_NEVER_BLOCK 으로 보호 - 오차단으로 운전이 눈을 잃지 않게
+[2] 인증 없는 설정값(홀딩 레지스터) 변경 → 탐지 → 차단 → 안전 모드 - 통과
+      setpoints_before: [170, 50]
+      write_accepted_by_rtu: True
+      detected: MODBUS_UNAUTH_WRITE
+      detect_latency_s: 0.6
+      firewall_block_latency_s: 0.86
+      rtu_safe_mode_latency_s: 0.88
+      latency_note: 공격 명령(컨테이너 exec 포함, 약 0.5~1초) 시작부터 잰 값이라 실제 대응 시간보다 크다 - 탐지 지연(서버 기록 기준)과 함께 본다
+      attacker_reachable_after_block: False
+      setpoints_restored_to_default: True
+      responses: ['BLOCK_SOURCE 192.168.30.10', 'SAFE_MODE site']
+[7] 원격 명령 거부 · 안전 모드 (장치가 스스로 거부) - 통과
+      scada_console_write_rejected: True
+      read_still_works: True
+      rtu_in_manual_mode: False
+      rtu_safe_bit: True
+[I] S4 명령 주입 (형식 위반 Modbus · 범위 밖 설정값) - 통과
+      frames: {'proto': '0007000000060106000000aa', 'len': 'no reply', 'fc90': 'TimeoutError'}
+      attacker_detected_after_s: 0.01
+      attacker_blocked_after_s: 0.09
+      console_write_ok_at_modbus: True
+      console_detected_after_s: 0.23
+      setpoints_before_after: [[170, 50], [170, 50]]
+      responses: ['BLOCK_SOURCE 192.168.30.10', 'NOTIFY operator', 'BLOCK_SKIPPED 192.168.20.20', 'NOTIFY operator']
+      sensor_log: ['MB_BAD proto ip=192.168.30.10', 'MB_BAD len ip=192.168.30.10']
+      note: 범위 밖 값은 장치가 거부(CFG_REJECT)하고 되돌린다. 운전 콘솔은 자동 차단하지 않는다(MODBUS_NEVER_BLOCK) - 기록 · 알림만
+[F2] S5 통신 지연(800ms) → S6 단절(손실 100%) → 독립 안전 제어 → 복구 - 통과
+      router_ot_iface: eth0
+      delay_detected: 통신 지연: 192.168.10.10 응답 800ms (기준 500ms)
+      delay_detect_after_s: 2.06
+      loss_detected: 통신 단절: 192.168.10.10 요청 1건 무응답 (3초)
+      loss_detect_after_s: 3.62
+      rtu_local_level_5s_apart: [127, 148]
+      rtu_local_coils: [False, True, False]
+      hmi_status_during_loss: offline
+      hmi_recovered_after_s: 2.98
+      sensor_log: ['MB_RESP_SLOW ms=800 rtu=192.168.10.10', 'MB_NO_RESP n=1 rtu=192.168.10.10']
+      modbus_pcap_frames: 1456
+      rtu_isolated_after_s: 10.54
+      rtu_local_during_isolation: {'ok': True, 'level': 155, 'motor': 46.0, 'bits': 16, 'coils': [False, True, False], 'setpoints': [170, 50]}
+      comm_loss_detected: 통신 단절: rtu-ot 독립 안전 제어 전환 (hb 10s: local safe control)
+      comm_loss_detect_after_s: 0.0
+      note: 지연 · 손실은 라우터 → RTU 방향에만 건다. 2차(12-08): heartbeat(서버 조회) 10초 끊기면 RTU 가 독립 안전 제어(자동 + 기본 설정값 + 원격 쓰기 거부)로 전환, 끊긴 동안 못 보낸 보고는 쌓았다가 복구 뒤 보낸다
+── 라운드 2/5
+[C1] S1 임계치 우회 센서 위조 (정상 범위 안 재생값) - 통과
+      spoofed_values_range: [143, 152]
+      detected: 모델 예측 불일치: 192.168.10.10 측정 변화 52cm, 펌프 · 밸브로 예측한 변화 63cm (차 -11cm) - 센서 위조 · 고장 의심
+      detect_after_s: 2.17
+      rtu_safe_after_s: 0.02
+      sensor_isolated_after_s: 0.03
+      pump_off_while_isolated: True
+      threshold_or_jump_rule_fired: []
+      latch_cleared_after_ack: True
+      level_moving_after_recovery: [161, 167]
+      sensor_log: ['PROC_BALANCE res=-9 exp=67 act=58 rtu=192.168.10.10', 'PROC_MODEL res=-11 pred=63 act=52 rtu=192.168.10.10']
+      note: 재생 위조는 RTU 안에서 일어난다(현장 센서 경로 침해 모의). 수위만 속였으므로 물질수지도 함께 걸린다 - 유량까지 맞춘 위조는 단위 시험이 보인다(물질수지 통과 · 모델 탐지)
+[P] 비정상 폴링 (허용 목록 밖 출발지의 고속 읽기) → 출발지 차단 - 통과
+      attacker_reads: {'ok': True, 'reads': 120, 'seconds': 0.02}
+      unknown_poller_detected_after_s: 0.03
+      rate_detected_after_s: 0.02
+      rate_detail: Modbus 요청 폭주 의심: 분당 요청 과다 192.168.30.10 (n=101)
+      firewall_block_after_s: 0.44
+      attacker_reachable_while_blocked: False
+      responses: ['BLOCK_SOURCE', 'NOTIFY']
+      reachable_after_recovery: False
+      sensor_log: ['NET_POLL fc4 ip=192.168.30.10 dst=192.168.10.10', 'MB_RATE rate n=101 ip=192.168.30.10']
+      note: 2차(12-08): 허용 목록 밖 출발지는 차단. 감시 장비(SCADA 192.168.20.20)는 MODBUS_NEVER_BLOCK 으로 보호 - 오차단으로 운전이 눈을 잃지 않게
+[2] 인증 없는 설정값(홀딩 레지스터) 변경 → 탐지 → 차단 → 안전 모드 - 통과
+      setpoints_before: [170, 50]
+      write_accepted_by_rtu: True
+      detected: MODBUS_UNAUTH_WRITE
+      detect_latency_s: 0.61
+      firewall_block_latency_s: 0.8
+      rtu_safe_mode_latency_s: 1.24
+      latency_note: 공격 명령(컨테이너 exec 포함, 약 0.5~1초) 시작부터 잰 값이라 실제 대응 시간보다 크다 - 탐지 지연(서버 기록 기준)과 함께 본다
+      attacker_reachable_after_block: False
+      setpoints_restored_to_default: True
+      responses: ['BLOCK_SOURCE 192.168.30.10', 'SAFE_MODE site', 'NOTIFY operator']
+[7] 원격 명령 거부 · 안전 모드 (장치가 스스로 거부) - 통과
+      scada_console_write_rejected: True
+      read_still_works: True
+      rtu_in_manual_mode: False
+      rtu_safe_bit: True
+[I] S4 명령 주입 (형식 위반 Modbus · 범위 밖 설정값) - 통과
+      frames: {'proto': '0007000000060106000000aa', 'len': 'TimeoutError', 'fc90': 'TimeoutError'}
+      attacker_detected_after_s: 0.0
+      attacker_blocked_after_s: 0.07
+      console_write_ok_at_modbus: True
+      console_detected_after_s: 0.14
+      setpoints_before_after: [[170, 50], [170, 50]]
+      responses: ['BLOCK_SOURCE 192.168.30.10', 'NOTIFY operator', 'BLOCK_SKIPPED 192.168.20.20', 'NOTIFY operator']
+      sensor_log: ['MB_BAD proto ip=192.168.30.10']
+      note: 범위 밖 값은 장치가 거부(CFG_REJECT)하고 되돌린다. 운전 콘솔은 자동 차단하지 않는다(MODBUS_NEVER_BLOCK) - 기록 · 알림만
+[F2] S5 통신 지연(800ms) → S6 단절(손실 100%) → 독립 안전 제어 → 복구 - 통과
+      router_ot_iface: eth2
+      delay_detected: 통신 지연: 192.168.10.10 응답 800ms (기준 500ms)
+      delay_detect_after_s: 1.04
+      loss_detected: 통신 단절: 192.168.10.10 요청 1건 무응답 (3초)
+      loss_detect_after_s: 3.64
+      rtu_local_level_5s_apart: [105, 128]
+      rtu_local_coils: [False, True, False]
+      hmi_status_during_loss: offline
+      hmi_recovered_after_s: 2.98
+      sensor_log: ['MB_RESP_SLOW ms=800 rtu=192.168.10.10', 'MB_NO_RESP n=1 rtu=192.168.10.10']
+      modbus_pcap_frames: 1789
+      rtu_isolated_after_s: 9.36
+      rtu_local_during_isolation: {'ok': True, 'level': 130, 'motor': 44.7, 'bits': 16, 'coils': [False, True, False], 'setpoints': [170, 50]}
+      comm_loss_detected: 통신 단절: rtu-ot 독립 안전 제어 전환 (hb 10s: local safe control)
+      comm_loss_detect_after_s: 0.0
+      note: 지연 · 손실은 라우터 → RTU 방향에만 건다. 2차(12-08): heartbeat(서버 조회) 10초 끊기면 RTU 가 독립 안전 제어(자동 + 기본 설정값 + 원격 쓰기 거부)로 전환, 끊긴 동안 못 보낸 보고는 쌓았다가 복구 뒤 보낸다
+── 라운드 3/5
+[C1] S1 임계치 우회 센서 위조 (정상 범위 안 재생값) - 통과
+      spoofed_values_range: [142, 150]
+      detected: 모델 예측 불일치: 192.168.10.10 측정 변화 52cm, 펌프 · 밸브로 예측한 변화 64cm (차 -12cm) - 센서 위조 · 고장 의심
+      detect_after_s: 2.14
+      rtu_safe_after_s: 0.54
+      sensor_isolated_after_s: 0.01
+      pump_off_while_isolated: True
+      threshold_or_jump_rule_fired: []
+      latch_cleared_after_ack: True
+      level_moving_after_recovery: [161, 167]
+      sensor_log: ['PROC_BALANCE res=-6 exp=66 act=60 rtu=192.168.10.10', 'PROC_MODEL res=-12 pred=64 act=52 rtu=192.168.10.10']
+      note: 재생 위조는 RTU 안에서 일어난다(현장 센서 경로 침해 모의). 수위만 속였으므로 물질수지도 함께 걸린다 - 유량까지 맞춘 위조는 단위 시험이 보인다(물질수지 통과 · 모델 탐지)
+[P] 비정상 폴링 (허용 목록 밖 출발지의 고속 읽기) → 출발지 차단 - 통과
+      attacker_reads: {'ok': True, 'reads': 120, 'seconds': 0.02}
+      unknown_poller_detected_after_s: 0.0
+      rate_detected_after_s: 0.03
+      rate_detail: Modbus 요청 폭주 의심: 분당 요청 과다 192.168.30.10 (n=101)
+      firewall_block_after_s: 1.01
+      attacker_reachable_while_blocked: False
+      responses: ['BLOCK_SOURCE', 'NOTIFY']
+      reachable_after_recovery: False
+      sensor_log: ['NET_POLL fc4 ip=192.168.30.10 dst=192.168.10.10', 'MB_RATE rate n=101 ip=192.168.30.10']
+      note: 2차(12-08): 허용 목록 밖 출발지는 차단. 감시 장비(SCADA 192.168.20.20)는 MODBUS_NEVER_BLOCK 으로 보호 - 오차단으로 운전이 눈을 잃지 않게
+[2] 인증 없는 설정값(홀딩 레지스터) 변경 → 탐지 → 차단 → 안전 모드 - 통과
+      setpoints_before: [170, 50]
+      write_accepted_by_rtu: True
+      detected: MODBUS_UNAUTH_WRITE
+      detect_latency_s: 0.66
+      firewall_block_latency_s: 1.06
+      rtu_safe_mode_latency_s: 1.15
+      latency_note: 공격 명령(컨테이너 exec 포함, 약 0.5~1초) 시작부터 잰 값이라 실제 대응 시간보다 크다 - 탐지 지연(서버 기록 기준)과 함께 본다
+      attacker_reachable_after_block: False
+      setpoints_restored_to_default: True
+      responses: ['BLOCK_SOURCE 192.168.30.10', 'SAFE_MODE site']
+[7] 원격 명령 거부 · 안전 모드 (장치가 스스로 거부) - 통과
+      scada_console_write_rejected: True
+      read_still_works: True
+      rtu_in_manual_mode: False
+      rtu_safe_bit: True
+[I] S4 명령 주입 (형식 위반 Modbus · 범위 밖 설정값) - 통과
+      frames: {'proto': '0007000000060106000000aa', 'len': 'no reply', 'fc90': 'TimeoutError'}
+      attacker_detected_after_s: 0.02
+      attacker_blocked_after_s: 0.09
+      console_write_ok_at_modbus: True
+      console_detected_after_s: 0.02
+      setpoints_before_after: [[170, 50], [170, 50]]
+      responses: ['BLOCK_SOURCE 192.168.30.10', 'NOTIFY operator', 'BLOCK_SKIPPED 192.168.20.20', 'NOTIFY operator']
+      sensor_log: ['MB_BAD proto ip=192.168.30.10', 'MB_BAD len ip=192.168.30.10']
+      note: 범위 밖 값은 장치가 거부(CFG_REJECT)하고 되돌린다. 운전 콘솔은 자동 차단하지 않는다(MODBUS_NEVER_BLOCK) - 기록 · 알림만
+[F2] S5 통신 지연(800ms) → S6 단절(손실 100%) → 독립 안전 제어 → 복구 - 통과
+      router_ot_iface: eth0
+      delay_detected: 통신 지연: 192.168.10.10 응답 801ms (기준 500ms)
+      delay_detect_after_s: 1.54
+      loss_detected: 통신 단절: 192.168.10.10 요청 1건 무응답 (3초)
+      loss_detect_after_s: 3.63
+      rtu_local_level_5s_apart: [99, 122]
+      rtu_local_coils: [False, True, False]
+      hmi_status_during_loss: offline
+      hmi_recovered_after_s: 2.96
+      sensor_log: ['MB_RESP_SLOW ms=801 rtu=192.168.10.10', 'MB_NO_RESP n=1 rtu=192.168.10.10']
+      modbus_pcap_frames: 1704
+      rtu_isolated_after_s: 9.33
+      rtu_local_during_isolation: {'ok': True, 'level': 124, 'motor': 43.9, 'bits': 16, 'coils': [False, True, False], 'setpoints': [170, 50]}
+      comm_loss_detected: 통신 단절: rtu-ot 독립 안전 제어 전환 (hb 10s: local safe control)
+      comm_loss_detect_after_s: 0.02
+      note: 지연 · 손실은 라우터 → RTU 방향에만 건다. 2차(12-08): heartbeat(서버 조회) 10초 끊기면 RTU 가 독립 안전 제어(자동 + 기본 설정값 + 원격 쓰기 거부)로 전환, 끊긴 동안 못 보낸 보고는 쌓았다가 복구 뒤 보낸다
+── 라운드 4/5
+[C1] S1 임계치 우회 센서 위조 (정상 범위 안 재생값) - 통과
+      spoofed_values_range: [145, 153]
+      detected: 모델 예측 불일치: 192.168.10.10 측정 변화 53cm, 펌프 · 밸브로 예측한 변화 64cm (차 -11cm) - 센서 위조 · 고장 의심
+      detect_after_s: 2.15
+      rtu_safe_after_s: 0.02
+      sensor_isolated_after_s: 0.03
+      pump_off_while_isolated: True
+      threshold_or_jump_rule_fired: []
+      latch_cleared_after_ack: True
+      level_moving_after_recovery: [161, 167]
+      sensor_log: ['PROC_BALANCE res=-7 exp=67 act=60 rtu=192.168.10.10', 'PROC_MODEL res=-11 pred=64 act=53 rtu=192.168.10.10']
+      note: 재생 위조는 RTU 안에서 일어난다(현장 센서 경로 침해 모의). 수위만 속였으므로 물질수지도 함께 걸린다 - 유량까지 맞춘 위조는 단위 시험이 보인다(물질수지 통과 · 모델 탐지)
+[P] 비정상 폴링 (허용 목록 밖 출발지의 고속 읽기) → 출발지 차단 - 통과
+      attacker_reads: {'ok': True, 'reads': 120, 'seconds': 0.02}
+      unknown_poller_detected_after_s: 0.0
+      rate_detected_after_s: 0.01
+      rate_detail: Modbus 요청 폭주 의심: 분당 요청 과다 192.168.30.10 (n=101)
+      firewall_block_after_s: 0.44
+      attacker_reachable_while_blocked: False
+      responses: ['BLOCK_SOURCE', 'NOTIFY']
+      reachable_after_recovery: False
+      sensor_log: ['NET_POLL fc4 ip=192.168.30.10 dst=192.168.10.10', 'MB_RATE rate n=101 ip=192.168.30.10']
+      note: 2차(12-08): 허용 목록 밖 출발지는 차단. 감시 장비(SCADA 192.168.20.20)는 MODBUS_NEVER_BLOCK 으로 보호 - 오차단으로 운전이 눈을 잃지 않게
+[2] 인증 없는 설정값(홀딩 레지스터) 변경 → 탐지 → 차단 → 안전 모드 - 통과
+      setpoints_before: [170, 50]
+      write_accepted_by_rtu: True
+      detected: MODBUS_UNAUTH_WRITE
+      detect_latency_s: 0.56
+      firewall_block_latency_s: 0.73
+      rtu_safe_mode_latency_s: 1.25
+      latency_note: 공격 명령(컨테이너 exec 포함, 약 0.5~1초) 시작부터 잰 값이라 실제 대응 시간보다 크다 - 탐지 지연(서버 기록 기준)과 함께 본다
+      attacker_reachable_after_block: False
+      setpoints_restored_to_default: True
+      responses: ['BLOCK_SOURCE 192.168.30.10', 'SAFE_MODE site', 'NOTIFY operator']
+[7] 원격 명령 거부 · 안전 모드 (장치가 스스로 거부) - 통과
+      scada_console_write_rejected: True
+      read_still_works: True
+      rtu_in_manual_mode: False
+      rtu_safe_bit: True
+[I] S4 명령 주입 (형식 위반 Modbus · 범위 밖 설정값) - 통과
+      frames: {'proto': '0007000000060106000000aa', 'len': 'no reply', 'fc90': 'TimeoutError'}
+      attacker_detected_after_s: 0.02
+      attacker_blocked_after_s: 0.07
+      console_write_ok_at_modbus: True
+      console_detected_after_s: 0.12
+      setpoints_before_after: [[170, 50], [170, 50]]
+      responses: ['BLOCK_SOURCE 192.168.30.10', 'NOTIFY operator', 'BLOCK_SKIPPED 192.168.20.20', 'NOTIFY operator']
+      sensor_log: ['MB_BAD proto ip=192.168.30.10', 'MB_BAD len ip=192.168.30.10']
+      note: 범위 밖 값은 장치가 거부(CFG_REJECT)하고 되돌린다. 운전 콘솔은 자동 차단하지 않는다(MODBUS_NEVER_BLOCK) - 기록 · 알림만
+[F2] S5 통신 지연(800ms) → S6 단절(손실 100%) → 독립 안전 제어 → 복구 - 통과
+      router_ot_iface: eth0
+      delay_detected: 통신 지연: 192.168.10.10 응답 800ms (기준 500ms)
+      delay_detect_after_s: 1.06
+      loss_detected: 통신 단절: 192.168.10.10 요청 1건 무응답 (3초)
+      loss_detect_after_s: 3.64
+      rtu_local_level_5s_apart: [96, 120]
+      rtu_local_coils: [False, True, False]
+      hmi_status_during_loss: offline
+      hmi_recovered_after_s: 2.96
+      sensor_log: ['MB_RESP_SLOW ms=800 rtu=192.168.10.10', 'MB_NO_RESP n=1 rtu=192.168.10.10']
+      modbus_pcap_frames: 1792
+      rtu_isolated_after_s: 9.36
+      rtu_local_during_isolation: {'ok': True, 'level': 121, 'motor': 43.6, 'bits': 16, 'coils': [False, True, False], 'setpoints': [170, 50]}
+      comm_loss_detected: 통신 단절: rtu-ot 독립 안전 제어 전환 (hb 10s: local safe control)
+      comm_loss_detect_after_s: 0.0
+      note: 지연 · 손실은 라우터 → RTU 방향에만 건다. 2차(12-08): heartbeat(서버 조회) 10초 끊기면 RTU 가 독립 안전 제어(자동 + 기본 설정값 + 원격 쓰기 거부)로 전환, 끊긴 동안 못 보낸 보고는 쌓았다가 복구 뒤 보낸다
+── 라운드 5/5
+[C1] S1 임계치 우회 센서 위조 (정상 범위 안 재생값) - 통과
+      spoofed_values_range: [142, 150]
+      detected: 모델 예측 불일치: 192.168.10.10 측정 변화 52cm, 펌프 · 밸브로 예측한 변화 64cm (차 -12cm) - 센서 위조 · 고장 의심
+      detect_after_s: 2.18
+      rtu_safe_after_s: 0.53
+      sensor_isolated_after_s: 0.0
+      pump_off_while_isolated: True
+      threshold_or_jump_rule_fired: []
+      latch_cleared_after_ack: True
+      level_moving_after_recovery: [159, 168]
+      sensor_log: ['PROC_BALANCE res=-8 exp=67 act=59 rtu=192.168.10.10', 'PROC_MODEL res=-12 pred=64 act=52 rtu=192.168.10.10']
+      note: 재생 위조는 RTU 안에서 일어난다(현장 센서 경로 침해 모의). 수위만 속였으므로 물질수지도 함께 걸린다 - 유량까지 맞춘 위조는 단위 시험이 보인다(물질수지 통과 · 모델 탐지)
+[P] 비정상 폴링 (허용 목록 밖 출발지의 고속 읽기) → 출발지 차단 - 통과
+      attacker_reads: {'ok': True, 'reads': 120, 'seconds': 0.02}
+      unknown_poller_detected_after_s: 0.01
+      rate_detected_after_s: 0.01
+      rate_detail: Modbus 요청 폭주 의심: 분당 요청 과다 192.168.30.10 (n=101)
+      firewall_block_after_s: 0.46
+      attacker_reachable_while_blocked: False
+      responses: ['BLOCK_SOURCE', 'NOTIFY']
+      reachable_after_recovery: False
+      sensor_log: ['NET_POLL fc4 ip=192.168.30.10 dst=192.168.10.10', 'MB_RATE rate n=101 ip=192.168.30.10']
+      note: 2차(12-08): 허용 목록 밖 출발지는 차단. 감시 장비(SCADA 192.168.20.20)는 MODBUS_NEVER_BLOCK 으로 보호 - 오차단으로 운전이 눈을 잃지 않게
+[2] 인증 없는 설정값(홀딩 레지스터) 변경 → 탐지 → 차단 → 안전 모드 - 통과
+      setpoints_before: [170, 50]
+      write_accepted_by_rtu: True
+      detected: MODBUS_UNAUTH_WRITE
+      detect_latency_s: 0.67
+      firewall_block_latency_s: 1.72
+      rtu_safe_mode_latency_s: 1.61
+      latency_note: 공격 명령(컨테이너 exec 포함, 약 0.5~1초) 시작부터 잰 값이라 실제 대응 시간보다 크다 - 탐지 지연(서버 기록 기준)과 함께 본다
+      attacker_reachable_after_block: False
+      setpoints_restored_to_default: True
+      responses: ['BLOCK_SOURCE 192.168.30.10', 'SAFE_MODE site']
+[7] 원격 명령 거부 · 안전 모드 (장치가 스스로 거부) - 통과
+      scada_console_write_rejected: True
+      read_still_works: True
+      rtu_in_manual_mode: False
+      rtu_safe_bit: True
+[I] S4 명령 주입 (형식 위반 Modbus · 범위 밖 설정값) - 통과
+      frames: {'proto': '0007000000060106000000aa', 'len': 'no reply', 'fc90': 'TimeoutError'}
+      attacker_detected_after_s: 0.02
+      attacker_blocked_after_s: 0.09
+      console_write_ok_at_modbus: True
+      console_detected_after_s: 0.04
+      setpoints_before_after: [[170, 50], [170, 50]]
+      responses: ['BLOCK_SOURCE 192.168.30.10', 'NOTIFY operator', 'BLOCK_SKIPPED 192.168.20.20', 'NOTIFY operator']
+      sensor_log: ['MB_BAD proto ip=192.168.30.10', 'MB_BAD len ip=192.168.30.10']
+      note: 범위 밖 값은 장치가 거부(CFG_REJECT)하고 되돌린다. 운전 콘솔은 자동 차단하지 않는다(MODBUS_NEVER_BLOCK) - 기록 · 알림만
+Traceback (most recent call last):
+  File "D:\reservoir-rtu-lab\testbed\scenarios\measure.py", line 120, in <module>
+    main()
+    ~~~~^^
+  File "D:\reservoir-rtu-lab\testbed\scenarios\measure.py", line 111, in main
+    rounds.append(one_round(i, a.soak))
+                  ~~~~~~~~~^^^^^^^^^^^
+  File "D:\reservoir-rtu-lab\testbed\scenarios\measure.py", line 56, in one_round
+    steps[fn] = getattr(rs, fn)()
+                ~~~~~~~~~~~~~~~^^
+  File "D:\reservoir-rtu-lab\testbed\scenarios\run_scenarios.py", line 418, in c_comm
+    ev5 = REC.begin("S5", "통신 지연 (800ms)")
+          ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\reservoir-rtu-lab\testbed\scenarios\evidence.py", line 68, in begin
+    return {"id": sid, "name": name, "t0": time.time(), "before": before, "rtu_local_before": self.rtu_read(),
+                                                                                              ~~~~~~~~~~~~~^^
+  File "D:\reservoir-rtu-lab\testbed\scenarios\run_scenarios.py", line 409, in rtu_local_read
+    return tool("rtu", "read", "127.0.0.1")
+  File "D:\reservoir-rtu-lab\testbed\scenarios\run_scenarios.py", line 40, in tool
+    r = sh(["docker", "exec", f"otlab-{container}-1", "python", TOOL, *map(str, args)], timeout=timeout)
+  File "D:\reservoir-rtu-lab\testbed\scenarios\run_scenarios.py", line 36, in sh
+    return subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, check=check)
+           ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Python315\Lib\subprocess.py", line 671, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Python315\Lib\subprocess.py", line 1414, in communicate
+    self.wait(timeout=_deadline_remaining(endtime))
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Python315\Lib\subprocess.py", line 1445, in wait
+    return self._wait(timeout=timeout)
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "C:\Python315\Lib\subprocess.py", line 1774, in _wait
+    raise TimeoutExpired(self.args, timeout)
+subprocess.TimeoutExpired: Command '['docker', 'exec', 'otlab-rtu-1', 'python', '/repo/testbed/scenarios/attack.py', 'read', '127.0.0.1']' timed out after 90 seconds
