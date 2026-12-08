@@ -1,0 +1,673 @@
+{
+ "title": "배수지 RTU 상태 (장치 → 서버 → 관제)",
+ "uid": "rtu-reservoir",
+ "schemaVersion": 39,
+ "version": 1,
+ "refresh": "5s",
+ "time": {
+  "from": "now-30m",
+  "to": "now"
+ },
+ "tags": [
+  "rtu",
+  "reservoir"
+ ],
+ "description": "Wokwi 장치(배수지 RTU)가 서명해 보낸 사건으로 계산한 배수지 상태 · 서버 탐지 · 대응. 값 계산: server/tools/detections_exporter.py",
+ "panels": [
+  {
+   "id": 1,
+   "title": "수위 (마지막 보고, cm)",
+   "type": "gauge",
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 6,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "rtu_level_cm",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "suffix: cm",
+     "min": 0,
+     "max": 200,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 20
+       },
+       {
+        "color": "green",
+        "value": 50
+       },
+       {
+        "color": "orange",
+        "value": 170
+       },
+       {
+        "color": "red",
+        "value": 190
+       }
+      ]
+     },
+     "noValue": "보고 없음"
+    },
+    "overrides": []
+   },
+   "description": "장치가 마지막으로 보고한 수위. 장치는 제어가 바뀔 때(170cm 이상 배수 · 50cm 이하 급수) · 경보 · 급변 때만 수위를 보낸다.",
+   "options": {
+    "showThresholdMarkers": true,
+    "showThresholdLabels": true
+   }
+  },
+  {
+   "id": 2,
+   "title": "유출 밸브",
+   "type": "stat",
+   "gridPos": {
+    "x": 6,
+    "y": 0,
+    "w": 3,
+    "h": 4
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "rtu_valve_open",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "0": {
+         "text": "닫힘",
+         "color": "text"
+        },
+        "1": {
+         "text": "열림",
+         "color": "blue"
+        }
+       }
+      }
+     ],
+     "noValue": "-"
+    },
+    "overrides": []
+   },
+   "description": "마지막 CONTROL 사건",
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none"
+   }
+  },
+  {
+   "id": 3,
+   "title": "양수 펌프",
+   "type": "stat",
+   "gridPos": {
+    "x": 9,
+    "y": 0,
+    "w": 3,
+    "h": 4
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "rtu_pump_on",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "0": {
+         "text": "꺼짐",
+         "color": "text"
+        },
+        "1": {
+         "text": "켜짐",
+         "color": "blue"
+        }
+       }
+      }
+     ],
+     "noValue": "-"
+    },
+    "overrides": []
+   },
+   "description": "마지막 CONTROL 사건",
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none"
+   }
+  },
+  {
+   "id": 4,
+   "title": "모터 인터록",
+   "type": "stat",
+   "gridPos": {
+    "x": 6,
+    "y": 4,
+    "w": 3,
+    "h": 4
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "rtu_interlock",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "0": {
+         "text": "정상",
+         "color": "green"
+        },
+        "1": {
+         "text": "강제 정지",
+         "color": "red"
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "description": "모터 과열로 펌프 강제 정지 중인가 (INTERLOCK 사건)",
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none"
+   }
+  },
+  {
+   "id": 5,
+   "title": "마지막 수신 뒤",
+   "type": "stat",
+   "gridPos": {
+    "x": 9,
+    "y": 4,
+    "w": 3,
+    "h": 4
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "time() - rtu_device_last_event_time",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "decimals": 0,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 120
+       },
+       {
+        "color": "red",
+        "value": 600
+       }
+      ]
+     },
+     "noValue": "받은 사건 없음"
+    },
+    "overrides": []
+   },
+   "description": "서버가 이 장치의 서명 사건을 마지막으로 받은 뒤 지난 시간. 오래되면 장치 · 통신 · 터널을 확인",
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none"
+   }
+  },
+  {
+   "id": 6,
+   "title": "장치가 직접 잡은 보안 경보 (24시간)",
+   "type": "stat",
+   "gridPos": {
+    "x": 12,
+    "y": 0,
+    "w": 6,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "rtu_device_events_24h{type=~\"LOCKOUT|KEY_LOCKED|INTRUSION|LEVEL_JUMP|ALARM\"}",
+     "legendFormat": "{{type}}",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "noValue": "경보 없음",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 1
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "description": "장치 안에서 판단해 보낸 경보 - 잠금(PIN 5회 실패) · 침입(PIN 없이 움직임) · 수위 급변 · 수위 경보. 서버는 이것을 다시 탐지로 만들지 않는다",
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name"
+   }
+  },
+  {
+   "id": 7,
+   "title": "서버 탐지 (24시간)",
+   "type": "stat",
+   "gridPos": {
+    "x": 18,
+    "y": 0,
+    "w": 6,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "rtu_detections_24h",
+     "legendFormat": "{{kind}}",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "noValue": "탐지 없음",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "red",
+        "value": 1
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "description": "사건을 오래 모아 봐야 보이는 것만 서버가 탐지한다 (예: 장치 잠금 기준 밑으로 천천히 시도 → 30분 10회 SLOW_BRUTEFORCE)",
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name"
+   }
+  },
+  {
+   "id": 8,
+   "title": "수위 추이 - 보고된 값만 (제어가 바뀔 때 · 경보 · 급변 때 갱신)",
+   "type": "timeseries",
+   "gridPos": {
+    "x": 0,
+    "y": 8,
+    "w": 14,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "rtu_level_cm",
+     "legendFormat": "수위 (보고값)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "suffix: cm",
+     "min": 0,
+     "max": 200,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "transparent",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 50
+       },
+       {
+        "color": "orange",
+        "value": 170
+       },
+       {
+        "color": "red",
+        "value": 190
+       }
+      ]
+     },
+     "custom": {
+      "lineInterpolation": "stepAfter",
+      "thresholdsStyle": {
+       "mode": "dashed"
+      },
+      "lineWidth": 2
+     }
+    },
+    "overrides": []
+   },
+   "description": "연속 측정이 아니다: 보고 사이에는 직전 값을 계단처럼 이어 그린다. 점선 = 하한 50 · 상한 170 · 넘침 190"
+  },
+  {
+   "id": 9,
+   "title": "장치 사건 (24시간, 종류별)",
+   "type": "bargauge",
+   "gridPos": {
+    "x": 14,
+    "y": 8,
+    "w": 10,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "rtu_device_events_24h",
+     "legendFormat": "{{type}}",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "noValue": "사건 없음"
+    },
+    "overrides": []
+   },
+   "description": "서버가 서명 · 시각 · 일련번호를 확인하고 저장한 장치 사건 수",
+   "options": {
+    "orientation": "horizontal",
+    "displayMode": "basic"
+   }
+  },
+  {
+   "id": 10,
+   "title": "최근 장치 사건 (10건 - 서명 확인 뒤 저장된 것)",
+   "type": "table",
+   "gridPos": {
+    "x": 0,
+    "y": 16,
+    "w": 24,
+    "h": 11
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "rtu_device_event_recent * 1000",
+     "legendFormat": "",
+     "format": "table",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Value"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "dateTimeAsLocal"
+       },
+       {
+        "id": "displayName",
+        "value": "시각"
+       }
+      ]
+     }
+    ]
+   },
+   "description": "Wokwi 장치가 HTTPS 로 보낸 사건. 시각은 서버가 받은 시각",
+   "options": {
+    "sortBy": [
+     {
+      "displayName": "시각",
+      "desc": true
+     }
+    ]
+   },
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true,
+       "__name__": true,
+       "job": true,
+       "instance": true
+      },
+      "indexByName": {
+       "Value": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "title": "최근 서버 탐지 (10건)",
+   "type": "table",
+   "gridPos": {
+    "x": 0,
+    "y": 27,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "rtu_detection_recent * 1000",
+     "legendFormat": "",
+     "format": "table",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Value"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "dateTimeAsLocal"
+       },
+       {
+        "id": "displayName",
+        "value": "시각"
+       }
+      ]
+     }
+    ]
+   },
+   "description": "서버 규칙이 만든 탐지",
+   "options": {
+    "sortBy": [
+     {
+      "displayName": "시각",
+      "desc": true
+     }
+    ]
+   },
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true,
+       "__name__": true,
+       "job": true,
+       "instance": true
+      },
+      "indexByName": {
+       "Value": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "title": "최근 대응 (10건)",
+   "type": "table",
+   "gridPos": {
+    "x": 12,
+    "y": 27,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "rtu_response_recent * 1000",
+     "legendFormat": "",
+     "format": "table",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Value"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "dateTimeAsLocal"
+       },
+       {
+        "id": "displayName",
+        "value": "시각"
+       }
+      ]
+     }
+    ]
+   },
+   "description": "탐지에 따른 자동 대응 · 운전원 해제",
+   "options": {
+    "sortBy": [
+     {
+      "displayName": "시각",
+      "desc": true
+     }
+    ]
+   },
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true,
+       "__name__": true,
+       "job": true,
+       "instance": true
+      },
+      "indexByName": {
+       "Value": 0
+      }
+     }
+    }
+   ]
+  }
+ ]
+}
