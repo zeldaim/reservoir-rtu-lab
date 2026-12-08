@@ -21,6 +21,8 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import evidence  # noqa: E402  (12-08 2차: 시나리오별 증거 묶음 · 통합 타임라인)
 COMPOSE = ["docker", "compose", "-f", str(ROOT / "testbed" / "docker-compose.yml")]
 SITE, TOKEN = "site-t", "op-lab"
 API, HMI = "http://127.0.0.1:8001", "http://127.0.0.1:8095"
@@ -153,6 +155,8 @@ def s2_register_tamper():
     probe = Probe(ATTACKER)
     probe.start()
     t0 = time.time()
+    ev = REC.begin("S3", "비인가 제어 명령 (설정값 변경)")
+    REC.input(ev, "attacker 192.168.30.10", "FC06 write holding 0", value=60)
     w = tool("attacker", "write-reg", RTU, 0, 60)               # 수위 상한 설정값 170 -> 60 (범위 안이라 RTU 가 받아들인다)
     det, _ = wait(lambda: det_for("MODBUS_UNAUTH_WRITE", ATTACKER, t0), 15)
     probe.join(15)
@@ -163,6 +167,9 @@ def s2_register_tamper():
     after = tool("attacker", "connect", RTU, 502)
     restored, _ = wait(lambda: tool("hmi", "read", RTU).get("setpoints") == [170, 50] or None, 15)
     ok = base.get("ok") and w.get("ok") and det is not None and t_blk is not None and safe and after.get("reachable") is False and restored
+    global S3_PENDING
+    S3_PENDING = (ev, bool(ok), {"setpoints_restored_by_safe_mode": bool(restored), "attacker_reachable_after_block": after.get("reachable")})
+    # 증거 기록은 7단계(안전 모드 중 원격 쓰기 거부 확인)가 끝나고 운전원이 풀 때 닫는다 - 여기서 풀면 7단계가 안전 모드를 못 본다
     return step("2", "인증 없는 설정값(홀딩 레지스터) 변경 → 탐지 → 차단 → 안전 모드", "Modbus 이상 탐지 · 방화벽 차단 · 장치 안전 모드",
                 ok, setpoints_before=base.get("setpoints"), write_accepted_by_rtu=w.get("ok"),
                 detected=det and det["kind"], detect_latency_s=det and round(det["created_at"] - t0, 2),
@@ -178,6 +185,14 @@ def s7_failsafe():
     read = tool("hmi", "read", RTU)
     st = hmi()
     ok = write.get("ok") is False and read.get("ok") and (st.get("scada") or {}).get("manual") is False
+    if S3_PENDING:                                              # S3 증거: 안전 모드 확인 뒤 운전원 복구까지
+        ev, ok3, checks = S3_PENDING
+        REC.mark(ev, "안전 모드 중 SCADA 콘솔 쓰기 거부 확인 (7단계)")
+        REC.mark(ev, "운전원: 출발지 확인 뒤 차단 · 안전 모드 해제 (release)")
+        release()
+        normal = (hmi().get("scada") or {}).get("rtu_safe") is False
+        REC.end(ev, ok3 and ok and normal, time.time() if normal else None,
+                {**checks, "console_write_rejected_in_safe_mode": write.get("ok") is False, "rtu_safe_cleared": normal})
     return step("7", "원격 명령 거부 · 안전 모드 (장치가 스스로 거부)", "Fail-safe", ok, scada_console_write_rejected=write.get("ok") is False,
                 read_still_works=read.get("ok"), rtu_in_manual_mode=(st.get("scada") or {}).get("manual"), rtu_safe_bit=(st.get("scada") or {}).get("rtu_safe"))
 
@@ -203,6 +218,10 @@ def s3_s4_command_tamper():
 
 
 # ── 2026-12-08: 물리 모델 · 비정상 폴링 · 임계치 우회 · 센서 고장 · 통신 지연/단절 (런북: docs/런북_장애_공격.md) ──
+REC: evidence.Recorder | None = None                            # main() 이 만든다
+S3_PENDING = None                                               # s2 가 연 S3 증거 (s7 이 닫는다)
+
+
 def det_kind(kind: str, since: float, **match):
     return next((d for d in detections(since) if d["kind"] == kind and all(str(v) in d.get("detail", "") for v in match.values())), None)
 
@@ -231,22 +250,109 @@ def pcap_frames() -> int:
 
 def p_polling():
     """비정상 폴링: 방화벽 오설정으로 열린 공격자가 RTU 를 빠르게 읽는다 (쓰기 없음 - 정찰 · 무단 감시).
-    통과: 허용 목록 밖 폴링(MODBUS_UNKNOWN_POLLER) + 폴링 속도(MODBUS_FLOOD) 탐지, 읽기는 막지 않고 알림만, 노출을 닫으면 끝."""
+    통과: 허용 목록 밖 폴링(MODBUS_UNKNOWN_POLLER) + 폴링 속도(MODBUS_FLOOD) 탐지, 출발지 IP 차단(2차), 차단 뒤 연결 불가."""
     release()
     expose()
+    ev = REC.begin("S2", "비정상 폴링")
     t0 = time.time()
+    REC.input(ev, "attacker 192.168.30.10", "FC04 read x120 (고속)")
     r = tool("attacker", "poll", RTU, 120)
     unk, t_unk = wait(lambda: det_for("MODBUS_UNKNOWN_POLLER", ATTACKER, t0), 20)
     rate, t_rate = wait(lambda: det_for("MODBUS_FLOOD", ATTACKER, t0), 20)
+    blk, t_blk = wait(lambda: ATTACKER in fw_blocked() or None, 15)
+    blocked_conn = tool("attacker", "connect", RTU, 502)
     acts = sorted({x["action"] for x in responses(t0)})
-    release()                                                   # 복구: 노출 닫기
+    REC.mark(ev, "운전원: 출발지 확인 뒤 차단 해제 · 노출 닫기 (release)")
+    release()                                                   # 복구: 차단 해제 + 노출 닫기 (방화벽 기본 정책으로)
     after = tool("attacker", "connect", RTU, 502)
-    ok = r.get("reads", 0) > 40 and unk is not None and rate is not None and "BLOCK_SOURCE" not in acts and after.get("reachable") is False
-    return step("P", "비정상 폴링 (허용 목록 밖 출발지의 고속 읽기)", "Modbus 트래픽 탐지 (패킷 센서)", ok, attacker_reads=r,
+    scada_ok = (hmi().get("scada") or {}).get("level") is not None
+    ok = (r.get("reads", 0) > 40 and unk is not None and rate is not None and "BLOCK_SOURCE" in acts and blk
+          and blocked_conn.get("reachable") is False and after.get("reachable") is False and scada_ok)
+    REC.end(ev, ok, time.time() if scada_ok else None, {"attacker_reachable_while_blocked": blocked_conn.get("reachable"),
+                                                        "attacker_reachable_after_recovery": after.get("reachable"), "scada_reading": scada_ok})
+    return step("P", "비정상 폴링 (허용 목록 밖 출발지의 고속 읽기) → 출발지 차단", "Modbus 트래픽 탐지 (패킷 센서) · 방화벽 차단", ok, attacker_reads=r,
                 unknown_poller_detected_after_s=t_unk, rate_detected_after_s=t_rate, rate_detail=rate and rate["detail"],
+                firewall_block_after_s=t_blk, attacker_reachable_while_blocked=blocked_conn.get("reachable"),
                 responses=acts, reachable_after_recovery=after.get("reachable"),
                 sensor_log=ids_log(("NET_POLL", "MB_RATE"), t0)[:3],
-                note="읽기는 막지 않는다(알림) - 감시 장비를 잘못 막으면 운전이 눈을 잃는다. 출발지 확인 뒤 운전원이 차단")
+                note="2차(12-08): 허용 목록 밖 출발지는 차단. 감시 장비(SCADA 192.168.20.20)는 MODBUS_NEVER_BLOCK 으로 보호 - 오차단으로 운전이 눈을 잃지 않게")
+
+
+def c1_spoof():
+    """S1 임계치 우회 센서 위조: RTU 의 수위 센서 값을 직전 30초 녹화의 재생으로 바꾼다 (정상 범위 안 · 급변 없음 → 임계치 · 급변 규칙이 조용).
+    통과: 예측 모델 불일치(PROCESS_MODEL_MISMATCH) 탐지 → 안전 모드 + 센서 격리(장치 의심 래치 → 펌프 정지),
+    위조 해제 · 안전 모드 해제 · 조작반 확인 뒤 래치가 풀리고 SCADA 수위가 다시 움직인다."""
+    release()
+    ev = REC.begin("S1", "임계치 우회 센서 위조 (재생)")
+    t0 = time.time()
+    REC.input(ev, "rtu (현장 센서 경로 침해 모의)", "level_replay", file="/tmp/rtu_fault")
+    sh(["docker", "exec", "otlab-rtu-1", "sh", "-c", "echo level_replay > /tmp/rtu_fault"])
+    seen = []
+
+    def watch():
+        s = hmi().get("scada") or {}
+        if s.get("level") is not None:
+            seen.append(s["level"])
+        return det_kind("PROCESS_MODEL_MISMATCH", t0)
+    det, t_det = wait(watch, 60, 0.5)
+    safe, t_safe = wait(lambda: (hmi().get("scada") or {}).get("rtu_safe") or None, 15, 0.5)
+    iso, t_iso = wait(lambda: (hmi().get("scada") or {}).get("suspect") or None, 15, 0.5)
+    local = rtu_local_read()
+    pump_off = local.get("ok") and local.get("coils", [None, True])[1] is False
+    jump_rules = [d["kind"] for d in detections(t0) if d["kind"] in ("PLANT_SENSOR_TAMPER", "MODBUS_SETPOINT_RISK")]
+    sh(["docker", "exec", "otlab-rtu-1", "rm", "-f", "/tmp/rtu_fault"])      # 복구 ①: 센서 경로 복구
+    REC.mark(ev, "운전원: 센서 경로 복구(위조 해제) → 안전 모드 해제")
+    release()                                                                 # 복구 ②: 안전 모드 해제 (센서 격리 지시도 같이 내려간다)
+    time.sleep(2)
+    REC.mark(ev, "운전원: 현장 조작반 확인 (의심 래치 해제)")
+    sh(["docker", "exec", "otlab-rtu-1", "touch", "/tmp/rtu_ack"])           # 복구 ③: 조작반 확인 (Modbus 로는 못 푼다)
+    cleared, t_clr = wait(lambda: (hmi().get("scada") or {}).get("suspect") is False or None, 15, 0.5)
+    l1 = (hmi().get("scada") or {}).get("level")
+    time.sleep(3)
+    l2 = (hmi().get("scada") or {}).get("level")
+    rec_t = time.time() if cleared and l1 != l2 else None
+    in_range = bool(seen) and 20 <= min(seen) and max(seen) <= 190
+    ok = det is not None and safe and iso and pump_off and in_range and not jump_rules and cleared and l1 != l2
+    REC.end(ev, ok, rec_t, {"spoofed_values_range": [min(seen, default=None), max(seen, default=None)],
+                            "threshold_or_jump_rule_fired": jump_rules, "rtu_safe": bool(safe), "sensor_isolated": bool(iso),
+                            "pump_off_while_isolated": bool(pump_off), "latch_cleared_by_panel": bool(cleared), "level_moving_after": [l1, l2]})
+    return step("C1", "S1 임계치 우회 센서 위조 (정상 범위 안 재생값)", "예측 모델 (펌프 · 밸브 → 수위) · 센서 격리 · 안전 모드", ok,
+                spoofed_values_range=[min(seen, default=None), max(seen, default=None)], detected=det and det["detail"], detect_after_s=t_det,
+                rtu_safe_after_s=t_safe, sensor_isolated_after_s=t_iso, pump_off_while_isolated=bool(pump_off),
+                threshold_or_jump_rule_fired=jump_rules, latch_cleared_after_ack=bool(cleared), level_moving_after_recovery=[l1, l2],
+                sensor_log=ids_log(("PROC_MODEL", "PROC_BALANCE"), t0)[:3],
+                note="재생 위조는 RTU 안에서 일어난다(현장 센서 경로 침해 모의). 수위만 속였으므로 물질수지도 함께 걸린다 - 유량까지 맞춘 위조는 단위 시험이 보인다(물질수지 통과 · 모델 탐지)")
+
+
+def i_injection():
+    """S4 명령 주입: ① 공격자가 형식이 잘못된 Modbus 요청 3개 (프로토콜 번호 · 길이 · 함수 코드 90), ② 침해된 SCADA 콘솔이 범위 밖 설정값 999.
+    통과: 둘 다 MODBUS_INJECTION, 공격자는 차단, SCADA 콘솔은 차단 보호 목록이라 기록만(BLOCK_SKIPPED), 설정값은 장치가 거부해 그대로."""
+    release()
+    expose()
+    ev = REC.begin("S4", "명령 주입 (형식 위반 · 범위 밖 값)")
+    t0 = time.time()
+    sp0 = tool("hmi", "read", RTU).get("setpoints")
+    REC.input(ev, "attacker 192.168.30.10", "malformed Modbus x3", frames="proto=7, len=64, fc=90")
+    r = tool("attacker", "inject", RTU)
+    det_a, t_a = wait(lambda: det_for("MODBUS_INJECTION", ATTACKER, t0), 20)
+    blk, t_blk = wait(lambda: ATTACKER in fw_blocked() or None, 15)
+    REC.input(ev, "hmi 192.168.20.20 (침해된 콘솔)", "FC06 write holding 0", value=999)
+    w = tool("hmi", "write-reg", RTU, 0, 999)
+    det_s, t_s = wait(lambda: det_for("MODBUS_INJECTION", SCADA, t0), 20)
+    sp1, _ = wait(lambda: tool("hmi", "read", RTU).get("setpoints"), 5)
+    acts = responses(t0)
+    skipped = any(a["action"] == "BLOCK_SKIPPED" and a["target"] == SCADA for a in acts)
+    REC.mark(ev, "운전원: 차단 해제 · 노출 닫기 (release)")
+    release()
+    scada_ok = (hmi().get("scada") or {}).get("level") is not None
+    ok = det_a is not None and blk and det_s is not None and skipped and sp1 == sp0 == [170, 50] and scada_ok
+    REC.end(ev, ok, time.time() if scada_ok else None, {"setpoints_unchanged": sp1 == sp0, "console_block_skipped": skipped,
+                                                        "attacker_blocked": bool(blk)})
+    return step("I", "S4 명령 주입 (형식 위반 Modbus · 범위 밖 설정값)", "프로토콜 형식 검사(패킷 센서) · 장치 입력 검증 · 감사 기록", ok,
+                frames=r.get("frames"), attacker_detected_after_s=t_a, attacker_blocked_after_s=t_blk,
+                console_write_ok_at_modbus=w.get("ok"), console_detected_after_s=t_s, setpoints_before_after=[sp0, sp1],
+                responses=[f"{a['action']} {a['target']}" for a in acts], sensor_log=ids_log(("MB_BAD",), t0)[:3],
+                note="범위 밖 값은 장치가 거부(CFG_REJECT)하고 되돌린다. 운전 콘솔은 자동 차단하지 않는다(MODBUS_NEVER_BLOCK) - 기록 · 알림만")
 
 
 def t_threshold_bypass():
@@ -277,6 +383,7 @@ def f_sensor_stuck():
     det, t_det = wait(lambda: det_kind("PROCESS_MASS_BALANCE", t0), 45, 0.5)
     lv1 = (hmi().get("scada") or {}).get("level")
     sh(["docker", "exec", "otlab-rtu-1", "rm", "-f", "/tmp/rtu_fault"])      # 복구 ①: 센서 교체 · 재보정에 해당
+    release()                                                   # 2차: 모델 불일치로 걸린 안전 모드 · 센서 격리 지시를 내린다 (안 내리면 확인해도 다시 격리)
     time.sleep(3)
     latched = bool((hmi().get("scada") or {}).get("suspect"))   # 센서 값이 한 번에 100cm 넘게 뛰면 펌웨어 로직이 '불가능한 급변'으로 래치 → 펌프 정지
     if latched:                                                 # 복구 ②: 현장 조작반 확인 (Modbus 로는 못 푼다)
@@ -308,26 +415,49 @@ def c_comm():
     release()
     dev = router_ot_iface()
     tc = ["docker", "exec", "otlab-router-1", "tc", "qdisc"]
+    ev5 = REC.begin("S5", "통신 지연 (800ms)")
     t0 = time.time()
+    REC.input(ev5, "router (장애 주입)", "tc netem delay 800ms", dev=dev)
     a = sh([*tc, "add", "dev", dev, "root", "netem", "delay", "800ms"])
     slow, t_slow = wait(lambda: det_kind("COMM_DEGRADED", t0, s="지연"), 25, 0.5)
+    local_d = rtu_local_read()                                  # 지연 중에도 현장 제어는 로컬 (RTU 자체 판단)
+    REC.end(ev5, slow is not None and local_d.get("ok"), None, {"rtu_local_control_ok": local_d.get("ok"),
+                                                               "note": "복구는 S6 끝에서 링크를 정상화할 때 함께"})
+    ev6 = REC.begin("S6", "통신 단절 (손실 100%) → 독립 안전 제어")
     t1 = time.time()
+    REC.input(ev6, "router (장애 주입)", "tc netem loss 100%", dev=dev)
     b = sh([*tc, "change", "dev", dev, "root", "netem", "loss", "100%"])
     loss, t_loss = wait(lambda: det_kind("COMM_DEGRADED", t1, s="단절"), 25, 0.5)
     r1 = rtu_local_read()
     time.sleep(5)
     r2 = rtu_local_read()
+    iso, t_iso = wait(lambda: (rtu_local_read().get("bits", 0) & 16) or None, 25, 1.0)   # heartbeat 10초 → 독립 안전 제어
+    t_iso = t_iso and round(time.time() - t1, 2)
+    r3 = rtu_local_read()
     hmi_during = hmi().get("status")
+    REC.mark(ev6, "복구: 링크 정상화 (tc qdisc del)")
     sh([*tc, "del", "dev", dev, "root"])                       # 복구: 링크 정상화
     back, t_back = wait(lambda: (hmi().get("scada") or {}).get("level") is not None and hmi().get("status") != "offline" or None, 40, 1.0)
+    unlatched, _ = wait(lambda: (hmi().get("scada") or {}).get("rtu_isolated") is False or None, 20, 1.0)
+    lost_det, t_lost = wait(lambda: det_kind("RTU_COMM_LOSS", t1), 30, 1.0)
+    rep_kinds = [e["type"] for e in api(f"/api/v1/sites/{SITE}/events?minutes=5").get("events", []) if e.get("received_at", 0) >= t1]
     local_ok = (r1.get("ok") and r2.get("ok") and r1.get("level") != r2.get("level") and 30 <= r2.get("level", -1) <= 190)
-    ok = bool(dev) and a.returncode == 0 and b.returncode == 0 and slow is not None and loss is not None and local_ok and back
-    return step("F2", "통신 지연(800ms) → 단절(손실 100%) → 복구", "응답 시간 측정 (요청 · 응답 거래 번호 짝짓기) · 현장 자체 제어", ok,
+    safe_local = iso and r3.get("setpoints") == [170, 50] and r3.get("coils", [0, 0, 1])[2] is False
+    ok = (bool(dev) and a.returncode == 0 and b.returncode == 0 and slow is not None and loss is not None and local_ok and back
+          and safe_local and unlatched and lost_det is not None and "COMM_RESTORED" in rep_kinds)
+    REC.end(ev6, ok, time.time() if back and unlatched else None,
+            {"isolated_after_s": t_iso, "local_setpoints_during": r3.get("setpoints"), "manual_during": r3.get("coils", [None] * 3)[2],
+             "rtu_reports_after_restore": [k for k in rep_kinds if k in ("COMM_LOSS", "COMM_RESTORED")], "hmi_back_after_s": t_back,
+             "isolation_released": bool(unlatched)})
+    return step("F2", "S5 통신 지연(800ms) → S6 단절(손실 100%) → 독립 안전 제어 → 복구", "응답 시간 측정 (거래 번호 짝짓기) · heartbeat 타임아웃 · 현장 자체 제어", ok,
                 router_ot_iface=dev, delay_detected=slow and slow["detail"], delay_detect_after_s=t_slow,
                 loss_detected=loss and loss["detail"], loss_detect_after_s=t_loss,
                 rtu_local_level_5s_apart=[r1.get("level"), r2.get("level")], rtu_local_coils=r2.get("coils"), hmi_status_during_loss=hmi_during,
                 hmi_recovered_after_s=t_back, sensor_log=ids_log(("MB_RESP_SLOW", "MB_NO_RESP"), t0)[:3], modbus_pcap_frames=pcap_frames(),
-                note="지연 · 손실은 라우터 → RTU 방향에만 건다. RTU 의 서버 보고 · 안전 모드 조회도 이 구간에서 끊긴다(마지막 상태 유지)")
+                rtu_isolated_after_s=t_iso, rtu_local_during_isolation=r3, comm_loss_detected=lost_det and lost_det["detail"],
+                comm_loss_detect_after_s=t_lost,
+                note="지연 · 손실은 라우터 → RTU 방향에만 건다. 2차(12-08): heartbeat(서버 조회) 10초 끊기면 RTU 가 독립 안전 제어"
+                     "(자동 + 기본 설정값 + 원격 쓰기 거부)로 전환, 끊긴 동안 못 보낸 보고는 쌓았다가 복구 뒤 보낸다")
 
 
 def s5_alerts():
@@ -401,16 +531,20 @@ def main():
         ready, _ = wait(lambda: (hmi().get("scada") is not None) or None, 90, 1.0)
         if not ready:
             sys.exit("SCADA 화면이 RTU 를 읽지 못한다 - docker compose logs 확인")
+    global REC
+    REC = evidence.Recorder(sh, api, hmi, rtu_local_read, SITE)
     t_start = time.time()
     # 순서: 허용된 출발지의 야간 명령(3·4)을 안전 모드 시험(2 · 7)보다 먼저 - 7 의 쓰기 시도도 같은 탐지를 만들어 10분 중복 제거에 가려지기 때문
     # 12-08 추가(P · T · F1 · F2)는 각자 release() 로 시작한다. P 는 s2 앞 - s2 의 공격자 읽기가 같은 탐지를 10분 중복 제거에 묻기 때문
-    results = [s0_baseline(), s1_discovery(), s3_s4_command_tamper(), p_polling(), s2_register_tamper(), s7_failsafe(),
-               t_threshold_bypass(), f_sensor_stuck(), c_comm(), s5_alerts(), s8_report(), e_lateral(), e_replay(), e_firmware(), e_gate()]
+    # 12-08 2차: C1(S1 위조) · I(S4 주입) 추가. C1 과 F1 은 같은 창 키(rtu X)의 공정 탐지를 내므로 사이에 1분 넘게 다른 시나리오를 둔다
+    results = [s0_baseline(), s1_discovery(), s3_s4_command_tamper(), c1_spoof(), p_polling(), s2_register_tamper(), s7_failsafe(),
+               t_threshold_bypass(), i_injection(), f_sensor_stuck(), c_comm(), s5_alerts(), s8_report(), e_lateral(), e_replay(), e_firmware(), e_gate()]
     release()
     summary = {"measured_at": time.strftime("%Y-%m-%d %H:%M:%S"), "passed": sum(r["passed"] for r in results), "total": len(results),
                "seconds": round(time.time() - t_start), "results": results}
     out = ROOT / "docs" / "data" / "testbed_scenarios.json"
     out.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+    print("증거 묶음 · 타임라인:", REC.timeline())
     print(f"\n결과: {summary['passed']}/{summary['total']} 통과 ({summary['seconds']}초) → {out}")
     sys.exit(0 if summary["passed"] == summary["total"] else 1)
 

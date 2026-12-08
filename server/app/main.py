@@ -28,7 +28,7 @@ from fastapi.routing import APIRoute
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import pipeline
+from . import pipeline, respond
 from . import mtls
 from .pipeline import clean
 from .bus import RedisBus
@@ -187,7 +187,8 @@ def create_app(store: StoreAPI | None = None, devices: dict | None = None, opera
             raise HTTPException(401, "unauthorized")
         r = app.state.store.latest_report(site_id)
         return {"lcd_line": r["lcd_line"] if r else "NO REPORT YET", "risk_level": r["risk_level"] if r else None,
-                "safe_mode": app.state.store.safe_mode(site_id) is not None}
+                "safe_mode": (sm := app.state.store.safe_mode(site_id)) is not None,
+                "sensor_isolate": sm is not None and sm["reason"] in respond.SENSOR_ISOLATE_KINDS}
 
     @app.get("/api/v1/sites/{site_id}/events")
     def get_events(site_id: str, request: Request, minutes: int = 60):

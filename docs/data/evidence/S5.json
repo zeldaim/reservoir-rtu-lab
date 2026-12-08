@@ -1,0 +1,94 @@
+{
+ "id": "S5",
+ "name": "통신 지연 (800ms)",
+ "passed": true,
+ "attack_start": 1796703372.3633099,
+ "end": 1796703374.4317384,
+ "before": {
+  "level": 160,
+  "q_in": 0.0,
+  "q_out": 21.2,
+  "valve": true,
+  "pump": false,
+  "manual": false,
+  "suspect": false,
+  "rtu_safe": false
+ },
+ "rtu_local_before": {
+  "ok": true,
+  "level": 158,
+  "motor": 43.2,
+  "bits": 0,
+  "coils": [
+   true,
+   false,
+   false
+  ],
+  "setpoints": [
+   170,
+   50
+  ]
+ },
+ "inputs": [
+  {
+   "t": 1796703372.5618966,
+   "actor": "router (장애 주입)",
+   "action": "tc netem delay 800ms",
+   "dev": "eth1"
+  }
+ ],
+ "rules": [
+  {
+   "kind": "COMM_DEGRADED",
+   "catalog": "RTU-018",
+   "wazuh": "100117"
+  },
+  {
+   "sensor_type": "MB_RESP_SLOW",
+   "wazuh": "100137"
+  }
+ ],
+ "detections": [
+  {
+   "t": 1796703373.9156754,
+   "after_s": 1.55,
+   "kind": "COMM_DEGRADED",
+   "rule": "RTU-018",
+   "detail": "통신 지연: 192.168.10.10 응답 800ms (기준 500ms)"
+  }
+ ],
+ "responses": [
+  {
+   "t": 1796703373.9176142,
+   "after_s": 1.55,
+   "action": "NOTIFY",
+   "target": "operator",
+   "detail": "통신 지연: 192.168.10.10 응답 800ms (기준 500ms) → 운전원 알림 (SCADA 값이 늦거나 멈춤 - RTU 자체 제어는 계속, 현장 확인)"
+  }
+ ],
+ "sensor_log": [
+  {
+   "t": 1796703373.9101226,
+   "type": "MB_RESP_SLOW",
+   "detail": "ms=800 rtu=192.168.10.10"
+  }
+ ],
+ "rtu_reports": [],
+ "pcap": {
+  "file": "docs/data/evidence/S5.pcap",
+  "frames": 45,
+  "bytes": 4197,
+  "sha256": "038820f6ff0f14cdbb1ede1f49ed5d3332219976a40bad62e3be990e7c7965d6",
+  "window": [
+   1796703371.363,
+   1796703374.432
+  ]
+ },
+ "operator": [],
+ "recovery": {
+  "recovered_at": null,
+  "after_s": null,
+  "rtu_local_control_ok": true,
+  "note": "복구는 S6 끝에서 링크를 정상화할 때 함께"
+ }
+}

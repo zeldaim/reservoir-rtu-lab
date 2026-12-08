@@ -31,6 +31,7 @@ services:
       OPERATORS: '[{"name":"op","token":"op-lab","sites":["site-t"]}]'
       MODBUS_WRITERS: "192.168.20.20"        # 쓰기를 해도 되는 출발지 = SCADA(운전 콘솔) 하나
       MODBUS_NEVER_BLOCK: "192.168.20.20"    # 운전 콘솔은 자동 차단하지 않는다
+      DETECTION_LOG: /tmp/detections.json     # 탐지를 JSON 줄로 - Wazuh 가 읽는 원본 (tools/wazuh_logtest.py 에 실제 로그로 넣는다, 12-08 2차)
       OP_HOURS: "${OP_HOURS:-6-22}"          # 정상 운전 시간 (시나리오 실행기가 '지금'이 시간 밖이 되게 바꿔 준다)
       OP_TZ_H: "9"
     volumes: ["../server/app:/srv/app:ro", "server-data:/data"]   # 최신 서버 코드를 이미지 안 코드 대신 사용

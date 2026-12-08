@@ -71,10 +71,23 @@ def test_report_names_new_detection_kinds_correctly_instead_of_brute_force():
 
 
 # ── 2026-12-08: 비정상 폴링 · 통신 품질 · 물질수지 · 설정값 위험 ──
-def test_unknown_poller_from_sensor_event_notifies_only():
+def test_unknown_poller_from_sensor_event_is_blocked_unless_protected():
+    """2차(12-08): 허용 목록 밖 폴링은 차단. 감시 장비는 MODBUS_NEVER_BLOCK 으로 보호 - 그때는 기록만."""
     out = modbus_detect.unknown_pollers([ev("NET_POLL", "fc4 ip=192.168.30.10 dst=192.168.10.10", NOW - 3)], NOW)
     assert [(d["kind"], d["src_ip"], d["dst"]) for d in out] == [("MODBUS_UNKNOWN_POLLER", "192.168.30.10", "192.168.10.10")]
-    assert [a["action"] for a in respond.plan(out[0])] == ["NOTIFY"]
+    assert [a["action"] for a in respond.plan(out[0])] == ["BLOCK_SOURCE", "NOTIFY"]
+
+    class S:
+        blocks, responses = [], []
+
+        def add_block(self, *a):
+            self.blocks.append(a)
+
+        def add_response(self, *a):
+            self.responses.append(a)
+    s = S()
+    done = respond.apply(s, "site", out[0], NOW, protected={"192.168.30.10"})
+    assert [a["action"] for a in done] == ["BLOCK_SKIPPED", "NOTIFY"] and s.blocks == []
 
 
 def test_comm_degraded_separates_delay_and_loss_windows():
@@ -100,3 +113,35 @@ def test_setpoint_risk_catches_in_range_high_limit_even_from_allowed_source():
     out = modbus_detect.setpoint_risks(evs, NOW, 185)
     assert [(d["src_ip"], d["count"]) for d in out] == [("192.168.20.20", 189)]
     assert [a["action"] for a in respond.plan(out[0])] == ["NOTIFY"]
+
+
+# ── 2차 (12-08): 예측 모델 · 명령 주입 · 통신 단절 ──
+def test_model_mismatch_isolates_the_sensor_with_safe_mode():
+    out = modbus_detect.model_mismatch([ev("PROC_MODEL", "res=-21 pred=2 act=-19 rtu=192.168.10.10", NOW - 2),
+                                        ev("PROC_MODEL", "쓰레기", NOW)], NOW)
+    assert [(d["kind"], d["rtu"], d["count"]) for d in out] == [("PROCESS_MODEL_MISMATCH", "192.168.10.10", 21)]
+    assert [a["action"] for a in respond.plan(out[0])] == ["SAFE_MODE", "NOTIFY"]
+    assert "PROCESS_MODEL_MISMATCH" in respond.SENSOR_ISOLATE_KINDS
+
+
+def test_command_injection_from_malformed_frames_and_rejected_setpoints():
+    out = modbus_detect.command_injections([ev("MB_BAD", "fc90 ip=192.168.30.10", NOW - 3),
+                                            ev("CFG_REJECT", "LEVEL_HIGH 999 by 192.168.20.66", NOW - 1),
+                                            ev("MB_WRITE", "fc6 a0 v170 ip=192.168.20.20", NOW)], NOW)
+    by_ip = {d["src_ip"]: d for d in out}
+    assert set(by_ip) == {"192.168.30.10", "192.168.20.66"}
+    assert "fc90" in by_ip["192.168.30.10"]["detail"] and "LEVEL_HIGH=999" in by_ip["192.168.20.66"]["detail"]
+    assert [a["action"] for a in respond.plan(out[0])] == ["BLOCK_SOURCE", "NOTIFY"]
+
+
+def test_comm_loss_reported_by_rtu_after_restore_notifies():
+    e = ev("COMM_LOSS", "hb 11s: local safe control", NOW - 30)
+    e["device_id"] = "rtu-t"
+    out = modbus_detect.comm_losses([e], NOW)
+    assert [d["kind"] for d in out] == ["RTU_COMM_LOSS"] and "rtu-t" in out[0]["detail"]
+    assert [a["action"] for a in respond.plan(out[0])] == ["NOTIFY"]
+
+
+def test_setpoint_risk_ignores_values_the_device_rejects():
+    out = modbus_detect.setpoint_risks([ev("MB_WRITE", "fc6 a0 v999 ip=192.168.20.20", NOW - 1)], NOW, limit=185)
+    assert out == []

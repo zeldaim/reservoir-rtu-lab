@@ -1,0 +1,321 @@
+[
+ {
+  "round": 1,
+  "soak_s": 120,
+  "false_positives": [],
+  "scenarios": {
+   "S1": {
+    "passed": true,
+    "detected": true,
+    "detect_s": 1.42,
+    "response_s": 1.42,
+    "recovery_s": 9.25,
+    "other_kinds": [
+     "PROCESS_MASS_BALANCE"
+    ]
+   },
+   "S2": {
+    "passed": true,
+    "detected": true,
+    "detect_s": 0.47,
+    "response_s": 0.48,
+    "recovery_s": 8.91,
+    "other_kinds": [
+     "MODBUS_FLOOD"
+    ]
+   },
+   "S3": {
+    "passed": true,
+    "detected": true,
+    "detect_s": 0.67,
+    "response_s": 0.67,
+    "recovery_s": 6.57,
+    "other_kinds": [
+     "MODBUS_FLOOD",
+     "MODBUS_OFFHOURS"
+    ]
+   },
+   "S4": {
+    "passed": true,
+    "detected": true,
+    "detect_s": 0.84,
+    "response_s": 0.85,
+    "recovery_s": 6.69,
+    "other_kinds": []
+   },
+   "S5": {
+    "passed": true,
+    "detected": true,
+    "detect_s": 1.14,
+    "response_s": null,
+    "recovery_s": null,
+    "other_kinds": []
+   },
+   "S6": {
+    "passed": true,
+    "detected": true,
+    "detect_s": 14.37,
+    "response_s": null,
+    "recovery_s": 16.92,
+    "other_kinds": [
+     "COMM_DEGRADED"
+    ]
+   }
+  }
+ },
+ {
+  "round": 2,
+  "soak_s": 120,
+  "false_positives": [],
+  "scenarios": {
+   "S1": {
+    "passed": true,
+    "detected": true,
+    "detect_s": 1.62,
+    "response_s": 1.62,
+    "recovery_s": 9.11,
+    "other_kinds": [
+     "PROCESS_MASS_BALANCE"
+    ]
+   },
+   "S2": {
+    "passed": true,
+    "detected": true,
+    "detect_s": 0.46,
+    "response_s": 0.46,
+    "recovery_s": 8.58,
+    "other_kinds": [
+     "MODBUS_FLOOD"
+    ]
+   },
+   "S3": {
+    "passed": true,
+    "detected": true,
+    "detect_s": 0.63,
+    "response_s": 0.64,
+    "recovery_s": 6.6,
+    "other_kinds": [
+     "MODBUS_OFFHOURS"
+    ]
+   },
+   "S4": {
+    "passed": true,
+    "detected": true,
+    "detect_s": 0.57,
+    "response_s": 0.59,
+    "recovery_s": 6.22,
+    "other_kinds": []
+   },
+   "S5": {
+    "passed": true,
+    "detected": true,
+    "detect_s": 1.26,
+    "response_s": null,
+    "recovery_s": null,
+    "other_kinds": []
+   },
+   "S6": {
+    "passed": true,
+    "detected": true,
+    "detect_s": 14.92,
+    "response_s": null,
+    "recovery_s": 16.91,
+    "other_kinds": [
+     "COMM_DEGRADED"
+    ]
+   }
+  }
+ },
+ {
+  "round": 3,
+  "soak_s": 120,
+  "false_positives": [],
+  "scenarios": {
+   "S1": {
+    "passed": true,
+    "detected": true,
+    "detect_s": 1.85,
+    "response_s": 1.85,
+    "recovery_s": 8.87,
+    "other_kinds": [
+     "PROCESS_MASS_BALANCE"
+    ]
+   },
+   "S2": {
+    "passed": true,
+    "detected": true,
+    "detect_s": 0.48,
+    "response_s": 0.48,
+    "recovery_s": 8.32,
+    "other_kinds": [
+     "MODBUS_FLOOD"
+    ]
+   },
+   "S3": {
+    "passed": true,
+    "detected": true,
+    "detect_s": 0.57,
+    "response_s": 0.57,
+    "recovery_s": 6.41,
+    "other_kinds": [
+     "MODBUS_FLOOD",
+     "MODBUS_OFFHOURS"
+    ]
+   },
+   "S4": {
+    "passed": true,
+    "detected": true,
+    "detect_s": 0.6,
+    "response_s": 0.61,
+    "recovery_s": 6.54,
+    "other_kinds": []
+   },
+   "S5": {
+    "passed": true,
+    "detected": true,
+    "detect_s": 1.26,
+    "response_s": null,
+    "recovery_s": null,
+    "other_kinds": []
+   },
+   "S6": {
+    "passed": true,
+    "detected": true,
+    "detect_s": 14.44,
+    "response_s": null,
+    "recovery_s": 17.4,
+    "other_kinds": [
+     "COMM_DEGRADED"
+    ]
+   }
+  }
+ },
+ {
+  "round": 4,
+  "soak_s": 120,
+  "false_positives": [],
+  "scenarios": {
+   "S1": {
+    "passed": true,
+    "detected": true,
+    "detect_s": 1.99,
+    "response_s": 1.99,
+    "recovery_s": 9.02,
+    "other_kinds": [
+     "PROCESS_MASS_BALANCE"
+    ]
+   },
+   "S2": {
+    "passed": true,
+    "detected": true,
+    "detect_s": 0.46,
+    "response_s": 0.46,
+    "recovery_s": 8.13,
+    "other_kinds": [
+     "MODBUS_FLOOD"
+    ]
+   },
+   "S3": {
+    "passed": true,
+    "detected": true,
+    "detect_s": 0.55,
+    "response_s": 0.56,
+    "recovery_s": 5.72,
+    "other_kinds": [
+     "MODBUS_FLOOD",
+     "MODBUS_OFFHOURS"
+    ]
+   },
+   "S4": {
+    "passed": true,
+    "detected": true,
+    "detect_s": 0.54,
+    "response_s": 0.55,
+    "recovery_s": 6.38,
+    "other_kinds": []
+   },
+   "S5": {
+    "passed": true,
+    "detected": true,
+    "detect_s": 1.4,
+    "response_s": null,
+    "recovery_s": null,
+    "other_kinds": []
+   },
+   "S6": {
+    "passed": true,
+    "detected": true,
+    "detect_s": 13.29,
+    "response_s": null,
+    "recovery_s": 14.83,
+    "other_kinds": [
+     "COMM_DEGRADED"
+    ]
+   }
+  }
+ },
+ {
+  "round": 5,
+  "soak_s": 120,
+  "false_positives": [],
+  "scenarios": {
+   "S1": {
+    "passed": true,
+    "detected": true,
+    "detect_s": 1.35,
+    "response_s": 1.35,
+    "recovery_s": 9.01,
+    "other_kinds": [
+     "PROCESS_MASS_BALANCE"
+    ]
+   },
+   "S2": {
+    "passed": true,
+    "detected": true,
+    "detect_s": 0.45,
+    "response_s": 0.46,
+    "recovery_s": 8.09,
+    "other_kinds": [
+     "MODBUS_FLOOD"
+    ]
+   },
+   "S3": {
+    "passed": true,
+    "detected": true,
+    "detect_s": 0.61,
+    "response_s": 0.61,
+    "recovery_s": 5.98,
+    "other_kinds": [
+     "MODBUS_FLOOD",
+     "MODBUS_OFFHOURS"
+    ]
+   },
+   "S4": {
+    "passed": true,
+    "detected": true,
+    "detect_s": 0.59,
+    "response_s": 0.59,
+    "recovery_s": 6.44,
+    "other_kinds": []
+   },
+   "S5": {
+    "passed": true,
+    "detected": true,
+    "detect_s": 1.36,
+    "response_s": null,
+    "recovery_s": null,
+    "other_kinds": []
+   },
+   "S6": {
+    "passed": true,
+    "detected": true,
+    "detect_s": 15.1,
+    "response_s": null,
+    "recovery_s": 17.25,
+    "other_kinds": [
+     "COMM_DEGRADED"
+    ]
+   }
+  }
+ }
+]

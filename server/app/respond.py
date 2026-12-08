@@ -27,6 +27,7 @@ from . import recon
 
 BLOCK_TTL_S = 15 * 60
 SAFE_TTL_S = 15 * 60
+SENSOR_ISOLATE_KINDS = ("PROCESS_MODEL_MISMATCH",)   # 이 탐지로 걸린 안전 모드는 장치에 '센서 격리'도 알린다 (summary.sensor_isolate)
 
 
 def never_block() -> set[str]:
@@ -59,9 +60,22 @@ def plan(det: dict) -> list[dict]:
     if kind == "MODBUS_OFFHOURS":         # 3.26 - 허용된 출발지라 차단하지 않는다 (탈취 여부를 사람이 확인)
         return [{"action": "NOTIFY", "target": "operator", "ttl": 0,
                  "detail": f"{det.get('detail', kind)} → 운전원 확인 필요 (허용된 출발지라 자동 차단하지 않음)"}]
-    if kind == "MODBUS_UNKNOWN_POLLER":   # 12-08 - 읽기는 막지 않는다 (감시 장비를 잘못 막으면 운전이 눈을 잃는다)
+    if kind == "MODBUS_UNKNOWN_POLLER":   # 12-08 2차 - 허용 목록 밖 출발지는 차단. 감시 장비(SCADA 등)는 MODBUS_NEVER_BLOCK 에 넣어 보호
+        return [{"action": "BLOCK_SOURCE", "target": det.get("src_ip", "?"), "ttl": BLOCK_TTL_S,
+                 "detail": f"허용 목록 밖 폴링 → {det.get('src_ip')} 차단 {BLOCK_TTL_S // 60}분 (감시 장비라면 MODBUS_NEVER_BLOCK 에 등록)"},
+                {"action": "NOTIFY", "target": "operator", "ttl": 0, "detail": f"{det.get('detail', kind)}"}]
+    if kind == "PROCESS_MODEL_MISMATCH":  # 12-08 2차 - 센서를 못 믿는다: 센서 격리(장치 의심 래치 → 펌프 정지) + 안전 모드
+        return [{"action": "SAFE_MODE", "target": "site", "ttl": SAFE_TTL_S,
+                 "detail": f"모델 불일치 → 안전 모드 {SAFE_TTL_S // 60}분 + 센서 격리 (장치가 이 수위로 펌프를 돌리지 않음, 조작반 확인으로만 해제)"},
+                {"action": "NOTIFY", "target": "operator", "ttl": 0,
+                 "detail": f"{det.get('detail', kind)} → 수위 센서 현장 점검 (넘침은 별도 고수위 스위치, 배수 부족은 운전원 판단)"}]
+    if kind == "MODBUS_INJECTION":        # 12-08 2차 - 정상 장비가 만들지 않는 요청 → 차단 + 감사 기록 (요청 자체는 장치 · 센서가 이미 거부)
+        return [{"action": "BLOCK_SOURCE", "target": det.get("src_ip", "?"), "ttl": BLOCK_TTL_S,
+                 "detail": f"명령 주입 → {det.get('src_ip')} 차단 {BLOCK_TTL_S // 60}분 (요청은 이미 거부됨, 감사 기록)"},
+                {"action": "NOTIFY", "target": "operator", "ttl": 0, "detail": f"{det.get('detail', kind)}"}]
+    if kind == "RTU_COMM_LOSS":           # 12-08 2차 - 장치가 이미 스스로 안전 쪽으로 갔다. 서버는 기록하고 운전원이 끊긴 구간을 확인
         return [{"action": "NOTIFY", "target": "operator", "ttl": 0,
-                 "detail": f"{det.get('detail', kind)} → 운전원 알림 (출발지 확인 뒤 필요하면 수동 차단)"}]
+                 "detail": f"{det.get('detail', kind)} → 운전원 알림 (끊긴 동안 RTU 는 기본 설정값 자동 운전 · 원격 쓰기 거부)"}]
     if kind == "COMM_DEGRADED":           # 12-08 - 장애 · 공격 구분 불가. RTU 는 자체 제어를 계속한다
         return [{"action": "NOTIFY", "target": "operator", "ttl": 0,
                  "detail": f"{det.get('detail', kind)} → 운전원 알림 (SCADA 값이 늦거나 멈춤 - RTU 자체 제어는 계속, 현장 확인)"}]

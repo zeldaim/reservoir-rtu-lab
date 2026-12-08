@@ -113,7 +113,7 @@ def test_rules_report_and_lcd_summary(client, monkeypatch):
     body = r.json()
     assert body["engine"] == "rules" and body["report"]["risk_level"] == "critical"
     s = client.get("/api/v1/sites/site-a/summary", headers={"Authorization": "Bearer tok-a1"}).json()
-    assert s == {"lcd_line": "INTRUSION ALERT", "risk_level": "critical", "safe_mode": False}
+    assert s == {"lcd_line": "INTRUSION ALERT", "risk_level": "critical", "safe_mode": False, "sensor_isolate": False}
     assert client.get("/api/v1/sites/site-a/summary", headers={"Authorization": "Bearer tok-b1"}).status_code == 401
 
 

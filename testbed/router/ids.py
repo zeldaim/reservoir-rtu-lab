@@ -11,6 +11,10 @@
     MB_RESP_SLOW Modbus 응답이 0.5초 넘게 걸림 (요청 · 응답을 거래 번호로 짝지어 잰다)   "ms=812 rtu=<RTU>"
     MB_NO_RESP   요청 뒤 3초 안에 응답 없음 (통신 단절 · 장치 정지)   "n=3 rtu=<RTU>"
     PROC_BALANCE 물질수지 위반: 응답의 수위 변화가 유입 - 유출 유량으로 설명되지 않음 (센서 고장 · 위조)   "res=24 exp=25 act=1"
+    MB_BAD       형식이 잘못된 Modbus 요청 (명령 주입 C4): 프로토콜 번호 ≠ 0 · MBAP 길이 ≠ 실제 길이 · 표준에 없는 함수 코드
+                 "proto ip=<출발지>" · "len ip=.." · "fc90 ip=.."
+    PROC_MODEL   모델 예측 불일치 (2026-12-08 2차): 펌프 · 밸브 상태(FC01 응답)만으로 예측한 수위 변화 ↔ 측정 수위.
+                 유량계를 쓰지 않으므로 RTU 가 유량값까지 속여도 독립적으로 본다   "res=-21 pred=-2 act=-23"
   **방화벽이 막았더라도 센서는 본다**: 패킷은 라우터 인터페이스로 들어온 시점에 읽고, 막는 것은 nftables 다. 막힌 시도도 탐지가 된다.
 
 구현: AF_PACKET 원시 소켓으로 이더넷 프레임을 직접 해석한다 (scapy 없음). 나가는 패킷은 건너뛰어 같은 패킷을 두 번 세지 않는다.
@@ -31,6 +35,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "modbus"))
+sys.path.insert(0, str(ROOT / "testbed" / "rtu_emulator"))
+import physics  # noqa: E402  (예측 모델: RTU 에뮬레이터와 같은 공정 식 - 실제 현장이라면 운전 데이터로 계수를 맞춘 모델)
 
 MB_PORT = 502
 WRITE_FCS = {5, 6, 15, 16}
@@ -41,6 +47,8 @@ SLOW_S, NORESP_S = 0.5, 3.0                                      # 응답 0.5초
 BAL_WINDOW_S, BAL_TOL_CM = 15.0, 6.0                             # 15초 동안 수위 변화와 유량 적분의 차가 6cm 넘으면 물질수지 위반
 BAL_MAX_GAP_S = 2.5                                              # 표본 사이가 이보다 벌어지면 그 창은 판정하지 않는다 (아래 _balance)
 CM_PER_LPS = 0.1                                                 # 탱크 단면적 1 m² (testbed/rtu_emulator/physics.py) - 1 L/s = 0.1 cm/s
+MODEL_TOL_CM = 8.0                                               # 예측 모델 허용 오차 (15초). 수요는 평균만 알아서 물질수지(6cm)보다 넓다
+TANK_CM, LEVEL_HH = 200, 190                                     # 펌웨어 config 와 같은 값 (넘침 보호에 닿으면 펌프가 실제로 꺼진다)
 PACKET_OUTGOING = 4                                              # sockaddr_ll.pkttype
 
 
@@ -62,6 +70,22 @@ def parse_frame(frame: bytes):
     payload = frame[t + off:14 + total] if total else frame[t + off:]
     return {"src": src, "dst": dst, "sport": sport, "dport": dport, "syn": bool(flags & 2) and not flags & 16,
             "payload": payload}
+
+
+STD_FCS = {1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 15, 16, 17, 20, 21, 22, 23, 24, 43}     # Modbus 표준 함수 코드 (예외 응답 0x80+ 제외)
+
+
+def malformed(payload: bytes):
+    """Modbus 요청 형식 검사 -> 문제 이름 또는 None. 한 TCP 조각에 요청 하나라고 본다(이 테스트베드의 클라이언트 동작)."""
+    if len(payload) < 8:
+        return "short"
+    if payload[2:4] != b"\x00\x00":
+        return "proto"
+    if struct.unpack("!H", payload[4:6])[0] != len(payload) - 6:
+        return "len"
+    if payload[7] not in STD_FCS:
+        return f"fc{payload[7]}"
+    return None
 
 
 def mbap(payload: bytes):
@@ -98,7 +122,8 @@ class Sensor:
         self.last_lateral: dict[str, float] = {}
         self.reqs: dict[str, list[float]] = {}                      # 출발지 -> 최근 요청 시각 (폴링 속도)
         self.pending: dict[tuple, tuple] = {}                       # (클라이언트, 포트, 거래 번호) -> (시각, RTU, 함수 코드, 시작 주소, 개수)
-        self.hist: dict[str, list[tuple]] = {}                      # RTU -> [(시각, 수위, 유입, 유출)] (FC04 0번부터 5개 응답)
+        self.hist: dict[str, list[tuple]] = {}                      # RTU -> [(시각, 수위, 유입, 유출, 밸브, 펌프)] (FC04 0번부터 5개 응답)
+        self.coils: dict[str, tuple[bool, bool]] = {}               # RTU -> 마지막으로 본 (밸브, 펌프) - FC01 0번부터 응답
         self.last: dict[tuple, float] = {}                          # (사건 종류, 키) -> 마지막 보고 시각
 
     def _once(self, kind: str, key: str, now: float, every: float = SCAN_REPORT_S) -> bool:
@@ -111,11 +136,18 @@ class Sensor:
         """Modbus 요청 · 응답 짝짓기: 폴링 출발지 · 속도, 응답 시간, 물질수지."""
         out, m = [], mbap(p["payload"])
         if m is None:
+            if p["dport"] == MB_PORT and malformed(p["payload"]) == "proto":
+                bad_src = p["src"]
+                if self._once("MB_BAD", f"{bad_src} proto", now, 10.0):
+                    out.append({"type": "MB_BAD", "detail": f"proto ip={bad_src}"})
             return out
         tid, fc = m
         pl = p["payload"]
         if p["dport"] == MB_PORT:                                   # 요청
             src = p["src"]
+            bad = malformed(pl)
+            if bad and self._once("MB_BAD", f"{src} {bad}", now, 10.0):
+                out.append({"type": "MB_BAD", "detail": f"{bad} ip={src}"})
             if fc in (1, 2, 3, 4) and src not in self.allowed and self._once("NET_POLL", src, now):
                 out.append({"type": "NET_POLL", "detail": f"fc{fc} ip={src} dst={p['dst']}"})
             q = self.reqs.setdefault(src, [])
@@ -135,15 +167,21 @@ class Sensor:
             t0, rtu, rfc, start, count = req
             if now - t0 > SLOW_S and self._once("MB_RESP_SLOW", rtu, now):
                 out.append({"type": "MB_RESP_SLOW", "detail": f"ms={int((now - t0) * 1000)} rtu={rtu}"})
+            if fc == 1 and rfc == 1 and start == 0 and count >= 2 and len(pl) >= 10:
+                self.coils[rtu] = (bool(pl[9] & 1), bool(pl[9] & 2))
             if fc == 4 and rfc == 4 and start == 0 and count >= 5 and len(pl) >= 9 + 10:
-                lv, _, _, qi, qo = struct.unpack("!5H", pl[9:19])
-                out += self._balance(rtu, now, lv, qi / 10, qo / 10)
+                lv, _, bits, qi, qo = struct.unpack("!5H", pl[9:19])
+                out += self._balance(rtu, now, lv, qi / 10, qo / 10, bits)
         return out
 
-    def _balance(self, rtu: str, now: float, level: int, q_in: float, q_out: float) -> list[dict]:
-        """물질수지: 창(15초) 동안 실제 수위 변화 vs 유량 적분(사다리꼴)으로 예상한 변화. 탱크가 비었거나 넘침 보호에 닿으면 건너뛴다."""
+    def _balance(self, rtu: str, now: float, level: int, q_in: float, q_out: float, bits: int = 0) -> list[dict]:
+        """물질수지: 창(15초) 동안 실제 수위 변화 vs 유량 적분(사다리꼴)으로 예상한 변화. 탱크가 비었거나 넘침 보호에 닿으면 건너뛴다.
+        같은 창에서 예측 모델(_model)도 본다."""
+        valve, pump = self.coils.get(rtu, (None, None))
+        if pump is not None and (bits & 2 or bits & 4 or level >= LEVEL_HH):   # 인터록 · 센서 의심 래치 · 넘침 보호면 펌프는 실제로 꺼진다
+            pump = False
         h = self.hist.setdefault(rtu, [])
-        h.append((now, level, q_in, q_out))
+        h.append((now, level, q_in, q_out, valve, pump))
         while h and now - h[0][0] > BAL_WINDOW_S * 2:
             h.pop(0)
         old = [x for x in h if now - x[0] >= BAL_WINDOW_S]
@@ -157,8 +195,25 @@ class Sensor:
         exp = sum((a[2] - a[3] + b[2] - b[3]) / 2 * CM_PER_LPS * (b[0] - a[0]) * self.scale for a, b in zip(seg, seg[1:]))
         act = level - seg[0][1]
         res = act - exp
+        out = []
         if abs(res) > BAL_TOL_CM and self._once("PROC_BALANCE", rtu, now, 60.0):
-            return [{"type": "PROC_BALANCE", "detail": f"res={res:.0f} exp={exp:.0f} act={act} rtu={rtu}"}]
+            out.append({"type": "PROC_BALANCE", "detail": f"res={res:.0f} exp={exp:.0f} act={act} rtu={rtu}"})
+        return out + self._model(rtu, now, seg, act)
+
+    def _model(self, rtu: str, now: float, seg: list[tuple], act: int) -> list[dict]:
+        """예측 모델: 펌프 · 밸브 상태와 공정 식(physics.py)으로 창 동안의 수위 변화를 예측한다 - 유량 레지스터를 쓰지 않는다.
+        수요는 평균값만 안다(하루 주기 · 잡음은 모름) → 허용 오차를 물질수지보다 넓게. 코일 상태를 모르는 표본이 있으면 판정하지 않는다."""
+        if any(x[4] is None or x[5] is None for x in seg):
+            return []
+        tank = physics.Tank(TANK_CM, seg[0][1])
+
+        def rate(x):                                                # 그 표본 시점의 예측 변화율 (cm / 공정초)
+            tank.level = x[1]
+            return (tank.pump_flow(x[5]) - tank.valve_flow(x[4]) - physics.DEMAND_MEAN) * CM_PER_LPS
+        pred = sum((rate(a) + rate(b)) / 2 * (b[0] - a[0]) * self.scale for a, b in zip(seg, seg[1:]))
+        res = act - pred
+        if abs(res) > MODEL_TOL_CM and self._once("PROC_MODEL", rtu, now, 60.0):
+            return [{"type": "PROC_MODEL", "detail": f"res={res:.0f} pred={pred:.0f} act={act} rtu={rtu}"}]
         return []
 
     def sweep(self, now: float) -> list[dict]:

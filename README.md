@@ -43,7 +43,7 @@ pip install -r requirements-dev.txt
 python tools/run_all_tests.py        # 묶음별 통과 수 (필요한 패키지 · 도구가 없으면 SKIP 으로 표시). 이 PC(Windows)는 489개, server · ml · C 빌드는 CI(Ubuntu)에서
 ```
 
-**정직하게:** 모든 값은 시뮬레이터(Wokwi)와 합성 데이터이며 실제 시설이 아니다. MicroPython 장치의 Wokwi → 서버 TLS 전송은 11-29 에 한 번 성공(200, 개발 문서 3.15.1)했지만 11-30 같은 경로에서 재현되지 않았다(정수장 측정 사슬은 C++ 장치로 확인, 3.38). GitHub Actions 에서 서버 · ml · C 빌드까지 전부 `--strict` 로 통과한다 (2026-12-08, 16묶음 전체 812개, 커밋 `5f3a9c6`). Wokwi 에서 확인한 것: MicroPython 공유 로직 자가시험 32/32 통과(2026-12-03, 수동 실행). Wokwi 의 `rtu.ino` 위조 의심 래치 · PIN 해제는 사용자 보고(시리얼 로그는 없음). 아직 확인하지 못한 것: 실제 Wazuh 매니저, 실물 CAN/MCU([시나리오 매트릭스](docs/시나리오_매트릭스.md) §4).
+**정직하게:** 모든 값은 시뮬레이터(Wokwi)와 합성 데이터이며 실제 시설이 아니다. MicroPython 장치의 Wokwi → 서버 TLS 전송은 11-29 에 한 번 성공(200, 개발 문서 3.15.1)했지만 11-30 같은 경로에서 재현되지 않았다(정수장 측정 사슬은 C++ 장치로 확인, 3.38). GitHub Actions 에서 서버 · ml · C 빌드까지 전부 `--strict` 로 통과한다 (2026-12-08, 16묶음 전체 812개, 커밋 `5f3a9c6`). Wokwi 에서 확인한 것: MicroPython 공유 로직 자가시험 32/32 통과(2026-12-03, 수동 실행). Wokwi 의 `rtu.ino` 위조 의심 래치 · PIN 해제는 사용자 보고(시리얼 로그는 없음). 실제 Wazuh 매니저는 `wazuh-logtest` · 매니저 안 수집까지 확인했다(12-03 샘플 · 서버 로그, 12-08 테스트베드 실제 로그 40줄 - [wazuh/README](wazuh/README.md)). 아직 확인하지 못한 것: 에이전트 → 매니저 전송 · 알림, 실물 CAN/MCU([시나리오 매트릭스](docs/시나리오_매트릭스.md) §4).
 
 ## 관련 저장소
 
@@ -65,6 +65,8 @@ python tools/run_all_tests.py        # 묶음별 통과 수 (필요한 패키지
 문서가 많아서 목적별 안내를 따로 뒀다: [`docs/README.md`](docs/README.md).
 
 장애 · 공격 런북 (2026-12-08): 도커 테스트베드에 탱크 물질수지 모델 · 패킷 센서의 비정상 폴링 · 응답 지연/단절 · 물질수지 탐지를 더하고, 비정상 폴링 · 임계치 우회 · 센서 고정 · 통신 지연/단절을 재현 → 탐지 → 복구 → 복구 확인까지 자동화(15/15) - [`docs/런북_장애_공격.md`](docs/런북_장애_공격.md), 개발 문서 3.57.
+
+2차 고도화 (2026-12-08 오후): 시나리오 6종을 **공격 전 상태 · 입력 · pcap(sha256) · 룰 번호 · 탐지 근거 · 대응 · 복구 확인**이 남는 증거 묶음으로 바꾸고, 네트워크 센서 · 물리 모델 · 서버 탐지 · 자동 대응 · RTU 보고를 **하나의 사고 타임라인**([`docs/data/evidence/timeline.md`](docs/data/evidence/timeline.md))으로 합쳤다. 새로 만든 것: 유량계와 독립인 **예측 모델 탐지**(수위 · 유량을 함께 속이는 위조도 잡음) → 센서 격리 · 안전 모드, Modbus **형식 검사**(명령 주입), RTU 의 **heartbeat 타임아웃 → 독립 안전 제어**. 반복 측정 [`docs/data/measure_summary.md`](docs/data/measure_summary.md), 개발 문서 3.58, 런북 6절.
 
 ## 부품 → 역할
 
@@ -106,8 +108,8 @@ python tools/run_all_tests.py        # 묶음별 통과 수 (필요한 패키지
 | 10a | 발전 · 양수 연결 — 수위 · 밸브로 계산한 전력 ↔ 계량 보고 일관성 탐지 (스마트그리드 모사) | **완료(2026-11-29)** — `server/app/grid.py`, 서버 시험 37개 통과. 가정값 식이며 실제 스마트그리드 프로토콜이 아니고 수위 위조는 못 잡는다 (문서 3.12) |
 | 10b | 스마트그리드 스택 연결 — Docker Hub 이미지(`siuj/smartgrid-flask`)에서 꺼낸 소스(`smartgrid/`)에 RTU 상태를 브리지로 전달 | **완료(2026-11-29)** — RTU 서버 → 브리지 → Flask → MongoDB · MQTT, 구독자 수신까지 확인 (문서 3.14). 스택은 인증이 없고 브리지→Flask 구간도 마찬가지(위조 POST 가 그대로 저장되는 것 확인). Grafana 는 연결 안 함 |
 | 12 | 보강 5종(2026-11-29): 쓰기 기본 거부(3.21) · 구역 분리 정책 + 컨테이너 검증(3.22, `network/`) · 안전성 검증과 센서 위조 방어(3.24) · 공격 · 방어 측정(3.25, `tools/measure_defense.py`) · SCADA 화면(`modbus/scada_hmi.py`) | 완료 - 한계는 각 절에 |
-| 13 | **Virtual OT 테스트베드**(2026-11-29): 실제 IP 대역 3개 · nftables 라우터 · 네트워크 센서 · RTU 에뮬레이터(펌웨어와 같은 `logic.py`) · 공격 · 방어 8단계 + 추가 시나리오 자동 실행 | 11/11 통과 (문서 3.26, `testbed/`) → 12-08 장애 · 공격 4개 추가 15/15 (3.57, [런북](docs/런북_장애_공격.md)). 한 PC 의 도커이며 OPNsense · Wazuh · OpenPLC · Kali 는 쓰지 않음 |
-| 14 | **룰 카탈로그 · Wazuh 룰 생성 · 인증 거부 탐지**(2026-12-02): 탐지 16종을 `rules/catalog.json` 한 곳에 모으고(코드와 어긋나면 시험 실패) Wazuh 룰 XML 을 거기서 생성(`tools/gen_wazuh_rules.py`, `wazuh/`), 서버 탐지를 JSON 로그로 내보냄(`DETECTION_LOG`), 장치 구간 서명 위조 · 재전송 거부를 탐지로 기록 | 서버 시험 84 → 104개 (문서 3.54). **실제 Wazuh 매니저 `wazuh-logtest` 는 못 돌림** |
+| 13 | **Virtual OT 테스트베드**(2026-11-29): 실제 IP 대역 3개 · nftables 라우터 · 네트워크 센서 · RTU 에뮬레이터(펌웨어와 같은 `logic.py`) · 공격 · 방어 8단계 + 추가 시나리오 자동 실행 | 11/11 통과 (문서 3.26, `testbed/`) → 12-08 장애 · 공격 4개 추가 15/15 (3.57, [런북](docs/런북_장애_공격.md)) → 2차: S1~S6 증거 묶음 · 통합 타임라인 · 반복 측정 17/17 (3.58). 한 PC 의 도커이며 OPNsense · OpenPLC · Kali 는 쓰지 않음 |
+| 14 | **룰 카탈로그 · Wazuh 룰 생성 · 인증 거부 탐지**(2026-12-02): 탐지 16종을 `rules/catalog.json` 한 곳에 모으고(코드와 어긋나면 시험 실패) Wazuh 룰 XML 을 거기서 생성(`tools/gen_wazuh_rules.py`, `wazuh/`), 서버 탐지를 JSON 로그로 내보냄(`DETECTION_LOG`), 장치 구간 서명 위조 · 재전송 거부를 탐지로 기록 | 서버 시험 84 → 104개 (문서 3.54). 실제 Wazuh 매니저 `wazuh-logtest`: 12-03 샘플 25/25 · 12-08 실제 로그 포함 79/79 (3.58) |
 | 15 | **필드버스(가상 CAN) · C 안전 라이브러리 · 하드웨어 · 공급망 확장**(2026-12-02~03): 가상 CAN 버스 · 센서/액추에이터 ECU · 메시지 인증 · CAN-IDS(경보 5종 → 카탈로그 → Wazuh 룰) · IDS 와 독립인 안전 로직(와치독 · 인터락 · 비상정지) · 전력 이상 탐지 · 리눅스 SocketCAN · Verilog CAN-IDS/인터락(Yosys 넷리스트 + cocotb) · Secure Boot/롤백/전원 차단 모델 · RTOS 태스크 모델 · 펌웨어 SBOM 게이트 · **C 안전 라이브러리와 Python/C 동등성 검증(공통 벡터 58개)** · rtu.ino 연결. **전부 시뮬레이션**, CI 통과. Wokwi 확인: MicroPython 공유 로직 자가시험 32/32 통과(수동). Wokwi rtu.ino 의 부팅 · 주기 · 기존 기능 · 위조 의심 래치 · PIN 해제는 사용자 보고(래치 시리얼 로그는 없음). 미확인: 실제 Wazuh 매니저, 실물 CAN/MCU ([개발문서](docs/개발문서_필드버스.md) · [시나리오 매트릭스](docs/시나리오_매트릭스.md) · [검증 보고서](docs/검증_보고서_동등성.md)) | **구현 · CI 통과** |
 | 16 | **서버 서비스 분리 · NetworkPolicy · mTLS · Terraform**(2026-12-06): 같은 코드를 역할별 서비스 9개로, 탐지 · 대응은 Redis Streams 워커. 허용 표에서 생성한 NetworkPolicy(양성 대조 54/54 → 14개만 열림), 서비스 사이 mTLS(HTTP 3구간 + Redis + PostgreSQL), Terraform 재현 72개 리소스 - `docs/마이크로서비스_분리.md`, 개발 문서 3.56 | **구현 · CI 통과** |
 | 11 | 개발 문서(PDF) · 시연 영상(5~10분) · 스마트그리드(AMI) 적용 절 | |

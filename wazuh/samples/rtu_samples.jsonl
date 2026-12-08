@@ -18,6 +18,9 @@
 {"expect_rule": 100117, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "COMM_DEGRADED", "window": "sample", "detail": "sample"}}
 {"expect_rule": 100118, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "PROCESS_MASS_BALANCE", "window": "sample", "detail": "sample"}}
 {"expect_rule": 100119, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "MODBUS_SETPOINT_RISK", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100120, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "PROCESS_MODEL_MISMATCH", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100121, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "MODBUS_INJECTION", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100122, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "RTU_COMM_LOSS", "window": "sample", "detail": "sample"}}
 {"expect_rule": 100126, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "NET_SCAN", "detail": "sample"}}
 {"expect_rule": 100127, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "NET_LATERAL", "detail": "sample"}}
 {"expect_rule": 100128, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "MB_WRITE", "detail": "sample"}}
@@ -32,3 +35,5 @@
 {"expect_rule": 100137, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "MB_RESP_SLOW", "detail": "sample"}}
 {"expect_rule": 100138, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "MB_NO_RESP", "detail": "sample"}}
 {"expect_rule": 100139, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "PROC_BALANCE", "detail": "sample"}}
+{"expect_rule": 100140, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "PROC_MODEL", "detail": "sample"}}
+{"expect_rule": 100141, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "MB_BAD", "detail": "sample"}}

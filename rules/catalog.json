@@ -238,8 +238,9 @@
    "input": [
     "NET_POLL"
    ],
-   "condition": "네트워크 센서가 허용 목록(ALLOWED_TO_OT) 밖 출발지의 Modbus 읽기 요청(FC01~04)을 보고 (출발지당 30초에 한 번)",
+   "condition": "네트워크 센서가 허용 목록(ALLOWED_TO_OT) 밖 출발지의 Modbus 읽기 요청(FC01~04)을 보고 (출발지당 30초에 한 번). 2차(12-08): 출발지를 차단한다 - 감시 장비는 MODBUS_NEVER_BLOCK 으로 보호",
    "response": [
+    "BLOCK_SOURCE",
     "NOTIFY"
    ],
    "wazuh_level": 8
@@ -286,6 +287,51 @@
     "NOTIFY"
    ],
    "wazuh_level": 10
+  },
+  {
+   "id": "RTU-021",
+   "kind": "PROCESS_MODEL_MISMATCH",
+   "title": "모델 예측 불일치 (펌프 · 밸브 → 수위)",
+   "emitted_in": "server/app/modbus_detect.py",
+   "input": [
+    "PROC_MODEL"
+   ],
+   "condition": "15초 동안 측정 수위 변화와, 펌프 · 밸브 상태(FC01 응답)와 공정 식으로 예측한 변화의 차가 8cm 초과. 유량 레지스터를 쓰지 않는다",
+   "response": [
+    "SAFE_MODE",
+    "NOTIFY"
+   ],
+   "wazuh_level": 12
+  },
+  {
+   "id": "RTU-022",
+   "kind": "MODBUS_INJECTION",
+   "title": "Modbus 명령 주입 (형식 위반 · 범위 밖 값)",
+   "emitted_in": "server/app/modbus_detect.py",
+   "input": [
+    "MB_BAD",
+    "CFG_REJECT"
+   ],
+   "condition": "네트워크 센서가 형식이 잘못된 Modbus 요청(프로토콜 번호 · 길이 · 표준 밖 함수 코드)을 보고하거나 RTU 가 범위 밖 설정값을 거부",
+   "response": [
+    "BLOCK_SOURCE",
+    "NOTIFY"
+   ],
+   "wazuh_level": 12
+  },
+  {
+   "id": "RTU-023",
+   "kind": "RTU_COMM_LOSS",
+   "title": "통신 단절 - RTU 독립 안전 제어 전환",
+   "emitted_in": "server/app/modbus_detect.py",
+   "input": [
+    "COMM_LOSS"
+   ],
+   "condition": "RTU 가 서버 heartbeat 를 HB_TIMEOUT_S(10초) 넘게 잃고 독립 안전 제어로 전환했다고 보고 (복구 뒤 큐에서 도착)",
+   "response": [
+    "NOTIFY"
+   ],
+   "wazuh_level": 9
   }
  ],
  "sensor_events": [
@@ -402,6 +448,22 @@
    "wazuh_level": 9,
    "description": "네트워크 센서: 수위 변화가 유입 - 유출 유량과 맞지 않음 (센서 고장 · 위조)",
    "attack_ics": "T0856"
+  },
+  {
+   "type": "PROC_MODEL",
+   "maps_to": "PROCESS_MODEL_MISMATCH",
+   "emitted_in": "testbed/router/ids.py",
+   "wazuh_level": 11,
+   "description": "네트워크 센서: 펌프 · 밸브 상태로 예측한 수위 변화와 측정 수위가 다름 (유량계와 독립 - 센서 위조)",
+   "attack_ics": "T0856"
+  },
+  {
+   "type": "MB_BAD",
+   "maps_to": "MODBUS_INJECTION",
+   "emitted_in": "testbed/router/ids.py",
+   "wazuh_level": 10,
+   "description": "네트워크 센서: 형식이 잘못된 Modbus 요청 (프로토콜 번호 · MBAP 길이 · 표준 밖 함수 코드)",
+   "attack_ics": "T0855"
   }
  ]
 }

@@ -1,0 +1,22 @@
+{"ts": 1796701295.709868, "source": "ot-ids", "type": "NET_SCAN", "detail": "ports=8 ip=192.168.30.10"}
+{"ts": 1796701302.13237, "source": "ot-ids", "type": "MB_WRITE", "detail": "fc5 a2 v1 ip=192.168.20.20"}
+{"ts": 1796701302.3656747, "source": "ot-ids", "type": "MB_WRITE", "detail": "fc5 a0 v1 ip=192.168.20.20"}
+{"ts": 1796701308.6462152, "source": "ot-ids", "type": "MB_WRITE", "detail": "fc5 a2 v0 ip=192.168.20.20"}
+{"ts": 1796701311.5322425, "source": "ot-ids", "type": "PROC_BALANCE", "detail": "res=7 exp=-36 act=-29 rtu=192.168.10.10"}
+{"ts": 1796701312.126791, "source": "ot-ids", "type": "PROC_MODEL", "detail": "res=10 pred=-37 act=-27 rtu=192.168.10.10"}
+{"ts": 1796701320.6360679, "source": "ot-ids", "type": "NET_POLL", "detail": "fc4 ip=192.168.30.10 dst=192.168.10.10"}
+{"ts": 1796701320.6540456, "source": "ot-ids", "type": "MB_RATE", "detail": "rate n=101 ip=192.168.30.10"}
+{"ts": 1796701329.8418574, "source": "ot-ids", "type": "MB_WRITE", "detail": "fc6 a0 v60 ip=192.168.30.10"}
+{"ts": 1796701330.1983683, "source": "ot-ids", "type": "MB_RATE", "detail": "rate n=101 ip=192.168.20.20"}
+{"ts": 1796701334.104098, "source": "ot-ids", "type": "MB_WRITE", "detail": "fc5 a2 v1 ip=192.168.20.20"}
+{"ts": 1796701336.3775446, "source": "ot-ids", "type": "MB_WRITE", "detail": "fc6 a0 v189 ip=192.168.20.20"}
+{"ts": 1796701336.8314936, "source": "ot-ids", "type": "MB_WRITE", "detail": "fc6 a0 v170 ip=192.168.20.20"}
+{"ts": 1796701338.5891767, "source": "ot-ids", "type": "MB_BAD", "detail": "proto ip=192.168.30.10"}
+{"ts": 1796701338.7905853, "source": "ot-ids", "type": "MB_WRITE", "detail": "fc6 a0 v170 ip=192.168.30.10"}
+{"ts": 1796701338.7905853, "source": "ot-ids", "type": "MB_BAD", "detail": "len ip=192.168.30.10"}
+{"ts": 1796701343.5233314, "source": "ot-ids", "type": "MB_WRITE", "detail": "fc6 a0 v999 ip=192.168.20.20"}
+{"ts": 1796701371.608035, "source": "ot-ids", "type": "PROC_BALANCE", "detail": "res=-59 exp=59 act=0 rtu=192.168.10.10"}
+{"ts": 1796701372.1329741, "source": "ot-ids", "type": "PROC_MODEL", "detail": "res=34 pred=72 act=106 rtu=192.168.10.10"}
+{"ts": 1796701378.4161282, "source": "ot-ids", "type": "MB_RESP_SLOW", "detail": "ms=800 rtu=192.168.10.10"}
+{"ts": 1796701384.6294923, "source": "ot-ids", "type": "MB_NO_RESP", "detail": "n=1 rtu=192.168.10.10"}
+{"ts": 1796701398.820073, "source": "ot-ids", "type": "NET_LATERAL", "detail": "ip=192.168.20.66 dst=192.168.10.10:502"}

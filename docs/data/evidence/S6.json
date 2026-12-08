@@ -1,0 +1,144 @@
+{
+ "id": "S6",
+ "name": "통신 단절 (손실 100%) → 독립 안전 제어",
+ "passed": true,
+ "attack_start": 1796703376.323542,
+ "end": 1796703393.7224832,
+ "before": {
+  "level": 140,
+  "q_in": 0.0,
+  "q_out": 19.8,
+  "valve": true,
+  "pump": false,
+  "manual": false,
+  "suspect": false,
+  "rtu_safe": false
+ },
+ "rtu_local_before": {
+  "ok": true,
+  "level": 134,
+  "motor": 39.9,
+  "bits": 0,
+  "coils": [
+   true,
+   false,
+   false
+  ],
+  "setpoints": [
+   170,
+   50
+  ]
+ },
+ "inputs": [
+  {
+   "t": 1796703376.5561504,
+   "actor": "router (장애 주입)",
+   "action": "tc netem loss 100%",
+   "dev": "eth1"
+  }
+ ],
+ "rules": [
+  {
+   "kind": "COMM_DEGRADED",
+   "catalog": "RTU-018",
+   "wazuh": "100117"
+  },
+  {
+   "kind": "RTU_COMM_LOSS",
+   "catalog": "RTU-023",
+   "wazuh": "100122"
+  },
+  {
+   "sensor_type": "MB_NO_RESP",
+   "wazuh": "100138"
+  }
+ ],
+ "detections": [
+  {
+   "t": 1796703380.1350038,
+   "after_s": 3.81,
+   "kind": "COMM_DEGRADED",
+   "rule": "RTU-018",
+   "detail": "통신 단절: 192.168.10.10 요청 1건 무응답 (3초)"
+  },
+  {
+   "t": 1796703391.347536,
+   "after_s": 15.02,
+   "kind": "RTU_COMM_LOSS",
+   "rule": "RTU-023",
+   "detail": "통신 단절: rtu-ot 독립 안전 제어 전환 (hb 10s: local safe control)"
+  }
+ ],
+ "responses": [
+  {
+   "t": 1796703380.1377275,
+   "after_s": 3.81,
+   "action": "NOTIFY",
+   "target": "operator",
+   "detail": "통신 단절: 192.168.10.10 요청 1건 무응답 (3초) → 운전원 알림 (SCADA 값이 늦거나 멈춤 - RTU 자체 제어는 계속, 현장 확인)"
+  },
+  {
+   "t": 1796703391.3489723,
+   "after_s": 15.03,
+   "action": "NOTIFY",
+   "target": "operator",
+   "detail": "통신 단절: rtu-ot 독립 안전 제어 전환 (hb 10s: local safe control) → 운전원 알림 (끊긴 동안 RTU 는 기본 설정값 자동 운전 · 원격 쓰기 거부)"
+  }
+ ],
+ "sensor_log": [
+  {
+   "t": 1796703380.127758,
+   "type": "MB_NO_RESP",
+   "detail": "n=1 rtu=192.168.10.10"
+  }
+ ],
+ "rtu_reports": [
+  {
+   "t": 1796703391.3375506,
+   "type": "CONTROL",
+   "detail": "L92 valve open pump off"
+  },
+  {
+   "t": 1796703391.3452127,
+   "type": "COMM_LOSS",
+   "detail": "hb 10s: local safe control"
+  },
+  {
+   "t": 1796703391.4142168,
+   "type": "COMM_RESTORED",
+   "detail": "after 14s"
+  }
+ ],
+ "pcap": {
+  "file": "docs/data/evidence/S6.pcap",
+  "frames": 64,
+  "bytes": 5886,
+  "sha256": "198ab57f249037cc26840c4efb52721366f0e9a28598284ccc9c39d151948a8a",
+  "window": [
+   1796703375.324,
+   1796703393.722
+  ]
+ },
+ "operator": [
+  {
+   "t": 1796703390.5959752,
+   "what": "복구: 링크 정상화 (tc qdisc del)"
+  }
+ ],
+ "recovery": {
+  "recovered_at": 1796703393.7224572,
+  "after_s": 17.4,
+  "isolated_after_s": 11.79,
+  "local_setpoints_during": [
+   170,
+   50
+  ],
+  "manual_during": false,
+  "rtu_reports_after_restore": [
+   "COMM_LOSS",
+   "COMM_RESTORED"
+  ],
+  "hmi_back_after_s": 2.97,
+  "isolation_released": true
+ }
+}

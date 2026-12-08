@@ -8,7 +8,7 @@
   (2) Modbus TCP 서버(레지스터 지도), (3) 서버 보고 · 안전 모드 수신뿐이다.
 
 레지스터 지도 (단위 번호 1, 주소 0부터):
-  입력 레지스터 FC04  0 수위 cm · 1 모터 온도 ×10 · 2 상태 비트(1=수동 · 2=인터록 · 4=센서 의심 · 8=안전 모드)
+  입력 레지스터 FC04  0 수위 cm · 1 모터 온도 ×10 · 2 상태 비트(1=수동 · 2=인터록 · 4=센서 의심 · 8=안전 모드 · 16=통신 단절 독립 운전)
                       3 유입 유량 ×10 (0.1 L/s) · 4 유출 유량 ×10 (밸브 + 수요). 2026-12-08 물리 모델 physics.py
   코일 FC01/05/15     0 밸브 · 1 펌프 · 2 수동 모드   (자동일 때는 실제 상태를 보여 주고, 수동 모드에서는 명령이다)
   홀딩 레지스터 FC03/06/16  0 수위 상한(밸브 열고 펌프 끔) · 1 수위 하한(펌프 켬) - 설정값. 범위 밖 값은 거부하고 되돌린다
@@ -47,7 +47,12 @@ SP_MIN, SP_MAX = 20, 195                 # 설정값 허용 범위 (cm) - 밖이
 MB_RX_MIN_S = 2.0                        # 쓰기 수신 보고 간격 (출발지별)
 STATE_EVERY_MS = 30000                   # 판단 상태(CONTROL) 보고 주기 (시뮬레이션 시간). 서버가 RTU 상태를 알아야 SCADA 값과 비교할 수 있다
 DEFAULT_SP = (FWC.LEVEL_HIGH, FWC.LEVEL_LOW)
-FAULTS = ("level_stuck",)                # 주입할 수 있는 센서 고장 (장애 시나리오 F1). 파일 RTU_FAULT_FILE 에 이름을 쓰면 켜진다
+FAULTS = ("level_stuck", "level_replay")  # 주입할 수 있는 센서 고장 · 위조. 파일 RTU_FAULT_FILE 에 이름을 쓰면 켜진다
+#   level_stuck   센서 값이 멈춤 (장애 F1)
+#   level_replay  직전 30초의 센서 값을 앞뒤로 되감아 재생 (위조 C1) - 정상 범위 안에서 움직이고 급변도 없어서 임계치 · 급변 규칙을 피한다
+REPLAY_TICKS = 150                        # 30초 (0.2초 걸음)
+HB_TIMEOUT_S = float(os.environ.get("HB_TIMEOUT_S", "10"))      # 서버 heartbeat(안전 모드 조회 성공)가 이만큼 끊기면 통신 단절
+COMM_LOSS_POLICY = os.environ.get("COMM_LOSS_POLICY", "safe")   # safe = 독립 안전 제어로 전환 · hold = 마지막 상태 유지 (예전 동작)
 
 
 class Cfg:
@@ -69,9 +74,13 @@ class RtuEmulator:
         self.tank = physics.Tank(cfg.TANK_CM, level0)            # level = 참 수위 (탱크 모델)
         self.fault: str | None = None                             # 센서 고장 (None = 정상)
         self.sensed = float(level0)                               # 센서가 보는 수위 - 레지스터와 판단 로직은 이것을 쓴다
+        self._recent: list[float] = []                            # 최근 센서 값 (재생 위조가 녹화하는 것)
+        self._replay: list[float] = []
+        self._replay_i = 0
         self.valve = self.pump = False                            # 실제 액추에이터 상태
         self.manual = False
         self.safe_mode = False
+        self.isolated = False                                     # 통신 단절로 독립 안전 제어 중 (S6)
         self.last_writer = "?"
         self.process = logic.Process(self, cfg)
         self.now_ms = 0
@@ -125,7 +134,8 @@ class RtuEmulator:
 
     def _sync_out(self):
         p = self.process
-        bits = (1 if self.manual else 0) | (2 if p.interlock else 0) | (4 if p.suspect else 0) | (8 if self.safe_mode else 0)
+        bits = ((1 if self.manual else 0) | (2 if p.interlock else 0) | (4 if p.suspect else 0) | (8 if self.safe_mode else 0)
+                | (16 if self.isolated else 0))
         self.slave.setValues(4, 0, [int(round(self.sensed)), int(round(self.motor * 10)), bits,
                                     int(round(self.tank.q_in * 10)), int(round(self.tank.q_out * 10))])
         if not self.manual:                                      # 자동일 때 코일은 실제 상태
@@ -145,6 +155,27 @@ class RtuEmulator:
             self.report("SAFE_MODE", "off")
         self.safe_mode = on
 
+    def isolate_sensor(self) -> None:
+        """서버가 센서를 못 믿는다고 판정(모델 불일치, S1) → 펌웨어의 센서 의심 래치를 건다: 펌프 정지, 조작반 확인(panel_ack)으로만 해제.
+        장치 자체 판단과 같은 래치를 쓰므로 Modbus 로는 못 푼다. 이미 걸려 있으면 아무것도 안 한다."""
+        self.process._set_suspect("model", "server: model mismatch", self.now_ms)
+
+    def set_comm_lost(self, lost: bool, silent_s: float = 0.0, policy: str | None = None) -> None:
+        """서버 heartbeat 가 끊기면(S6) 정책에 따라: safe = 자동 + 기본 설정값 + 원격 쓰기 거부 (중앙이 확인할 수 없는 명령은 받지 않는다),
+        hold = 마지막 상태 유지. 돌아오면 독립 운전을 풀고 서버의 안전 모드 판단을 다시 따른다. 끊긴 동안의 사건은 큐에 쌓였다가 복구 뒤 전송된다."""
+        policy = policy or COMM_LOSS_POLICY
+        if lost and not self.isolated and policy == "safe":
+            self.isolated = True
+            self.manual = False
+            self.slave.setValues(1, 2, [0])
+            for i, v in enumerate(DEFAULT_SP):
+                setattr(self.cfg, ("LEVEL_HIGH", "LEVEL_LOW")[i], v)
+            self.slave.setValues(3, 0, list(DEFAULT_SP))
+            self.report("COMM_LOSS", f"hb {silent_s:.0f}s: local safe control"[:31])
+        elif not lost and self.isolated:
+            self.isolated = False
+            self.report("COMM_RESTORED", f"after {silent_s:.0f}s"[:31])
+
     # ── 한 걸음 ──
     def tick(self, dt_s: float, now_ms: int):
         """물리를 dt_s 만큼 진행하고 판단 로직을 한 번 돌린다."""
@@ -155,8 +186,14 @@ class RtuEmulator:
         # 물리 (12-08): 물질수지 physics.py - 펌프 곡선 · 토리첼리 유출 · 하루 주기 수요 (예전: 펌프 +2.0 · 밸브 -1.5 · 소비 -0.2 cm/s 고정)
         self.tank.level = self.level                              # 밖에서 level 을 바꿨으면(시험) 그 값에서 이어 간다
         self.level = self.tank.step(dt_s, self.pump, self.valve)
-        if self.fault != "level_stuck":                           # 고장 '수위 고정': 센서 값이 마지막 값에 멈춘다 (참 수위는 계속 변한다)
+        if self.fault == "level_replay" and self._replay:          # 위조: 녹화한 값을 앞 → 뒤 → 앞 으로 (끝에서 처음으로 튀지 않게)
+            n = len(self._replay)
+            k = self._replay_i % (2 * n - 2) if n > 1 else 0
+            self.sensed = self._replay[k if k < n else 2 * n - 2 - k]
+            self._replay_i += 1
+        elif self.fault != "level_stuck":                         # 고장 '수위 고정': 센서 값이 마지막 값에 멈춘다 (참 수위는 계속 변한다)
             self.sensed = self.level
+            self._recent = (self._recent + [self.sensed])[-REPLAY_TICKS:]
         self.motor += ((55.0 if self.pump else 25.0) - self.motor) * min(1.0, dt_s / 60.0)     # 1차 지연: 펌프가 돌면 55도 쪽으로, 멈추면 25도 쪽으로 (시정수 60초)
         self.process.step(max(0, self.cfg.TANK_CM - int(self.sensed)), self.motor, now_ms)
         if self._state_at is None or now_ms - self._state_at >= STATE_EVERY_MS:      # 부팅 직후 한 번 + 주기적으로: "로직이 판단한" 밸브 · 펌프 상태
@@ -175,6 +212,9 @@ class RtuEmulator:
         name = name if name in FAULTS else None
         if name != self.fault:
             self.fault = name
+            if name == "level_replay":
+                self._replay = list(self._recent)
+                self._replay_i = max(len(self._replay) - 1, 0)    # 가장 최근 값에서 시작해 거꾸로 (첫 순간에도 튀지 않게)
             if name is None:
                 self.sensed = self.level
             self.report("FAULT_SIM", f"{name or 'cleared'}"[:31])
@@ -212,6 +252,9 @@ class Service:
         self.outq: queue.SimpleQueue = queue.SimpleQueue()
         rtu.report = lambda t, d: self.outq.put({"type": t, "detail": d})
         self.stop = threading.Event()
+        self.last_hb = time.monotonic()                          # 서버 heartbeat 마지막 성공 (S6)
+        self.lost_since: float | None = None
+        self.backlog: list[dict] = []
 
     def _gate(self, request, peer, cn=None) -> bool:
         """안전 모드면 쓰기를 거부한다. 거부해도 시도는 기록한다."""
@@ -220,7 +263,7 @@ class Service:
         ip = peer[0] if isinstance(peer, (tuple, list)) and peer else "unknown"
         ev = gw_mod.describe_request(request, peer)
         text = ev["detail"].split(" ip=")[0] if ev else "write"
-        if self.rtu.safe_mode:
+        if self.rtu.safe_mode or self.rtu.isolated:             # 서버 안전 모드 · 통신 단절 독립 운전 중에는 원격 쓰기 거부
             self.rtu.rx(ip, text, ok=False)
             return True
         self.rtu.rx(ip, text, ok=True)
@@ -246,6 +289,15 @@ class Service:
                 ack_file.unlink(missing_ok=True)
                 self.rtu.panel_ack()
             now = time.monotonic()
+            if self.url:                                          # 통신 단절 판단 (heartbeat 타임아웃) - 실제 시간 기준
+                silent = now - self.last_hb
+                if silent > HB_TIMEOUT_S:
+                    if self.lost_since is None:
+                        self.lost_since = self.last_hb
+                    self.rtu.set_comm_lost(True, silent)
+                elif self.lost_since is not None:                 # 복구: 끊겼던 길이를 남긴다
+                    self.rtu.set_comm_lost(False, self.last_hb - self.lost_since)
+                    self.lost_since = None
             dt = (now - last) * self.scale
             last = now
             self.rtu.tick(dt, int((now - t0) * 1000 * self.scale))
@@ -257,8 +309,19 @@ class Service:
             except queue.Empty:
                 continue
             if self.url:
-                gw_mod.post_with_retry(lambda e: gw_mod.post_event(self.url, self.secrets, e), ev)
+                # 통신 단절 동안 실패한 보고는 버리지 않고 쌓아 두었다가(최대 200건) heartbeat 가 돌아오면 순서대로 보낸다 (S6 증거 보존)
+                for e in self.flush_backlog() + [ev]:
+                    sent = gw_mod.post_with_retry(lambda x: gw_mod.post_event(self.url, self.secrets, x), e, tries=2)
+                    if not sent and time.monotonic() - self.last_hb > 2:
+                        self.backlog = (self.backlog + [e])[-200:]
             print("보고:", ev["type"], ev["detail"], flush=True)
+
+    def flush_backlog(self) -> list[dict]:
+        """heartbeat 가 살아 있으면 쌓인 보고를 꺼내 준다 (보낼 차례)."""
+        if not self.backlog or time.monotonic() - self.last_hb > 2:
+            return []
+        out, self.backlog = self.backlog, []
+        return out
 
     def _safe_poll(self):
         """서버의 안전 모드 (장치 토큰으로 summary 조회) - 1초마다."""
@@ -267,7 +330,11 @@ class Service:
                 req = urllib.request.Request(f"{self.url}/api/v1/sites/{self.secrets['SITE_ID']}/summary",
                                              headers={"Authorization": f"Bearer {self.secrets['DEVICE_TOKEN']}"})
                 import json
-                self.rtu.set_safe_mode(bool(json.loads(urllib.request.urlopen(req, timeout=5).read())["safe_mode"]))
+                s = json.loads(urllib.request.urlopen(req, timeout=2).read())
+                self.rtu.set_safe_mode(bool(s["safe_mode"]))
+                if s.get("sensor_isolate"):
+                    self.rtu.isolate_sensor()
+                self.last_hb = time.monotonic()
             except (urllib.error.URLError, OSError, KeyError, ValueError):
                 pass                                              # 서버가 안 보여도 제어는 계속된다 (마지막 안전 모드 상태 유지)
             time.sleep(1.0)

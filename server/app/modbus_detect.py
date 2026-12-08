@@ -188,6 +188,61 @@ def mass_balance(events: list[dict], now: float) -> list[dict]:
             for rtu, (res, exp, act) in latest.items()]
 
 
+# 공정 이상(물질수지 · 모델)은 '상태'라서 10분 중복 제거가 다음 사고를 가렸다: 센서 위조(S1) 뒤 몇 분 안에 생긴 센서 고장(F1)이
+# 같은 창 키 "rtu X" 에 묻힘 (12-08 2차 설계 중 발견). 센서 쪽이 이미 RTU 별 60초에 한 번만 보내므로 서버도 60초로 맞춘다.
+# 결과: 이상이 계속되면 1분마다 다시 탐지 · 대응(안전 모드 TTL 연장, 조작반 확인 뒤에도 남아 있으면 다시 격리).
+PROCESS_DEDUPE_S = 60
+MODEL_RE = re.compile(r"res=(-?\d+) pred=(-?\d+) act=(-?\d+) rtu=(\S+)")
+BAD_RE = re.compile(r"(\S+) ip=(\S+)")
+REJ_RE = re.compile(r"(LEVEL_\w+) (-?\d+) by (\S+)")
+
+
+def model_mismatch(events: list[dict], now: float) -> list[dict]:
+    """예측 모델 불일치 (PROC_MODEL, 2026-12-08 2차): 펌프 · 밸브 상태로 예측한 수위 변화와 측정 수위가 다르다.
+    유량계를 쓰지 않으므로 RTU 가 수위 · 유량을 서로 맞게 함께 속여도 잡는다. 정상 범위 안의 위조(임계치 우회)가 대상."""
+    latest: dict[str, tuple[int, int, int]] = {}
+    for e in events:
+        if e.get("type") != "PROC_MODEL" or now - event_time(e) > LOOKBACK_S:
+            continue
+        m = MODEL_RE.search(str(e.get("detail", "")))
+        if m:
+            latest[m.group(4)] = (int(m.group(1)), int(m.group(2)), int(m.group(3)))
+    return [{"kind": "PROCESS_MODEL_MISMATCH", "window": f"rtu {rtu}", "rtu": rtu, "count": abs(res),
+             "detail": f"모델 예측 불일치: {rtu} 측정 변화 {act}cm, 펌프 · 밸브로 예측한 변화 {pred}cm (차 {res}cm) - 센서 위조 · 고장 의심"}
+            for rtu, (res, pred, act) in latest.items()]
+
+
+def command_injections(events: list[dict], now: float) -> list[dict]:
+    """명령 주입 (2차): 형식이 잘못된 Modbus 요청(네트워크 센서 MB_BAD) 또는 장치가 범위 밖이라 거부한 설정값(RTU 의 CFG_REJECT).
+    정상 SCADA 는 둘 다 만들지 않는다. 출발지 하나당 하나로 묶는다."""
+    latest: dict[str, str] = {}
+    for e in events:
+        t = e.get("type")
+        if t not in ("MB_BAD", "CFG_REJECT") or now - event_time(e) > LOOKBACK_S:
+            continue
+        d = str(e.get("detail", ""))
+        if t == "MB_BAD" and (m := BAD_RE.search(d)):
+            latest[m.group(2)] = f"형식 위반 Modbus 요청({m.group(1)})"
+        elif t == "CFG_REJECT" and (m := REJ_RE.search(d)):
+            latest[m.group(3)] = f"범위 밖 설정값 {m.group(1)}={m.group(2)} (장치가 거부)"
+    return [{"kind": "MODBUS_INJECTION", "window": f"ip {ip}", "src_ip": ip,
+             "detail": f"명령 주입 시도: {ip} - {why}"} for ip, why in latest.items()]
+
+
+def comm_losses(events: list[dict], now: float) -> list[dict]:
+    """RTU 가 서버 heartbeat 를 잃고 독립 안전 제어로 전환했다 (COMM_LOSS, 2차). 끊긴 동안은 보고가 못 오므로 복구 뒤 큐에서 도착한다."""
+    out: dict[str, dict] = {}
+    for e in events:
+        if e.get("type") != "COMM_LOSS" or now - event_time(e) > LOOKBACK_S:
+            continue
+        dev = str(e.get("device_id", "rtu"))
+        out[dev] = {"kind": "RTU_COMM_LOSS", "window": f"dev {dev}", "detail": f"통신 단절: {dev} 독립 안전 제어 전환 ({e.get('detail', '')})"}
+    return list(out.values())
+
+
+SP_MAX_CM = 195                                                  # RTU 설정값 허용 범위 상한 (testbed/rtu_emulator SP_MAX, 펌웨어와 같음)
+
+
 def setpoint_risk_cm() -> int:
     """수위 상한 설정값이 이 값 이상이면 위험 (기본 185 = 넘침 보호 HH 190 의 5cm 아래). 환경변수 SP_RISK_CM."""
     return int(os.environ.get("SP_RISK_CM", "185"))
@@ -204,7 +259,7 @@ def setpoint_risks(events: list[dict], now: float, limit: int | None = None) -> 
         m = MB_RE.search(str(e.get("detail", "")))
         if not m or m.group(5) or int(m.group(1)) not in (6, 16) or m.group(2) != "0" or not m.group(3).isdigit():
             continue
-        if int(m.group(3)) >= limit:
+        if limit <= int(m.group(3)) <= SP_MAX_CM:                # 장치 허용 범위(최대 195) 밖은 장치가 거부한다 - 그것은 명령 주입(MODBUS_INJECTION)
             latest[m.group(4)] = int(m.group(3))
     return [{"kind": "MODBUS_SETPOINT_RISK", "window": f"ip {ip}", "src_ip": ip, "count": v,
              "detail": f"위험한 설정값: {ip} 가 수위 상한을 {v}cm 로 (기준 {limit}cm 이상 = 넘침 보호 여유 없음)"} for ip, v in latest.items()]

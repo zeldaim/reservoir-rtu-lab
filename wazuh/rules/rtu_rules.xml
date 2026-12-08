@@ -140,6 +140,27 @@
     <description>RTU-020 넘침 보호 바로 아래 설정값 (MODBUS_SETPOINT_RISK)</description>
     <group>rtu_server,</group>
   </rule>
+  <rule id="100120" level="12">
+    <decoded_as>json</decoded_as>
+    <field name="source" type="pcre2">(?-i)^rtu-server$</field>
+    <field name="kind" type="pcre2">(?-i)^PROCESS_MODEL_MISMATCH$</field>
+    <description>RTU-021 모델 예측 불일치 (펌프 · 밸브 → 수위) (PROCESS_MODEL_MISMATCH)</description>
+    <group>rtu_server,</group>
+  </rule>
+  <rule id="100121" level="12">
+    <decoded_as>json</decoded_as>
+    <field name="source" type="pcre2">(?-i)^rtu-server$</field>
+    <field name="kind" type="pcre2">(?-i)^MODBUS_INJECTION$</field>
+    <description>RTU-022 Modbus 명령 주입 (형식 위반 · 범위 밖 값) (MODBUS_INJECTION)</description>
+    <group>rtu_server,</group>
+  </rule>
+  <rule id="100122" level="9">
+    <decoded_as>json</decoded_as>
+    <field name="source" type="pcre2">(?-i)^rtu-server$</field>
+    <field name="kind" type="pcre2">(?-i)^RTU_COMM_LOSS$</field>
+    <description>RTU-023 통신 단절 - RTU 독립 안전 제어 전환 (RTU_COMM_LOSS)</description>
+    <group>rtu_server,</group>
+  </rule>
   <rule id="100126" level="8">
     <decoded_as>json</decoded_as>
     <field name="source" type="pcre2">(?-i)^ot-ids$</field>
@@ -236,6 +257,20 @@
     <field name="source" type="pcre2">(?-i)^ot-ids$</field>
     <field name="type" type="pcre2">(?-i)^PROC_BALANCE$</field>
     <description>RTU 네트워크 센서: 네트워크 센서: 수위 변화가 유입 - 유출 유량과 맞지 않음 (센서 고장 · 위조) (PROC_BALANCE) T0856</description>
+    <group>rtu_sensor,</group>
+  </rule>
+  <rule id="100140" level="11">
+    <decoded_as>json</decoded_as>
+    <field name="source" type="pcre2">(?-i)^ot-ids$</field>
+    <field name="type" type="pcre2">(?-i)^PROC_MODEL$</field>
+    <description>RTU 네트워크 센서: 네트워크 센서: 펌프 · 밸브 상태로 예측한 수위 변화와 측정 수위가 다름 (유량계와 독립 - 센서 위조) (PROC_MODEL) T0856</description>
+    <group>rtu_sensor,</group>
+  </rule>
+  <rule id="100141" level="10">
+    <decoded_as>json</decoded_as>
+    <field name="source" type="pcre2">(?-i)^ot-ids$</field>
+    <field name="type" type="pcre2">(?-i)^MB_BAD$</field>
+    <description>RTU 네트워크 센서: 네트워크 센서: 형식이 잘못된 Modbus 요청 (프로토콜 번호 · MBAP 길이 · 표준 밖 함수 코드) (MB_BAD) T0855</description>
     <group>rtu_sensor,</group>
   </rule>
 </group>
