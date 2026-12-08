@@ -9,6 +9,7 @@
 
 레지스터 지도 (단위 번호 1, 주소 0부터):
   입력 레지스터 FC04  0 수위 cm · 1 모터 온도 ×10 · 2 상태 비트(1=수동 · 2=인터록 · 4=센서 의심 · 8=안전 모드)
+                      3 유입 유량 ×10 (0.1 L/s) · 4 유출 유량 ×10 (밸브 + 수요). 2026-12-08 물리 모델 physics.py
   코일 FC01/05/15     0 밸브 · 1 펌프 · 2 수동 모드   (자동일 때는 실제 상태를 보여 주고, 수동 모드에서는 명령이다)
   홀딩 레지스터 FC03/06/16  0 수위 상한(밸브 열고 펌프 끔) · 1 수위 하한(펌프 켬) - 설정값. 범위 밖 값은 거부하고 되돌린다
 의도적 취약점 (공격 시나리오용): Modbus 에는 인증이 없어서, 닿기만 하면 누구나 수동 모드 · 밸브 · 펌프 · 설정값을 바꿀 수 있다.
@@ -39,10 +40,14 @@ from pymodbus.datastore import ModbusSequentialDataBlock, ModbusServerContext, M
 
 import gateway as gw_mod  # noqa: E402  (Modbus 서버 · 보고 전송 재사용)
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import physics  # noqa: E402  (탱크 물질수지)
+
 SP_MIN, SP_MAX = 20, 195                 # 설정값 허용 범위 (cm) - 밖이면 RTU 가 거부한다
 MB_RX_MIN_S = 2.0                        # 쓰기 수신 보고 간격 (출발지별)
 STATE_EVERY_MS = 30000                   # 판단 상태(CONTROL) 보고 주기 (시뮬레이션 시간). 서버가 RTU 상태를 알아야 SCADA 값과 비교할 수 있다
 DEFAULT_SP = (FWC.LEVEL_HIGH, FWC.LEVEL_LOW)
+FAULTS = ("level_stuck",)                # 주입할 수 있는 센서 고장 (장애 시나리오 F1). 파일 RTU_FAULT_FILE 에 이름을 쓰면 켜진다
 
 
 class Cfg:
@@ -61,6 +66,9 @@ class RtuEmulator:
         self.cfg = cfg
         self.report = report or (lambda etype, detail: None)     # 서버로 보낼 사건 (종류, 상세)
         self.level, self.motor = float(level0), float(motor0)
+        self.tank = physics.Tank(cfg.TANK_CM, level0)            # level = 참 수위 (탱크 모델)
+        self.fault: str | None = None                             # 센서 고장 (None = 정상)
+        self.sensed = float(level0)                               # 센서가 보는 수위 - 레지스터와 판단 로직은 이것을 쓴다
         self.valve = self.pump = False                            # 실제 액추에이터 상태
         self.manual = False
         self.safe_mode = False
@@ -92,6 +100,7 @@ class RtuEmulator:
         p = self.process
         w = bool(self.slave.getValues(1, 1, 1)[0]) if self.manual else want
         # 로컬 인터록 · 넘침 보호 · 센서 위조 래치는 수동 모드에서도 이긴다 - Modbus 로는 못 푼다
+        # 넘침 보호는 수위 센서와 따로 있는 고수위 스위치(플로트)로 본다 - 그래서 참 수위를 쓴다 (센서가 고장 나도 넘치지 않게)
         return w and not p.interlock and p.suspect is None and self.level < self.cfg.LEVEL_HH
 
     # ── 레지스터 ↔ 설정 ──
@@ -117,7 +126,8 @@ class RtuEmulator:
     def _sync_out(self):
         p = self.process
         bits = (1 if self.manual else 0) | (2 if p.interlock else 0) | (4 if p.suspect else 0) | (8 if self.safe_mode else 0)
-        self.slave.setValues(4, 0, [int(round(self.level)), int(round(self.motor * 10)), bits])
+        self.slave.setValues(4, 0, [int(round(self.sensed)), int(round(self.motor * 10)), bits,
+                                    int(round(self.tank.q_in * 10)), int(round(self.tank.q_out * 10))])
         if not self.manual:                                      # 자동일 때 코일은 실제 상태
             self.slave.setValues(1, 0, [int(self.valve), int(self.pump)])
         self.slave.setValues(1, 2, [int(self.manual)])
@@ -142,16 +152,32 @@ class RtuEmulator:
         if self.field is not None:
             self.field.tick(dt_s)
         self._sync_in()
-        # 물리: 펌프 +2.0 cm/s · 밸브 -1.5 cm/s · 기본 소비 -0.2 cm/s. 모터는 펌프가 돌면 55도 쪽으로 데워지고 아니면 25도 쪽으로 식는다 (정상 운전에서는 인터록 70도에 안 닿는다)
-        d = (2.0 if self.pump else 0.0) - (1.5 if self.valve else 0.0) - 0.2
-        self.level = max(0.0, min(float(self.cfg.TANK_CM), self.level + d * dt_s))
+        # 물리 (12-08): 물질수지 physics.py - 펌프 곡선 · 토리첼리 유출 · 하루 주기 수요 (예전: 펌프 +2.0 · 밸브 -1.5 · 소비 -0.2 cm/s 고정)
+        self.tank.level = self.level                              # 밖에서 level 을 바꿨으면(시험) 그 값에서 이어 간다
+        self.level = self.tank.step(dt_s, self.pump, self.valve)
+        if self.fault != "level_stuck":                           # 고장 '수위 고정': 센서 값이 마지막 값에 멈춘다 (참 수위는 계속 변한다)
+            self.sensed = self.level
         self.motor += ((55.0 if self.pump else 25.0) - self.motor) * min(1.0, dt_s / 60.0)     # 1차 지연: 펌프가 돌면 55도 쪽으로, 멈추면 25도 쪽으로 (시정수 60초)
-        self.process.step(max(0, self.cfg.TANK_CM - int(self.level)), self.motor, now_ms)
+        self.process.step(max(0, self.cfg.TANK_CM - int(self.sensed)), self.motor, now_ms)
         if self._state_at is None or now_ms - self._state_at >= STATE_EVERY_MS:      # 부팅 직후 한 번 + 주기적으로: "로직이 판단한" 밸브 · 펌프 상태
             self._state_at = now_ms                                                    # (수동 명령으로 실제 상태가 달라지면 이것과 어긋난다 = 불일치 탐지의 기준)
             p = self.process
-            self.report("CONTROL", f"L{int(self.level)} valve {'open' if p.valve_open else 'shut'} pump {'on' if p.pump_on else 'off'}")
+            self.report("CONTROL", f"L{int(self.sensed)} valve {'open' if p.valve_open else 'shut'} pump {'on' if p.pump_on else 'off'}")
         self._sync_out()
+
+    def panel_ack(self) -> None:
+        """현장 조작반에서 운전원이 PIN 으로 확인 - 센서 의심 래치를 푼다 (펌웨어 logic.operator_ack 그대로).
+        Modbus 로는 부를 수 없다: 원격 공격자가 래치를 풀 수 있으면 래치의 의미가 없다. 테스트베드에서는 RTU 컨테이너 안 파일(RTU_ACK_FILE)."""
+        self.process.operator_ack(self.now_ms)
+
+    def set_fault(self, name: str | None) -> None:
+        """센서 고장 켜기 · 끄기 (장애 시나리오). 바뀔 때 사건으로 남긴다 - 실제 장치는 고장을 모르므로 이 사건은 시험용 표시다."""
+        name = name if name in FAULTS else None
+        if name != self.fault:
+            self.fault = name
+            if name is None:
+                self.sensed = self.level
+            self.report("FAULT_SIM", f"{name or 'cleared'}"[:31])
 
     def rx(self, ip: str, text: str, ok: bool):
         """Modbus 쓰기 수신 기록 (출발지별 2초에 한 건)."""
@@ -208,8 +234,17 @@ class Service:
     def _loop(self):
         last = time.monotonic()
         t0 = last
+        fault_file = Path(os.environ.get("RTU_FAULT_FILE", "/tmp/rtu_fault"))
+        ack_file = Path(os.environ.get("RTU_ACK_FILE", "/tmp/rtu_ack"))
         while not self.stop.is_set():
             time.sleep(0.2)
+            try:                                                  # 장애 주입: 시나리오 실행기가 컨테이너 안 파일에 고장 이름을 쓴다
+                self.rtu.set_fault(fault_file.read_text().strip() or None)
+            except OSError:
+                self.rtu.set_fault(None)
+            if ack_file.exists():                                 # 현장 조작반 확인 (한 번 쓰고 지운다)
+                ack_file.unlink(missing_ok=True)
+                self.rtu.panel_ack()
             now = time.monotonic()
             dt = (now - last) * self.scale
             last = now

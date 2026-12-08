@@ -68,3 +68,35 @@ def test_report_names_new_detection_kinds_correctly_instead_of_brute_force():
         r = report.rules_report(evs)
         assert title_part in r["title"] and "무차별" not in r["title"] and r["risk_level"] == "high", typ
         assert report.risk_floor(evs) == "high"                      # AI 가 낮춰 답해도 이 밑으로는 못 내려간다
+
+
+# ── 2026-12-08: 비정상 폴링 · 통신 품질 · 물질수지 · 설정값 위험 ──
+def test_unknown_poller_from_sensor_event_notifies_only():
+    out = modbus_detect.unknown_pollers([ev("NET_POLL", "fc4 ip=192.168.30.10 dst=192.168.10.10", NOW - 3)], NOW)
+    assert [(d["kind"], d["src_ip"], d["dst"]) for d in out] == [("MODBUS_UNKNOWN_POLLER", "192.168.30.10", "192.168.10.10")]
+    assert [a["action"] for a in respond.plan(out[0])] == ["NOTIFY"]
+
+
+def test_comm_degraded_separates_delay_and_loss_windows():
+    evs = [ev("MB_RESP_SLOW", "ms=812 rtu=192.168.10.10", NOW - 9), ev("MB_RESP_SLOW", "ms=1400 rtu=192.168.10.10", NOW - 5),
+           ev("MB_NO_RESP", "n=3 rtu=192.168.10.10", NOW - 1)]
+    out = {d["window"]: d for d in modbus_detect.comm_degraded(evs, NOW)}
+    assert out["rtu 192.168.10.10 slow"]["count"] == 1400 and "지연" in out["rtu 192.168.10.10 slow"]["detail"]
+    assert out["rtu 192.168.10.10 loss"]["count"] == 3 and "단절" in out["rtu 192.168.10.10 loss"]["detail"]
+    assert modbus_detect.comm_degraded([ev("MB_NO_RESP", "n=3 rtu=x", NOW - 99999)], NOW) == []
+
+
+def test_mass_balance_violation_from_sensor():
+    out = modbus_detect.mass_balance([ev("PROC_BALANCE", "res=-22 exp=23 act=1 rtu=192.168.10.10", NOW - 2)], NOW)
+    assert out[0]["kind"] == "PROCESS_MASS_BALANCE" and out[0]["count"] == 22 and "23cm" in out[0]["detail"]
+
+
+def test_setpoint_risk_catches_in_range_high_limit_even_from_allowed_source():
+    evs = [ev("MB_WRITE", "fc6 a0 v189 ip=192.168.20.20", NOW - 4),          # 허용된 SCADA 콘솔, 장치 허용 범위(20~195) 안
+           ev("MB_WRITE", "fc6 a0 v170 ip=192.168.20.20", NOW - 3),          # 기본값 - 정상
+           ev("MB_WRITE", "fc6 a1 v189 ip=192.168.20.21", NOW - 3),          # 하한 레지스터 - 이 규칙 아님
+           ev("MB_WRITE", "fc6 a0 v190 ip=192.168.30.10 denied", NOW - 2),   # 거부된 쓰기 - 뺀다
+           ev("MB_WRITE", "fc5 a0 v1 ip=192.168.20.22", NOW - 2)]            # 코일 - 이 규칙 아님
+    out = modbus_detect.setpoint_risks(evs, NOW, 185)
+    assert [(d["src_ip"], d["count"]) for d in out] == [("192.168.20.20", 189)]
+    assert [a["action"] for a in respond.plan(out[0])] == ["NOTIFY"]

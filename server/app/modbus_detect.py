@@ -137,6 +137,79 @@ def offhours_writes(events: list[dict], now: float, allowed: set[str] | None = N
             for ip, w in latest.items()]
 
 
+# ── 2026-12-08: 비정상 폴링 · 통신 품질 · 공정(물질수지) · 설정값 위험 (testbed/router/ids.py 의 새 사건) ──
+POLL_RE = re.compile(r"fc(\d+) ip=(\S+) dst=(\S+)")
+COMM_RE = re.compile(r"(?:ms|n)=(\d+) rtu=(\S+)")
+BAL_RE = re.compile(r"res=(-?\d+) exp=(-?\d+) act=(-?\d+) rtu=(\S+)")
+
+
+def unknown_pollers(events: list[dict], now: float) -> list[dict]:
+    """허용 목록 밖 출발지가 RTU 를 읽는다 (NET_POLL). 쓰기 없는 정찰 · 몰래 감시. 읽기는 막지 않고 알린다 - 감시 장비를 잘못 막으면 운전이 눈을 잃는다."""
+    latest: dict[str, tuple[str, str]] = {}
+    for e in events:
+        if e.get("type") != "NET_POLL" or now - event_time(e) > LOOKBACK_S:
+            continue
+        m = POLL_RE.search(str(e.get("detail", "")))
+        if m:
+            latest[m.group(2)] = (m.group(1), m.group(3))
+    return [{"kind": "MODBUS_UNKNOWN_POLLER", "window": f"ip {ip}", "src_ip": ip, "dst": dst,
+             "detail": f"허용 목록 밖 Modbus 읽기: {ip} → {dst} (fc{fc}) - 정찰 · 무단 감시 의심"} for ip, (fc, dst) in latest.items()]
+
+
+def comm_degraded(events: list[dict], now: float) -> list[dict]:
+    """SCADA ↔ RTU 응답 지연(MB_RESP_SLOW) · 무응답(MB_NO_RESP). 장애와 공격(서비스 방해) 둘 다 원인이 될 수 있어 알림만 한다.
+    RTU 는 서버 · SCADA 없이도 자체 제어를 계속한다 - 운전원이 알아야 할 것은 '지금 화면 값이 늦거나 멈췄다'는 것."""
+    worst: dict[tuple[str, str], int] = {}
+    for e in events:
+        t = e.get("type")
+        if t not in ("MB_RESP_SLOW", "MB_NO_RESP") or now - event_time(e) > LOOKBACK_S:
+            continue
+        m = COMM_RE.search(str(e.get("detail", "")))
+        if m:
+            key = (m.group(2), "slow" if t == "MB_RESP_SLOW" else "loss")
+            worst[key] = max(worst.get(key, 0), int(m.group(1)))
+    return [{"kind": "COMM_DEGRADED", "window": f"rtu {rtu} {how}", "rtu": rtu, "count": v,
+             "detail": (f"통신 지연: {rtu} 응답 {v}ms (기준 500ms)" if how == "slow" else f"통신 단절: {rtu} 요청 {v}건 무응답 (3초)")}
+            for (rtu, how), v in worst.items()]
+
+
+def mass_balance(events: list[dict], now: float) -> list[dict]:
+    """수위 변화가 유입 - 유출 유량으로 설명되지 않는다 (PROC_BALANCE). 수위 센서 고장 · 위조 또는 유량계 고장 · 누수.
+    고장과 공격을 이 신호만으로는 구분 못 해서 알림 + 현장 점검으로 넘긴다."""
+    latest: dict[str, tuple[int, int, int]] = {}
+    for e in events:
+        if e.get("type") != "PROC_BALANCE" or now - event_time(e) > LOOKBACK_S:
+            continue
+        m = BAL_RE.search(str(e.get("detail", "")))
+        if m:
+            latest[m.group(4)] = (int(m.group(1)), int(m.group(2)), int(m.group(3)))
+    return [{"kind": "PROCESS_MASS_BALANCE", "window": f"rtu {rtu}", "rtu": rtu, "count": abs(res),
+             "detail": f"물질수지 위반: {rtu} 수위 변화 {act}cm, 유량으로 계산한 변화 {exp}cm (차 {res}cm) - 센서 고장 · 위조 의심"}
+            for rtu, (res, exp, act) in latest.items()]
+
+
+def setpoint_risk_cm() -> int:
+    """수위 상한 설정값이 이 값 이상이면 위험 (기본 185 = 넘침 보호 HH 190 의 5cm 아래). 환경변수 SP_RISK_CM."""
+    return int(os.environ.get("SP_RISK_CM", "185"))
+
+
+def setpoint_risks(events: list[dict], now: float, limit: int | None = None) -> list[dict]:
+    """수위 상한(홀딩 레지스터 0)을 넘침 보호 바로 아래로 올리는 쓰기 - '허용 범위 안'이라 장치는 받아들이지만 안전 여유를 없앤다
+    (임계치 우회). 출발지가 허용 목록 안이어도 잡는다. 거부된 쓰기(denied)는 뺀다."""
+    limit = setpoint_risk_cm() if limit is None else limit
+    latest: dict[str, int] = {}
+    for e in events:
+        if e.get("type") != "MB_WRITE" or now - event_time(e) > LOOKBACK_S:
+            continue
+        m = MB_RE.search(str(e.get("detail", "")))
+        if not m or m.group(5) or int(m.group(1)) not in (6, 16) or m.group(2) != "0" or not m.group(3).isdigit():
+            continue
+        if int(m.group(3)) >= limit:
+            latest[m.group(4)] = int(m.group(3))
+    return [{"kind": "MODBUS_SETPOINT_RISK", "window": f"ip {ip}", "src_ip": ip, "count": v,
+             "detail": f"위험한 설정값: {ip} 가 수위 상한을 {v}cm 로 (기준 {limit}cm 이상 = 넘침 보호 여유 없음)"} for ip, v in latest.items()]
+
+
 LAT_RE = re.compile(r"ip=(\S+) dst=(\S+)")
 
 

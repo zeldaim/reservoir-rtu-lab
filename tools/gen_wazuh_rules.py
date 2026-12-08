@@ -56,7 +56,10 @@ def build(catalog: dict) -> tuple[str, str]:
                 '  </rule>']
         samples.append({"expect_rule": rid, "log": {"ts": SAMPLE_TS, "source": "rtu-server", "site_id": "site-a",
                                                       "kind": r["kind"], "window": "sample", "detail": "sample"}})
-    sensor_base = base + len(rules) + 10                       # 서버 룰과 번호 구간을 띄운다
+    # 센서 룰 번호는 고정 (catalog 의 wazuh_sensor_id_base). 예전에는 '서버 룰 수 + 10' 이라 서버 룰을 추가하면
+    # 기존 센서 룰 번호가 전부 밀렸다 - Wazuh 쪽 알림 · 대시보드가 번호로 참조하면 깨진다 (2026-12-08 수정)
+    sensor_base = int(catalog.get("wazuh_sensor_id_base", base + len(rules) + 10))
+    assert base + len(rules) <= sensor_base, f"서버 룰 {len(rules)}개가 센서 룰 번호 {sensor_base} 와 겹친다 - wazuh_sensor_id_base 를 옮길 것"
     for j, s in enumerate(sensors):
         rid = sensor_base + j
         xml += [f'  <rule id="{rid}" level="{s["wazuh_level"]}">',

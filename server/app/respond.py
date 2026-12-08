@@ -59,6 +59,18 @@ def plan(det: dict) -> list[dict]:
     if kind == "MODBUS_OFFHOURS":         # 3.26 - 허용된 출발지라 차단하지 않는다 (탈취 여부를 사람이 확인)
         return [{"action": "NOTIFY", "target": "operator", "ttl": 0,
                  "detail": f"{det.get('detail', kind)} → 운전원 확인 필요 (허용된 출발지라 자동 차단하지 않음)"}]
+    if kind == "MODBUS_UNKNOWN_POLLER":   # 12-08 - 읽기는 막지 않는다 (감시 장비를 잘못 막으면 운전이 눈을 잃는다)
+        return [{"action": "NOTIFY", "target": "operator", "ttl": 0,
+                 "detail": f"{det.get('detail', kind)} → 운전원 알림 (출발지 확인 뒤 필요하면 수동 차단)"}]
+    if kind == "COMM_DEGRADED":           # 12-08 - 장애 · 공격 구분 불가. RTU 는 자체 제어를 계속한다
+        return [{"action": "NOTIFY", "target": "operator", "ttl": 0,
+                 "detail": f"{det.get('detail', kind)} → 운전원 알림 (SCADA 값이 늦거나 멈춤 - RTU 자체 제어는 계속, 현장 확인)"}]
+    if kind == "PROCESS_MASS_BALANCE":    # 12-08 - 센서를 못 믿지만 고장일 수 있어 자동으로 막지 않는다
+        return [{"action": "NOTIFY", "target": "operator", "ttl": 0,
+                 "detail": f"{det.get('detail', kind)} → 수위 센서 · 유량계 현장 점검 (넘침은 별도 고수위 스위치가 막는다)"}]
+    if kind == "MODBUS_SETPOINT_RISK":    # 12-08 - 허용된 출발지일 수 있어 차단 대신 알림 (되돌리기는 운전원)
+        return [{"action": "NOTIFY", "target": "operator", "ttl": 0,
+                 "detail": f"{det.get('detail', kind)} → 운전원이 설정값을 기본값으로 되돌리고 출발지 확인"}]
     if kind in ("MODBUS_RECON", "MODBUS_FLOOD"):
         return [{"action": "NOTIFY", "target": "operator", "ttl": 0,
                  "detail": f"{det.get('detail', kind)} → 운전원 알림 (읽기는 막지 않는다 - 감시 계속)"}]
