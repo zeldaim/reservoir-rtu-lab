@@ -8,7 +8,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 OUT = Path(__file__).resolve().parents[1] / "docs" / "img" / "topology.svg"
-W, H = 1500, 1965
+W, H = 1500, 2195
 C = {"ok": "#1a7f37", "bad": "#cf222e", "off": "#8c959f", "ink": "#1f2328", "zone": "#f6f8fa", "zoneb": "#d0d7de"}
 
 parts: list[str] = []
@@ -164,9 +164,18 @@ box(965, 1705, 490, 82, "OPNsense 26.7 VM", ["IT 10.20.0.1 · OT 10.10.0.1 · DM
 box(965, 1810, 490, 100, "probe VM (Alpine) 로 실측", ["규칙 전 양성 대조: IT→OT 3건이 열려 있었음", "규칙 후 10경로 10/10 일치 (허용 4 · 차단 6)", "한계: 구역당 IP 여러 개를 probe 한 대에 단 시험"])
 arrow([(1210, 1787), (1210, 1810)], "", "ok", both=True)
 
+# ⑫ 도커 테스트베드 (Virtual OT) - 탐지 층 · 장애/공격 런북 (2026-12-08 추가: 문서 3.57 · docs/런북_장애_공격.md). 자세한 그림 = topology_testbed.svg
+zone(20, 1960, 1460, 190, "⑫ 도커 테스트베드 otlab (IT · OT · 공격망 3개 + 라우터 — 한 PC 안, 실제 설비 아님) · 장애/공격 런북 15/15")
+box(45, 2000, 255, 120, "SCADA 콘솔 .20.20 · 서버 .20.10", ["1초마다 Modbus 폴링 (--poll-s 1)", "서버 규칙 RTU-001~020", "새 4개는 알림만"])
+box(370, 2000, 330, 120, "라우터: nftables + 패킷 센서", ["폴링 출발지 · 속도 · 응답 지연/무응답", "물질수지 (FC04 응답의 수위 ↔ 유량)", "events.json → Wazuh 룰 · modbus.pcap"])
+box(770, 2000, 310, 120, "RTU 에뮬레이터 .10.10", ["펌웨어 logic.py + 탱크 물질수지 모델", "Modbus TCP 인증 없음 (의도된 취약점)", "센서 고정 고장 · 조작반 확인"])
+box(1105, 2000, 350, 120, "시나리오 (자동: 재현 → 탐지 → 복구)", ["P 비정상 폴링 0.01초 · T 임계치 우회 0.02초", "F1 센서 고정 2.1초 · F2 지연 1.1 / 단절 5.2초", "자세한 그림: docs/img/topology_testbed.png"])
+arrow([(300, 2060), (370, 2060)], "Modbus", "bad", both=True)
+arrow([(700, 2060), (770, 2060)], "평문", "bad", both=True)
+
 # 제목 · 범례 · 정직한 표시
 header = (f'<text x="20" y="34" font-size="22" font-weight="800" fill="{C["ink"]}">무인 배수지 RTU 보안 관제 — 인프라 토폴로지</text>'
-          f'<text x="20" y="56" font-size="13" fill="#57606a">실제로 만들고 실행해 본 구성만 그림. 모든 구간이 이 PC 안(127.0.0.1)이거나 Wokwi 시뮬레이터 — 실제 시설 아님. 2026-12-08 갱신 (⑩ 쿠버네티스 마이크로서비스 · ⑪ OPNsense 실측 · Slack 알림 · 장치 전송 상태)</text>')
+          f'<text x="20" y="56" font-size="13" fill="#57606a">실제로 만들고 실행해 본 구성만 그림. 모든 구간이 이 PC 안(127.0.0.1)이거나 Wokwi 시뮬레이터 — 실제 시설 아님. 2026-12-08 갱신 (⑩ 쿠버네티스 · ⑪ OPNsense 실측 · ⑫ 도커 테스트베드 탐지 층 · Slack 알림 · 장치 전송 상태)</text>')
 legend = (f'<g transform="translate(20,{H - 14})"><line x1="0" y1="-4" x2="40" y2="-4" stroke="{C["ok"]}" stroke-width="2.2"/><text x="48" y="0" font-size="12" fill="#57606a">인증 · 서명 있음</text>'
           f'<line x1="170" y1="-4" x2="210" y2="-4" stroke="{C["bad"]}" stroke-width="2.2" stroke-dasharray="8 6"/><text x="218" y="0" font-size="12" fill="#57606a">인증 없음 (공격 표면)</text>'
           f'<line x1="370" y1="-4" x2="410" y2="-4" stroke="{C["off"]}" stroke-width="2.2" stroke-dasharray="8 6"/><text x="418" y="0" font-size="12" fill="#57606a">미연결 · 미구현</text></g>')

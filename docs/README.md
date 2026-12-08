@@ -1,0 +1,67 @@
+# 문서 안내 (docs/)
+
+무엇을 알고 싶은지에 따라 고르면 된다. 가장 자세한 원본은 **개발 문서**이고, 나머지는 목적별로 그 일부를 묶거나 측정 결과를 모은 것이다.
+모든 값은 시뮬레이터 · 도커 · 합성 데이터이며 실제 시설이 아니다. (2026-12-08 정리)
+
+## 처음 보는 사람
+
+| 문서 | 내용 |
+|---|---|
+| [../README.md](../README.md) | 프로젝트 한 장 요약 · 단계별 진행표 · 정직한 한계 |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | 구조와 신뢰 경계, 토폴로지 그림 전부 |
+| [RESULTS.md](RESULTS.md) | 결과 요약 (짧음) |
+| [STORY.md](STORY.md) | 개발 서사 - 짐작이 틀린 순간들 |
+
+## 설계 · 구현 (원본)
+
+| 문서 | 내용 |
+|---|---|
+| [개발문서_초안.md](개발문서_초안.md) | **원본.** 3.1 ~ 3.57 절마다 목표 · 설계 · 구현 · 시험 · 한계. 최근: 3.56 마이크로서비스, 3.57 테스트베드 물리 · 탐지 · 런북 |
+| [개발문서_필드버스.md](개발문서_필드버스.md) | 필드버스(CAN) · 하드웨어 IDS · C 안전 라이브러리 ([PDF](개발문서_필드버스.pdf)) |
+| [마이크로서비스_분리.md](마이크로서비스_분리.md) | 서버 9개 서비스 · NetworkPolicy · mTLS · Terraform |
+| [망분리_적용_보고서.md](망분리_적용_보고서.md) | 망분리 개념 적용 (OPNsense 실측 포함) |
+| [PLAN_fieldbus.md](PLAN_fieldbus.md) | 필드버스 계획 (작업 전 계획서 - 결과는 필드버스 개발문서) |
+
+## 보안 검증 · 운영
+
+| 문서 | 내용 |
+|---|---|
+| [시나리오_매트릭스.md](시나리오_매트릭스.md) | 위협 모델 · 시나리오 S1~S8 · 증거 표 |
+| [VALIDATION_REPORT.md](VALIDATION_REPORT.md) | 공격별 성공률 · 탐지율 · 차단 지연 · 오탐 측정 |
+| [런북_장애_공격.md](런북_장애_공격.md) | 테스트베드 장애 · 공격 시나리오(P · T · F1 · F2)의 탐지 근거 · 로그 위치 · 복구 절차 |
+| [검증_보고서_동등성.md](검증_보고서_동등성.md) | Python/C 동작 동등성 (공통 벡터 58개) |
+| [트러블슈팅_2026-12-08.md](트러블슈팅_2026-12-08.md) | 장치 → 서버 TLS 전송 문제 기록 |
+
+## 시연 · 제출
+
+| 문서 | 내용 |
+|---|---|
+| [시연_시나리오.md](시연_시나리오.md) | 전체 시연 시나리오 (시간 제한 없음) |
+| [DEMO.md](DEMO.md) | 정상 → 공격 → 탐지 → 차단 → 안전 모드 시연 절차 |
+| [시연영상_대본.md](시연영상_대본.md) | 시연 영상 대본 (약 9분 30초) |
+| [REPLICATE.md](REPLICATE.md) | 재현 방법 |
+| [제출_체크리스트.md](제출_체크리스트.md) | 기말 대체 과제 제출 체크리스트 |
+| [ppt/](ppt/) | 발표 자료 (`build_ppt.js` 로 생성한 `rtu-portfolio.pptx`, PDF 는 git 에 안 넣음) |
+
+## 작업 기록
+
+| 문서 | 내용 |
+|---|---|
+| [고도화_기록.md](고도화_기록.md) | 날짜별 작업 기록 (12-08 저녁: 물리 모델 · 탐지 · 런북) |
+| [고도화_정리.md](고도화_정리.md) | 12-03 ~ 12-04 고도화 요약 |
+
+## 그림 (img/)
+
+| 그림 | 내용 | 생성 |
+|---|---|---|
+| `topology.png` · `topology_core.png` | 전체 인프라 ①~⑫ · 슬라이드용 ①~⑥ | `tools/gen_topology.py` → `tools/make_topology_png.sh` |
+| `topology_k8s.png` | 쿠버네티스 서비스 · 허용 경로 14개 | `tools/gen_topology_extra.py` (gen.py 표에서) |
+| `topology_device_tls.png` | 장치 → 서버 전송 경로 · 12-08 트러블슈팅 | 같음 |
+| `topology_testbed.png` | 도커 테스트베드 탐지 층 · 장애/공격 시나리오 · 측정표 | 같음 (`data/testbed_scenarios.json` 에서) |
+| `topology_hosts.svg` · `topology_zones.svg` · `topology_flows.svg` | 호스트 배치 · 망 구역 · 데이터 흐름 | 손으로 그림 |
+
+PNG 다시 만들기: `python tools/gen_topology.py && python tools/gen_topology_extra.py`, 그다음 `bash tools/make_topology_png.sh` (전체) · `bash tools/make_topology_png.sh topology_testbed 1480 930` 처럼 그림마다.
+
+## 측정 데이터 (data/)
+
+`testbed_scenarios.json`(테스트베드 15단계) · `testbed_sidecar.json` · `testbed_plant.json` · `defense_metrics.json` · `k8s_microservices_netpol.json` · `k8s_netpol.json` · `hai21_eval_*.json`(공개 ICS 데이터셋) · `level_baseline.*` · `kisa_*`(KISA 점검표 대조) · `kernel/`. 시험 로그는 `test_logs/`, 터미널 시연 녹화는 `demo/`.
