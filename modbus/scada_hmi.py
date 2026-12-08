@@ -865,10 +865,23 @@ def main() -> None:
     def sidecar():
         return parse_metrics(urllib.request.urlopen(a.sidecar_metrics, timeout=3).read().decode("utf-8", "replace"))
 
+    last_state: dict = {}
+
     def get_state():
-        with lock:                                           # pymodbus 클라이언트는 한 번에 한 요청
-            return build_state(read, lambda: gw_mod.derive_state(gw_mod.fetch_events(a.server, site, token)),
-                               lambda: gw_mod.fetch_policy(a.server, site, token), det, fetch_sidecar=sidecar if a.sidecar_metrics else None)
+        # pymodbus 클라이언트는 한 번에 한 요청. 다른 읽기가 진행 중이면 기다리지 않고 직전 결과를 준다 (12-08 시연 녹화에서 발견:
+        # 링크가 끊긴 동안 화면 요청이 2초 시간 제한마다 잠금 앞에 줄을 섰다가 복구 순간 한꺼번에 읽어 5초에 81건 →
+        # 라우터 센서가 정상 SCADA 를 MODBUS_FLOOD 로 탐지했다. 탐지는 옳았고 고칠 곳은 SCADA 쪽이었다)
+        if not lock.acquire(blocking=False):
+            if last_state:
+                return last_state["v"]
+            lock.acquire()
+        try:
+            st = build_state(read, lambda: gw_mod.derive_state(gw_mod.fetch_events(a.server, site, token)),
+                             lambda: gw_mod.fetch_policy(a.server, site, token), det, fetch_sidecar=sidecar if a.sidecar_metrics else None)
+            last_state["v"] = st
+            return st
+        finally:
+            lock.release()
     def poll_forever():
         """화면을 아무도 안 열어도 SCADA 는 주기적으로 읽는다. 라우터 센서의 통신 품질 · 물질수지 검사가 이 폴링을 본다 (12-08:
         예전엔 화면 요청 때만 읽어서 테스트베드의 '정상 폴링'이 실제로는 시나리오가 화면을 부를 때뿐이었다)."""
