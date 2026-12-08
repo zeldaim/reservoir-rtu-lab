@@ -38,7 +38,9 @@ def test_modbus_reads_and_other_traffic_are_not_reported():
     assert s.feed(frame("192.168.20.20", "192.168.10.10", 502, mbap(4, 0, 3)), 1.0) == []        # FC04 읽기
     assert s.feed(frame("192.168.20.20", "192.168.10.10", 8000, b"GET / HTTP/1.1\r\n"), 1.0) == []
     assert s.feed(b"\x00" * 60, 1.0) == []                                                          # IPv4 아님 · 쓰레기
-    assert s.feed(frame("192.168.20.20", "192.168.10.10", 502, b"\x00\x01\x00\x01\x00\x02\x01\x05"), 1.0) == []   # 잘린 PDU
+    # 잘린 PDU · 프로토콜 번호 1: 쓰기로는 안 보지만 형식 위반으로는 보고한다 (12-08 2차, 명령 주입 C4 - 예전엔 아무것도 안 보고)
+    assert s.feed(frame("192.168.20.20", "192.168.10.10", 502, b"\x00\x01\x00\x01\x00\x02\x01\x05"), 1.0) == [
+        {"type": "MB_BAD", "detail": "proto ip=192.168.20.20"}]
 
 
 def test_port_scan_reported_once_per_window_with_port_count():
@@ -209,3 +211,68 @@ def test_mass_balance_uses_the_process_time_scale():
     s3 = ids.Sensor(OT, IT, {SCADA_IP}, time_scale=3)
     assert feed_plant(s3, fast, 0, 50) == []
     assert any(e["type"] == "PROC_BALANCE" for e in feed_plant(ids.Sensor(OT, IT, {SCADA_IP}, time_scale=3), [100] * 30, 170, 20))
+
+
+# ── 2026-12-08 2차: 예측 모델 (펌프 · 밸브 상태만으로 수위 예측, 유량계와 독립) ──
+def coil_req(tid, sport=40000):
+    return frame(SCADA_IP, RTU_IP, 502, struct.pack("!HHHBBHH", tid, 0, 6, 1, 1, 0, 3), sport=sport)
+
+
+def coil_resp(tid, valve, pump, sport=40000):
+    pdu = bytes([1, 1, int(valve) | int(pump) << 1])
+    return frame(RTU_IP, SCADA_IP, sport, struct.pack("!HHHB", tid, 0, len(pdu) + 1, 1) + pdu, sport=502)
+
+
+def plant_run(s, samples, t0=100.0):
+    """samples: [(수위, 유입×10, 유출×10, 밸브, 펌프)] 1초 간격 (SCADA 처럼 코일 → 입력 레지스터 순으로 읽는다)."""
+    evs = []
+    for i, (lv, qi, qo, valve, pump) in enumerate(samples):
+        t = t0 + i
+        s.feed(coil_req(2 * i), t)
+        evs += s.feed(coil_resp(2 * i, valve, pump), t + 0.01)
+        s.feed(read_req(SCADA_IP, 2 * i + 1), t + 0.02)
+        evs += s.feed(read_resp(SCADA_IP, 2 * i + 1, [lv, 300, 0, qi, qo]), t + 0.03)
+    return evs
+
+
+def true_plant(n, level, pump, valve, scale=3, seed=5):
+    import physics
+    tk, out = physics.Tank(200, level, seed=seed), []
+    for _ in range(n):
+        out.append((round(tk.level), round(tk.q_in * 10), round(tk.q_out * 10), valve, pump))
+        tk.step(float(scale), pump, valve)
+    return out
+
+
+def test_model_prediction_is_quiet_for_the_real_plant():
+    for pump, valve, lv in [(True, False, 60), (False, True, 160), (False, False, 120), (True, True, 100)]:
+        evs = plant_run(ids.Sensor(OT, IT, {SCADA_IP}, time_scale=3), true_plant(30, lv, pump, valve))
+        assert not any(e["type"] in ("PROC_MODEL", "PROC_BALANCE") for e in evs), (pump, valve, evs)
+
+
+def test_spoofed_level_with_matching_fake_flows_fools_the_balance_but_not_the_model():
+    """RTU 가 수위와 유량을 서로 맞게 함께 위조(재생)하면 물질수지는 통과한다. 코일(펌프 켬)로 예측한 상승과 안 맞아서 모델이 잡는다."""
+    fake = [(120 - i // 3, 0, 11, False, True) for i in range(30)]          # 벽시계 1초에 1/3 cm 하강 = 1.1 L/s x 0.1 x 3배속 (유량도 맞춤), 실제 펌프는 켜짐
+    evs = plant_run(ids.Sensor(OT, IT, {SCADA_IP}, time_scale=3), fake)
+    assert not any(e["type"] == "PROC_BALANCE" for e in evs)
+    model = [e for e in evs if e["type"] == "PROC_MODEL"]
+    assert len(model) == 1 and len(model[0]["detail"]) <= 64
+
+
+def test_model_is_skipped_until_coil_states_are_known():
+    s = ids.Sensor(OT, IT, {SCADA_IP}, time_scale=3)
+    assert not any(e["type"] == "PROC_MODEL" for e in feed_plant(s, [120] * 30, 0, 0))   # 코일을 한 번도 못 봄
+
+
+# ── 2차: 명령 주입 (형식이 잘못된 Modbus) ──
+def test_malformed_modbus_requests_are_reported_and_normal_ones_are_not():
+    s = sensor()
+    good = mbap(6, 0, 170)
+    assert ids.malformed(good) is None and not any(e["type"] == "MB_BAD" for e in s.feed(frame(SCADA_IP, RTU_IP, 502, good), 1.0))
+    bad_proto = good[:2] + b"\x00\x07" + good[4:]
+    bad_len = good[:4] + b"\x00\x40" + good[6:]
+    bad_fc = good[:7] + bytes([90]) + good[8:]
+    got = []
+    for i, p in enumerate((bad_proto, bad_len, bad_fc)):
+        got += [e["detail"] for e in s.feed(frame(ATK_IP, RTU_IP, 502, p, sport=41000 + i), 2.0 + i) if e["type"] == "MB_BAD"]
+    assert got == [f"proto ip={ATK_IP}", f"len ip={ATK_IP}", f"fc90 ip={ATK_IP}"]

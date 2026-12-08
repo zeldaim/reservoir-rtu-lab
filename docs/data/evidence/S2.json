@@ -1,0 +1,148 @@
+{
+ "id": "S2",
+ "name": "비정상 폴링",
+ "passed": true,
+ "attack_start": 1796703315.684,
+ "end": 1796703323.7609763,
+ "before": {
+  "level": 64,
+  "q_in": 0.0,
+  "q_out": 2.4,
+  "valve": false,
+  "pump": false,
+  "manual": false,
+  "suspect": false,
+  "rtu_safe": false
+ },
+ "rtu_local_before": {
+  "ok": true,
+  "level": 64,
+  "motor": 25.6,
+  "bits": 0,
+  "coils": [
+   false,
+   false,
+   false
+  ],
+  "setpoints": [
+   170,
+   50
+  ]
+ },
+ "inputs": [
+  {
+   "t": 1796703315.904627,
+   "actor": "attacker 192.168.30.10",
+   "action": "FC04 read x120 (고속)"
+  }
+ ],
+ "rules": [
+  {
+   "kind": "MODBUS_FLOOD",
+   "catalog": "RTU-005",
+   "wazuh": "100104"
+  },
+  {
+   "kind": "MODBUS_UNKNOWN_POLLER",
+   "catalog": "RTU-017",
+   "wazuh": "100116"
+  },
+  {
+   "sensor_type": "MB_RATE",
+   "wazuh": "100136"
+  },
+  {
+   "sensor_type": "NET_POLL",
+   "wazuh": "100135"
+  }
+ ],
+ "detections": [
+  {
+   "t": 1796703316.1475303,
+   "after_s": 0.46,
+   "kind": "MODBUS_UNKNOWN_POLLER",
+   "rule": "RTU-017",
+   "detail": "허용 목록 밖 Modbus 읽기: 192.168.30.10 → 192.168.10.10 (fc4) - 정찰 · 무단 감시 의심"
+  },
+  {
+   "t": 1796703316.162844,
+   "after_s": 0.48,
+   "kind": "MODBUS_FLOOD",
+   "rule": "RTU-005",
+   "detail": "Modbus 요청 폭주 의심: 분당 요청 과다 192.168.30.10 (n=101)"
+  }
+ ],
+ "responses": [
+  {
+   "t": 1796703316.1505094,
+   "after_s": 0.47,
+   "action": "BLOCK_SOURCE",
+   "target": "192.168.30.10",
+   "detail": "허용 목록 밖 폴링 → 192.168.30.10 차단 15분 (감시 장비라면 MODBUS_NEVER_BLOCK 에 등록)"
+  },
+  {
+   "t": 1796703316.1516774,
+   "after_s": 0.47,
+   "action": "NOTIFY",
+   "target": "operator",
+   "detail": "허용 목록 밖 Modbus 읽기: 192.168.30.10 → 192.168.10.10 (fc4) - 정찰 · 무단 감시 의심"
+  },
+  {
+   "t": 1796703316.164121,
+   "after_s": 0.48,
+   "action": "NOTIFY",
+   "target": "operator",
+   "detail": "Modbus 요청 폭주 의심: 분당 요청 과다 192.168.30.10 (n=101) → 운전원 알림 (읽기는 막지 않는다 - 감시 계속)"
+  },
+  {
+   "t": 1796703319.7099323,
+   "after_s": 4.03,
+   "action": "UNBLOCK",
+   "target": "192.168.30.10",
+   "detail": "운전원 op 이 차단 해제 (있었음)"
+  },
+  {
+   "t": 1796703319.7369606,
+   "after_s": 4.05,
+   "action": "SAFE_MODE_OFF",
+   "target": "site",
+   "detail": "운전원 op 이 안전 모드 해제 (없었음)"
+  }
+ ],
+ "sensor_log": [
+  {
+   "t": 1796703316.1432216,
+   "type": "NET_POLL",
+   "detail": "fc4 ip=192.168.30.10 dst=192.168.10.10"
+  },
+  {
+   "t": 1796703316.1608202,
+   "type": "MB_RATE",
+   "detail": "rate n=101 ip=192.168.30.10"
+  }
+ ],
+ "rtu_reports": [],
+ "pcap": {
+  "file": "docs/data/evidence/S2.pcap",
+  "frames": 328,
+  "bytes": 31292,
+  "sha256": "7fd493f59e6f8585d4de97079bab426215dfb6c4ff20815d3db27105b0c12939",
+  "window": [
+   1796703314.684,
+   1796703323.761
+  ]
+ },
+ "operator": [
+  {
+   "t": 1796703319.6758168,
+   "what": "운전원: 출발지 확인 뒤 차단 해제 · 노출 닫기 (release)"
+  }
+ ],
+ "recovery": {
+  "recovered_at": 1796703323.760974,
+  "after_s": 8.08,
+  "attacker_reachable_while_blocked": false,
+  "attacker_reachable_after_recovery": false,
+  "scada_reading": true
+ }
+}

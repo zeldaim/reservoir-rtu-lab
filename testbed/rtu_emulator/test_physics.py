@@ -70,7 +70,7 @@ def test_unknown_fault_names_are_ignored():
     rtu, ev = new()
     rtu.set_fault("rm -rf")
     assert rtu.fault is None and not any(t == "FAULT_SIM" for t, _ in ev)
-    assert E.FAULTS == ("level_stuck",)
+    assert E.FAULTS == ("level_stuck", "level_replay")
 
 
 def test_sensor_recovery_jump_latches_suspect_and_only_the_panel_ack_clears_it():
@@ -91,3 +91,56 @@ def test_sensor_recovery_jump_latches_suspect_and_only_the_panel_ack_clears_it()
     rtu.panel_ack()
     run(rtu, 2, start_ms=t)
     assert rtu.process.suspect is None and any(k == "SUSPECT_CLR" for k, _ in ev)
+
+
+def test_replay_spoof_stays_in_range_without_jumps_while_the_tank_diverges():
+    """위조 C1: 녹화한 30초를 앞뒤로 재생 - 값은 정상 범위 안에서 움직이고 급변(LEVEL_JUMP)도 없지만 참 수위와는 갈라진다."""
+    rtu, ev = new(level0=45.0)
+    t = run(rtu, 32)                                              # 하한 아래 → 펌프 켬, 30초 녹화
+    rtu.set_fault("level_replay")
+    seen, gap = [], 0.0
+    for _ in range(300):                                          # 60초
+        t += 200
+        rtu.tick(0.2, t)
+        seen.append(rtu.slave.getValues(4, 0, 1)[0])
+        gap = max(gap, abs(rtu.level - rtu.sensed))
+    assert rtu.cfg.LEVEL_LOW - 10 <= min(seen) and max(seen) <= rtu.cfg.LEVEL_HIGH and len(set(seen)) > 5
+    assert max(abs(a - b) for a, b in zip(seen, seen[1:])) <= 2
+    assert not any(k in ("LEVEL_JUMP", "SENSOR_SUSPECT") for k, _ in ev) and gap > 30
+
+
+def test_comm_loss_switches_to_local_safe_control_and_restores():
+    """S6: heartbeat 타임아웃 → 자동 + 기본 설정값 + 원격 쓰기 거부(비트 16). 복구되면 풀리고 끊긴 시간을 남긴다."""
+    rtu, ev = new(level0=100.0)
+    rtu.slave.setValues(3, 0, [150, 50])
+    rtu.slave.setValues(1, 2, [1])                                # 원격으로 수동 모드 + 상한 150
+    t = run(rtu, 1)
+    assert rtu.manual and rtu.cfg.LEVEL_HIGH == 150
+    rtu.set_comm_lost(True, 11.0)
+    t = run(rtu, 1, start_ms=t)
+    assert rtu.isolated and not rtu.manual and rtu.cfg.LEVEL_HIGH == E.DEFAULT_SP[0]
+    assert rtu.slave.getValues(4, 2, 1)[0] & 16 and ("COMM_LOSS", "hb 11s: local safe control") in ev
+    run(rtu, 5, start_ms=t)                                       # 끊긴 동안에도 자체 제어는 돈다
+    rtu.set_comm_lost(False, 42.0)
+    assert not rtu.isolated and ("COMM_RESTORED", "after 42s") in ev
+
+
+def test_comm_loss_hold_policy_keeps_the_last_state():
+    rtu, ev = new()
+    rtu.set_comm_lost(True, 11.0, policy="hold")
+    assert not rtu.isolated and not any(k == "COMM_LOSS" for k, _ in ev)
+
+
+def test_server_sensor_isolation_latches_suspect_until_panel_ack():
+    """S1 대응: 서버의 센서 격리 → 의심 래치(펌프 정지). Modbus 로는 못 풀고 조작반 확인으로만 풀린다."""
+    rtu, ev = new(level0=40.0)
+    t = run(rtu, 2)
+    assert rtu.pump
+    rtu.isolate_sensor()
+    t = run(rtu, 2, start_ms=t)
+    assert not rtu.pump and rtu.process.suspect == "model" and ("SENSOR_SUSPECT", "server: model mismatch") in ev
+    rtu.isolate_sensor()                                          # 두 번 걸어도 사건은 한 번
+    assert sum(k == "SENSOR_SUSPECT" for k, _ in ev) == 1
+    rtu.panel_ack()
+    run(rtu, 2, start_ms=t)
+    assert rtu.process.suspect is None and rtu.pump

@@ -16,7 +16,7 @@
 
 | 문서 | 내용 |
 |---|---|
-| [개발문서_초안.md](개발문서_초안.md) | **원본.** 3.1 ~ 3.57 절마다 목표 · 설계 · 구현 · 시험 · 한계. 최근: 3.56 마이크로서비스, 3.57 테스트베드 물리 · 탐지 · 런북 |
+| [개발문서_초안.md](개발문서_초안.md) | **원본.** 3.1 ~ 3.58 절마다 목표 · 설계 · 구현 · 시험 · 한계. 최근: 3.56 마이크로서비스, 3.57 테스트베드 물리 · 탐지 · 런북, 3.58 2차 고도화(S1~S6 · 증거 · 반복 측정 · 실제 Wazuh) |
 | [개발문서_필드버스.md](개발문서_필드버스.md) | 필드버스(CAN) · 하드웨어 IDS · C 안전 라이브러리 ([PDF](개발문서_필드버스.pdf)) |
 | [마이크로서비스_분리.md](마이크로서비스_분리.md) | 서버 9개 서비스 · NetworkPolicy · mTLS · Terraform |
 | [망분리_적용_보고서.md](망분리_적용_보고서.md) | 망분리 개념 적용 (OPNsense 실측 포함) |
@@ -28,7 +28,9 @@
 |---|---|
 | [시나리오_매트릭스.md](시나리오_매트릭스.md) | 위협 모델 · 시나리오 S1~S8 · 증거 표 |
 | [VALIDATION_REPORT.md](VALIDATION_REPORT.md) | 공격별 성공률 · 탐지율 · 차단 지연 · 오탐 측정 |
-| [런북_장애_공격.md](런북_장애_공격.md) | 테스트베드 장애 · 공격 시나리오(P · T · F1 · F2)의 탐지 근거 · 로그 위치 · 복구 절차 |
+| [런북_장애_공격.md](런북_장애_공격.md) | 테스트베드 장애 · 공격 시나리오의 탐지 근거 · 로그 위치 · 복구 절차. 6절 = 2차 S1~S6 |
+| [data/evidence/timeline.md](data/evidence/timeline.md) | **통합 사고 타임라인** (자동 생성) - 입력 · 센서 · 물리 모델 · 서버 탐지 · 대응 · RTU 보고 · 운전원 · 복구 |
+| [data/measure_summary.md](data/measure_summary.md) | 5회 반복 측정: 탐지율 · 오탐 · 탐지/대응/복구 시간 |
 | [검증_보고서_동등성.md](검증_보고서_동등성.md) | Python/C 동작 동등성 (공통 벡터 58개) |
 | [트러블슈팅_2026-12-08.md](트러블슈팅_2026-12-08.md) | 장치 → 서버 TLS 전송 문제 기록 |
 
@@ -60,8 +62,8 @@
 | `topology_testbed.png` | 도커 테스트베드 탐지 층 · 장애/공격 시나리오 · 측정표 | 같음 (`data/testbed_scenarios.json` 에서) |
 | `topology_hosts.svg` · `topology_zones.svg` · `topology_flows.svg` | 호스트 배치 · 망 구역 · 데이터 흐름 | 손으로 그림 |
 
-PNG 다시 만들기: `python tools/gen_topology.py && python tools/gen_topology_extra.py`, 그다음 `bash tools/make_topology_png.sh` (전체) · `bash tools/make_topology_png.sh topology_testbed 1480 930` 처럼 그림마다.
+PNG 다시 만들기: `python tools/gen_topology.py && python tools/gen_topology_extra.py`, 그다음 `bash tools/make_topology_png.sh` (전체) · `bash tools/make_topology_png.sh topology_testbed 1480 1040` 처럼 그림마다.
 
 ## 측정 데이터 (data/)
 
-`testbed_scenarios.json`(테스트베드 15단계) · `testbed_sidecar.json` · `testbed_plant.json` · `defense_metrics.json` · `k8s_microservices_netpol.json` · `k8s_netpol.json` · `hai21_eval_*.json`(공개 ICS 데이터셋) · `level_baseline.*` · `kisa_*`(KISA 점검표 대조) · `kernel/`. 시험 로그는 `test_logs/`, 터미널 시연 녹화는 `demo/`.
+`testbed_scenarios.json`(테스트베드 17단계) · `evidence/`(시나리오 S1~S6 증거 json · pcap · 타임라인) · `measure_rounds.json` · `testbed_sidecar.json` · `testbed_plant.json` · `defense_metrics.json` · `k8s_microservices_netpol.json` · `k8s_netpol.json` · `hai21_eval_*.json`(공개 ICS 데이터셋) · `level_baseline.*` · `kisa_*`(KISA 점검표 대조) · `kernel/`. 시험 로그는 `test_logs/`, 터미널 시연 녹화는 `demo/`.

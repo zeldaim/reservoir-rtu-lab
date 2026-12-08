@@ -52,6 +52,7 @@ def read_scada_rtu(client: ModbusTcpClient) -> dict:
     bits = ir.registers[2]
     return {"level": ir.registers[0], "motor": ir.registers[1] / 10, "valve": bool(co.bits[0]), "pump": bool(co.bits[1]),
             "manual": bool(co.bits[2]), "interlock": bool(bits & 2), "suspect": bool(bits & 4), "rtu_safe": bool(bits & 8),
+            "rtu_isolated": bool(bits & 16),
             "q_in": ir.registers[3] / 10, "q_out": ir.registers[4] / 10, "gen": None, "pump_kw": None}
 
 
