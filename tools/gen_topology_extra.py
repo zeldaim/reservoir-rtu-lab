@@ -5,7 +5,7 @@
                                     SERVICES · FLOWS · MTLS_SERVERS 를 그대로 읽어 그린다 - 표가 바뀌면 그림도 바뀐다.
                                     표에 있는데 그림에 자리가 없는 서비스 · 경로가 생기면 멈춘다 (그림이 조용히 낡지 않게).
   docs/img/topology_device_tls.svg  장치 → 서버 전송 경로와 2026-12-08 트러블슈팅 지점 (docs/트러블슈팅_2026-12-08.md).
-  docs/img/topology_testbed.svg     도커 테스트베드의 탐지 층: 패킷 센서 · 탱크 물리 · 고장 주입 · 장애/공격 시나리오 P · T · F1 · F2
+  docs/img/topology_testbed.svg     도커 테스트베드의 탐지 층: 패킷 센서 · 탱크 물리 · 고장 주입 · 장애/공격 시나리오 S1~S6 · T · F1
                                     (docs/런북_장애_공격.md). 탐지 지연은 docs/data/testbed_scenarios.json 에서 읽는다.
 
 그리는 기준은 tools/gen_topology.py 와 같다: 실제로 만들고 실행해 본 것만, 확인 못 한 것은 회색 점선.
