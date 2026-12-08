@@ -15,3 +15,7 @@ OUT="$(cygpath -w "$PWD/docs/img/$NAME.png")"
 "$EDGE" --headless --disable-gpu --hide-scrollbars --force-device-scale-factor=1.5 --window-size="$W,$H" \
   --screenshot="$OUT" "file:///$SVG" >/dev/null 2>&1 || true
 ls -l "docs/img/$NAME.png"
+if [ "$NAME" = topology ]; then      # 슬라이드용: ①~⑥ 구역만 (SVG y 0~935, 배율 1.5)
+  python -c "from PIL import Image; Image.open('docs/img/topology.png').crop((0, 0, 2250, 1403)).save('docs/img/topology_core.png')"
+  ls -l docs/img/topology_core.png
+fi
