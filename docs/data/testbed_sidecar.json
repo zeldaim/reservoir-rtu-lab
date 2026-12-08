@@ -1,13 +1,13 @@
 {
- "when": "2026-11-30 08:45:52",
+ "when": "2026-12-08 21:49:26",
  "synthetic": true,
  "steps": [
   {
    "id": "SC1",
    "name": "정상 감시 경로: SCADA 화면 -> 사이드카 -> RTU",
    "passed": true,
-   "level": 119,
-   "sidecar_requests": 4,
+   "level": 87,
+   "sidecar_requests": 28,
    "status": "ok"
   },
   {
@@ -53,9 +53,9 @@
    "name": "지표: 사이드카 /metrics 에 요청과 거부 이유별 누계가 쌓인다",
    "passed": true,
    "요청": {
-    "1": 6,
+    "1": 29,
     "3": 2,
-    "4": 6,
+    "4": 29,
     "5": 3,
     "6": 2
    },
