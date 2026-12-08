@@ -43,15 +43,16 @@ def read_scada(client: ModbusTcpClient) -> dict:
 
 
 def read_scada_rtu(client: ModbusTcpClient) -> dict:
-    """RTU 에뮬레이터(testbed/rtu_emulator)의 레지스터 지도로 읽는다: 입력 0 수위 · 1 모터 온도×10 · 2 상태 비트, 코일 0 밸브 · 1 펌프 · 2 수동 모드."""
-    ir = client.read_input_registers(0, 3, slave=1)
+    """RTU 에뮬레이터(testbed/rtu_emulator)의 레지스터 지도로 읽는다: 입력 0 수위 · 1 모터 온도×10 · 2 상태 비트 · 3 유입 · 4 유출 유량×10,
+    코일 0 밸브 · 1 펌프 · 2 수동 모드. 유량까지 읽어야 라우터 센서가 응답에서 물질수지(수위 변화 = 유입 - 유출)를 검사할 수 있다 (12-08)."""
+    ir = client.read_input_registers(0, 5, slave=1)
     co = client.read_coils(0, 3, slave=1)
     if ir.isError() or co.isError():
         raise OSError("Modbus 읽기 실패")
     bits = ir.registers[2]
     return {"level": ir.registers[0], "motor": ir.registers[1] / 10, "valve": bool(co.bits[0]), "pump": bool(co.bits[1]),
             "manual": bool(co.bits[2]), "interlock": bool(bits & 2), "suspect": bool(bits & 4), "rtu_safe": bool(bits & 8),
-            "gen": None, "pump_kw": None}
+            "q_in": ir.registers[3] / 10, "q_out": ir.registers[4] / 10, "gen": None, "pump_kw": None}
 
 
 def compare(scada: dict, rtu: dict) -> list[str]:
@@ -841,6 +842,8 @@ def main() -> None:
     ap.add_argument("--port", type=int, default=8095)
     ap.add_argument("--bind", default="127.0.0.1", help="화면을 여는 주소 (컨테이너 안에서는 0.0.0.0 - 게시 포트는 호스트의 127.0.0.1 에만 연다)")
     ap.add_argument("--site", default=None, help="사이트 ID (기본: firmware/rtu/secrets.h 의 SITE_ID)")
+    ap.add_argument("--poll-s", type=float, default=0.0,
+                    help="이 간격(초)으로 화면과 상관없이 계속 읽는다 - 실제 SCADA 처럼. 0 이면 화면(/state)이 열릴 때만 읽는다(예전 동작)")
     ap.add_argument("--sidecar-metrics", default=None, help="사이드카 /metrics 주소 (예: http://127.0.0.1:9102/metrics). 주면 화면에 '보안 사이드카' 카드가 나온다")
     a = ap.parse_args()
     site = a.site or gw_mod.read_secrets()["SITE_ID"]
@@ -865,6 +868,19 @@ def main() -> None:
         with lock:                                           # pymodbus 클라이언트는 한 번에 한 요청
             return build_state(read, lambda: gw_mod.derive_state(gw_mod.fetch_events(a.server, site, token)),
                                lambda: gw_mod.fetch_policy(a.server, site, token), det, fetch_sidecar=sidecar if a.sidecar_metrics else None)
+    def poll_forever():
+        """화면을 아무도 안 열어도 SCADA 는 주기적으로 읽는다. 라우터 센서의 통신 품질 · 물질수지 검사가 이 폴링을 본다 (12-08:
+        예전엔 화면 요청 때만 읽어서 테스트베드의 '정상 폴링'이 실제로는 시나리오가 화면을 부를 때뿐이었다)."""
+        while True:
+            time.sleep(a.poll_s)
+            with lock:
+                try:
+                    read()
+                except Exception:                            # noqa: BLE001 - 통신 실패는 화면 쪽이 보여 준다. 다음 주기에 다시 연결
+                    client.close()
+
+    if a.poll_s > 0:
+        threading.Thread(target=poll_forever, daemon=True).start()
     print(f"SCADA 화면: http://127.0.0.1:{a.port}  (게이트웨이 {a.modbus_host}:{a.modbus_port} · 서버 {a.server} · 읽기 전용)", flush=True)
     ThreadingHTTPServer((a.bind, a.port), make_handler(get_state)).serve_forever()
 

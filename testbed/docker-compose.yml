@@ -51,7 +51,7 @@ services:
     volumes: ["..:/repo:ro", "ids-log:/var/log/ot-ids"]
     cap_add: [NET_ADMIN, NET_RAW]
     sysctls: {net.ipv4.ip_forward: "1"}
-    environment: {<<: *creds, DEVICE_TOKEN: tok-ids, DEVICE_SECRET: sec-ids, OPERATOR_TOKEN: op-lab, ALLOWED_TO_OT: "192.168.20.20"}
+    environment: {<<: *creds, DEVICE_TOKEN: tok-ids, DEVICE_SECRET: sec-ids, OPERATOR_TOKEN: op-lab, ALLOWED_TO_OT: "192.168.20.20", TIME_SCALE: "${TIME_SCALE:-3}"}   # RTU 와 같은 공정 시간 배율 (물질수지)
     command: sh -c "ip route del default; nft -f /repo/testbed/router/rules.nft && (python /repo/testbed/router/fw.py sync &) && exec python /repo/testbed/router/ids.py"
     depends_on: [server]
     networks:
@@ -64,7 +64,7 @@ services:
     volumes: ["..:/repo:ro"]
     cap_add: [NET_ADMIN]
     environment: {OPERATOR_TOKEN: op-lab}
-    command: sh -c "ip route del default; ip route add 192.168.10.0/24 via 192.168.20.254 && exec python /repo/modbus/scada_hmi.py --server http://192.168.20.10:8000 --site site-t --modbus-host 192.168.10.10 --modbus-port 502 --map rtu --bind 0.0.0.0 --port 8095"
+    command: sh -c "ip route del default; ip route add 192.168.10.0/24 via 192.168.20.254 && exec python /repo/modbus/scada_hmi.py --server http://192.168.20.10:8000 --site site-t --modbus-host 192.168.10.10 --modbus-port 502 --map rtu --bind 0.0.0.0 --port 8095 --poll-s 1"
     ports: ["127.0.0.1:8095:8095"]
     depends_on: [router, server]
     networks:

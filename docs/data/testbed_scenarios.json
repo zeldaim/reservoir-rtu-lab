@@ -1,8 +1,8 @@
 {
-  "measured_at": "2026-11-29 14:41:52",
-  "passed": 11,
-  "total": 11,
-  "seconds": 43,
+  "measured_at": "2026-12-08 11:39:58",
+  "passed": 15,
+  "total": 15,
+  "seconds": 70,
   "results": [
     {
       "step": "0",
@@ -11,7 +11,7 @@
       "passed": true,
       "evidence": {
         "hmi_status": "ok",
-        "scada_level": 113,
+        "scada_level": 112,
         "detections": []
       }
     },
@@ -34,8 +34,8 @@
         },
         "detected_kind": "PORT_SCAN",
         "distinct_ports_seen_by_sensor": 8,
-        "detect_latency_s_from_scan_start": 0.3,
-        "block_decision_s_from_scan_start": 0.32,
+        "detect_latency_s_from_scan_start": 0.21,
+        "block_decision_s_from_scan_start": 0.21,
         "firewall_blocked_ips": [
           "192.168.30.10"
         ],
@@ -56,13 +56,38 @@
           "수동 모드: RTU 가 자동 제어가 아니라 외부 명령으로 움직이고 있다 (제어 명령 무결성)",
           "밸브: SCADA 열림 ≠ RTU 닫힘"
         ],
-        "mismatch_seen_after_s": 0.05,
+        "mismatch_seen_after_s": 0.04,
         "offhours_detected": "MODBUS_OFFHOURS",
-        "offhours_after_s": 0.01,
+        "offhours_after_s": 0.0,
         "ip_allowlist_detected_it": false,
         "level_before": 106,
         "level_after_6s": 75,
         "recovered_after_operator_reset": true
+      }
+    },
+    {
+      "step": "P",
+      "name": "비정상 폴링 (허용 목록 밖 출발지의 고속 읽기)",
+      "tech": "Modbus 트래픽 탐지 (패킷 센서)",
+      "passed": true,
+      "evidence": {
+        "attacker_reads": {
+          "ok": true,
+          "reads": 120,
+          "seconds": 0.03
+        },
+        "unknown_poller_detected_after_s": 0.01,
+        "rate_detected_after_s": 0.02,
+        "rate_detail": "Modbus 요청 폭주 의심: 분당 요청 과다 192.168.30.10 (n=101)",
+        "responses": [
+          "NOTIFY"
+        ],
+        "reachable_after_recovery": false,
+        "sensor_log": [
+          "NET_POLL fc4 ip=192.168.30.10 dst=192.168.10.10",
+          "MB_RATE rate n=101 ip=192.168.30.10"
+        ],
+        "note": "읽기는 막지 않는다(알림) - 감시 장비를 잘못 막으면 운전이 눈을 잃는다. 출발지 확인 뒤 운전원이 차단"
       }
     },
     {
@@ -77,9 +102,9 @@
         ],
         "write_accepted_by_rtu": true,
         "detected": "MODBUS_UNAUTH_WRITE",
-        "detect_latency_s": 0.34,
-        "firewall_block_latency_s": 0.71,
-        "rtu_safe_mode_latency_s": 1.28,
+        "detect_latency_s": 0.33,
+        "firewall_block_latency_s": 0.86,
+        "rtu_safe_mode_latency_s": 0.79,
         "latency_note": "공격 명령(컨테이너 exec 포함, 약 0.5~1초) 시작부터 잰 값이라 실제 대응 시간보다 크다 - 탐지 지연(서버 기록 기준)과 함께 본다",
         "attacker_reachable_after_block": false,
         "setpoints_restored_to_default": true,
@@ -102,17 +127,95 @@
       }
     },
     {
+      "step": "T",
+      "name": "임계치 우회 (허용 범위 안의 위험한 설정값)",
+      "tech": "공정 규칙 (설정값 안전 여유) · 허용 목록이 못 보는 공격",
+      "passed": true,
+      "evidence": {
+        "write_accepted": true,
+        "setpoints_after_attack": [
+          189,
+          50
+        ],
+        "detected": "위험한 설정값: 192.168.20.20 가 수위 상한을 189cm 로 (기준 185cm 이상 = 넘침 보호 여유 없음)",
+        "detect_after_s": 0.02,
+        "ip_allowlist_detected_it": false,
+        "restored_to_default": true,
+        "note": "넘침 보호(HH 190)는 장치의 별도 고수위 스위치라 설정값으로 못 바꾼다 - 이 공격이 없애는 것은 '안전 여유'"
+      }
+    },
+    {
+      "step": "F1",
+      "name": "장애: 수위 센서 고정 (값이 멈춤)",
+      "tech": "물질수지 (수위 변화 ↔ 유입 - 유출 유량)",
+      "passed": true,
+      "evidence": {
+        "sensor_level_during_fault": [
+          61,
+          61
+        ],
+        "detected": "물질수지 위반: 192.168.10.10 수위 변화 -16cm, 유량으로 계산한 변화 -8cm (차 -8cm) - 센서 고장 · 위조 의심",
+        "detect_after_s": 2.08,
+        "level_after_recovery": 85,
+        "flows_after": [
+          17.5,
+          2.8
+        ],
+        "suspect_latched_after_sensor_fix": false,
+        "latch_cleared_by_panel_ack": true,
+        "sensor_log": [
+          "PROC_BALANCE res=-8 exp=-8 act=-16 rtu=192.168.10.10"
+        ],
+        "note": "고장과 위조를 이 신호만으로 구분하지 못한다 - 알림 + 현장 점검. 넘침은 별도 고수위 스위치가 막는다(에뮬레이터 시험)"
+      }
+    },
+    {
+      "step": "F2",
+      "name": "통신 지연(800ms) → 단절(손실 100%) → 복구",
+      "tech": "응답 시간 측정 (요청 · 응답 거래 번호 짝짓기) · 현장 자체 제어",
+      "passed": true,
+      "evidence": {
+        "router_ot_iface": "eth2",
+        "delay_detected": "통신 지연: 192.168.10.10 응답 800ms (기준 500ms)",
+        "delay_detect_after_s": 1.05,
+        "loss_detected": "통신 단절: 192.168.10.10 요청 1건 무응답 (3초)",
+        "loss_detect_after_s": 5.17,
+        "rtu_local_level_5s_apart": [
+          116,
+          138
+        ],
+        "rtu_local_coils": [
+          false,
+          true,
+          false
+        ],
+        "hmi_status_during_loss": "offline",
+        "hmi_recovered_after_s": 3.0,
+        "sensor_log": [
+          "MB_RESP_SLOW ms=800 rtu=192.168.10.10",
+          "MB_NO_RESP n=1 rtu=192.168.10.10"
+        ],
+        "modbus_pcap_frames": 986,
+        "note": "지연 · 손실은 라우터 → RTU 방향에만 건다. RTU 의 서버 보고 · 안전 모드 조회도 이 구간에서 끊긴다(마지막 상태 유지)"
+      }
+    },
+    {
       "step": "5",
       "name": "탐지 시스템 경보",
       "tech": "서버 규칙 (+ Wazuh 로 보낼 센서 JSON 로그)",
       "passed": true,
       "evidence": {
         "detection_kinds": [
+          "COMM_DEGRADED",
+          "MODBUS_FLOOD",
           "MODBUS_OFFHOURS",
+          "MODBUS_SETPOINT_RISK",
           "MODBUS_UNAUTH_WRITE",
-          "PORT_SCAN"
+          "MODBUS_UNKNOWN_POLLER",
+          "PORT_SCAN",
+          "PROCESS_MASS_BALANCE"
         ],
-        "sensor_json_log_lines": "6",
+        "sensor_json_log_lines": "13",
         "note": "Wazuh/ML 은 이 테스트베드에 연결하지 않았다 - 서버 규칙과 센서 로그까지"
       }
     },
@@ -140,7 +243,7 @@
           "error": "TimeoutError"
         },
         "detected": "LATERAL_MOVE",
-        "detect_latency_s": 0.24,
+        "detect_latency_s": 0.15,
         "firewall_blocked": true
       }
     },
@@ -163,7 +266,7 @@
       "tech": "서명된 업데이트만 적용 (3.23)",
       "passed": true,
       "evidence": {
-        "pytest": "35 passed, 7 deselected in 0.20s",
+        "pytest": "35 passed, 7 deselected in 0.12s",
         "note": "장치 쪽 검증 시험(변조 · 키 불일치 · 롤백 · 경로 이탈 · 전원 차단)을 그대로 실행했다 - 실제 장치에서 실행한 것은 아니다"
       }
     },

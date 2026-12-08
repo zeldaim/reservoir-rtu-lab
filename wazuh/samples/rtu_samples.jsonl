@@ -14,6 +14,10 @@
 {"expect_rule": 100113, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "BOLA_LEAK", "window": "sample", "detail": "sample"}}
 {"expect_rule": 100114, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "CROSS_SITE_DENIED", "window": "sample", "detail": "sample"}}
 {"expect_rule": 100115, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "SHADOW_API_PROBE", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100116, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "MODBUS_UNKNOWN_POLLER", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100117, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "COMM_DEGRADED", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100118, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "PROCESS_MASS_BALANCE", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100119, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "MODBUS_SETPOINT_RISK", "window": "sample", "detail": "sample"}}
 {"expect_rule": 100126, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "NET_SCAN", "detail": "sample"}}
 {"expect_rule": 100127, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "NET_LATERAL", "detail": "sample"}}
 {"expect_rule": 100128, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "MB_WRITE", "detail": "sample"}}
@@ -23,3 +27,8 @@
 {"expect_rule": 100132, "log": {"ts": 1700000000.0, "source": "can-ids", "type": "CAN_AUTH_FAIL", "detail": "sample"}}
 {"expect_rule": 100133, "log": {"ts": 1700000000.0, "source": "can-ids", "type": "CAN_REPLAY", "detail": "sample"}}
 {"expect_rule": 100134, "log": {"ts": 1700000000.0, "source": "field-gw", "type": "FIELD_POWER_ANOMALY", "detail": "sample"}}
+{"expect_rule": 100135, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "NET_POLL", "detail": "sample"}}
+{"expect_rule": 100136, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "MB_RATE", "detail": "sample"}}
+{"expect_rule": 100137, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "MB_RESP_SLOW", "detail": "sample"}}
+{"expect_rule": 100138, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "MB_NO_RESP", "detail": "sample"}}
+{"expect_rule": 100139, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "PROC_BALANCE", "detail": "sample"}}

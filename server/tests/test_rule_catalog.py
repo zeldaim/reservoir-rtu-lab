@@ -141,3 +141,22 @@ def test_near_miss_values_match_no_rule():
 def test_unknown_kind_matches_no_rule():
     assert not any(matches(r, {"source": "rtu-server", "kind": "SOMETHING_NEW"}) for r in wazuh_rules())
     assert not any(matches(r, {"source": "other", "kind": "PORT_SCAN"}) for r in wazuh_rules())     # 다른 출처는 안 맞는다
+
+
+def _rule_id_for(xml: str, value: str) -> int:
+    m = re.search(r'<rule id="(\d+)"[^>]*>(?:(?!</rule>).)*\^' + value + r'\$', xml, re.S)
+    return int(m.group(1))
+
+
+def test_sensor_rule_ids_do_not_shift_when_server_rules_are_added():
+    """센서 룰 번호는 고정 구간에서 시작한다 - 서버 룰을 더해도 기존 Wazuh 룰 번호가 밀리지 않는다 (2026-12-08 회귀)."""
+    xml, _ = gen.build(CATALOG)
+    assert _rule_id_for(xml, "NET_SCAN") == 100126
+    more = {**CATALOG, "rules": CATALOG["rules"] + [{**CATALOG["rules"][0], "kind": f"X{i}"} for i in range(3)]}
+    assert _rule_id_for(gen.build(more)[0], "NET_SCAN") == 100126
+    too_many = {**CATALOG, "rules": CATALOG["rules"] + [{**CATALOG["rules"][0], "kind": f"X{i}"} for i in range(7)]}
+    try:
+        gen.build(too_many)
+    except AssertionError:
+        return
+    raise AssertionError("서버 룰이 센서 번호 구간과 겹치는데 생성이 통과했다")

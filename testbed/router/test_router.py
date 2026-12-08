@@ -91,3 +91,121 @@ def test_static_rules_are_default_deny_and_block_before_established():
     assert text.index("@blocked") < text.index("ct state established")                                          # 차단된 출발지는 기존 연결도 끊는다
     assert "192.168.20.20 ip daddr 192.168.10.10 tcp dport 502 accept" in text                                  # 허용 통로는 SCADA -> RTU 하나
     assert "ip saddr 192.168.30" not in text                                                                   # 공격망 주소를 허용하는 규칙이 없다
+
+
+# ── 2026-12-08: 비정상 폴링 · 통신 품질 · 물질수지 ──
+SCADA_IP, RTU_IP, ATK_IP = "192.168.20.20", "192.168.10.10", "192.168.30.10"
+
+
+def read_req(src, tid, count=5, sport=40000):
+    return frame(src, RTU_IP, 502, struct.pack("!HHHBBHH", tid, 0, 6, 1, 4, 0, count), sport=sport)
+
+
+def read_resp(dst, tid, regs, sport=40000):
+    body = struct.pack(f"!{len(regs)}H", *regs)
+    pdu = bytes([4, len(body)]) + body
+    return frame(RTU_IP, dst, sport, struct.pack("!HHHB", tid, 0, len(pdu) + 1, 1) + pdu, sport=502)
+
+
+def types(evs):
+    return [e["type"] for e in evs]
+
+
+def test_unknown_poller_reported_once_but_allowed_scada_reads_are_silent():
+    s = sensor()
+    assert s.feed(read_req(SCADA_IP, 1), 1.0) == []
+    ev = s.feed(read_req(ATK_IP, 1), 1.0)
+    assert ev == [{"type": "NET_POLL", "detail": f"fc4 ip={ATK_IP} dst={RTU_IP}"}]
+    assert s.feed(read_req(ATK_IP, 2), 2.0) == []                             # 30초에 한 번
+
+
+def test_poll_rate_over_limit_reported_as_mb_rate():
+    s = sensor()
+    evs = []
+    for i in range(101):                                                     # 10초 안에 101건
+        evs += s.feed(read_req(SCADA_IP, i), 1.0 + i * 0.09)
+    rate = [e for e in evs if e["type"] == "MB_RATE"]                          # (응답을 안 줘서 MB_NO_RESP 도 나온다 - 여기서는 안 본다)
+    assert len(rate) == 1 and rate[0]["detail"] == f"rate n=101 ip={SCADA_IP}"
+    s2 = sensor()
+    assert not any(e["type"] == "MB_RATE" for i in range(200) for e in s2.feed(read_req(SCADA_IP, i), i * 0.2))  # 초당 5건 - 정상 + 확인 읽기
+
+
+def test_slow_response_and_no_response_are_measured_per_transaction():
+    s = sensor()
+    s.feed(read_req(SCADA_IP, 7), 10.0)
+    assert s.feed(read_resp(SCADA_IP, 7, [100, 300, 0, 0, 20]), 10.1) == []     # 100ms - 정상
+    s.feed(read_req(SCADA_IP, 8), 11.0)
+    ev = s.feed(read_resp(SCADA_IP, 8, [100, 300, 0, 0, 20]), 11.8)
+    assert ev == [{"type": "MB_RESP_SLOW", "detail": f"ms=800 rtu={RTU_IP}"}]
+    s.feed(read_req(SCADA_IP, 9), 20.0)
+    s.feed(read_req(SCADA_IP, 9), 21.0)                                      # 재전송 (같은 거래 번호)
+    assert s.feed(b"", 22.9) == []
+    assert s.feed(b"", 23.1) == [{"type": "MB_NO_RESP", "detail": f"n=1 rtu={RTU_IP}"}]
+
+
+def test_blocked_attacker_requests_do_not_look_like_a_comm_failure():
+    s = sensor()
+    s.feed(read_req(ATK_IP, 1), 1.0)
+    assert not any(e["type"] == "MB_NO_RESP" for e in s.feed(b"", 10.0))
+
+
+def feed_plant(s, levels, q_in, q_out, t0=100.0):
+    evs = []
+    for i, lv in enumerate(levels):
+        t = t0 + i
+        s.feed(read_req(SCADA_IP, i), t)
+        evs += s.feed(read_resp(SCADA_IP, i, [lv, 300, 0, q_in, q_out]), t + 0.05)
+    return evs
+
+
+def test_mass_balance_holds_for_a_consistent_tank():
+    s = sensor()
+    # 유입 17 L/s · 유출 2 L/s -> 1.5 cm/s 상승. 정수 cm 로 반올림된 수위
+    assert feed_plant(s, [int(60 + 1.5 * i) for i in range(30)], 170, 20) == []
+
+
+def test_stuck_level_sensor_breaks_the_mass_balance():
+    s = sensor()
+    evs = feed_plant(s, [60] * 30, 170, 20)                                  # 펌프가 도는데 수위가 그대로
+    bal = [e for e in evs if e["type"] == "PROC_BALANCE"]
+    assert len(bal) == 1 and bal[0]["detail"].startswith("res=-2")           # 15초 x 1.5cm/s = 약 -22cm
+    assert len(bal[0]["detail"]) <= 64
+
+
+def test_pcap_writer_produces_a_readable_capture_and_stops_at_the_cap(tmp_path):
+    f = read_req(SCADA_IP, 1)
+    assert ids.is_modbus(f) and not ids.is_modbus(frame(SCADA_IP, RTU_IP, 8000, b"x"))
+    cap = ids.Pcap(tmp_path / "m.pcap", max_bytes=24 + 2 * (16 + len(f)))
+    for i in range(5):
+        cap.write(f, 100.0 + i)
+    raw = (tmp_path / "m.pcap").read_bytes()
+    magic, vmaj, vmin, _, _, snap, link = struct.unpack("<IHHiIII", raw[:24])
+    assert (magic, vmaj, vmin, link) == (0xA1B2C3D4, 2, 4, 1) and cap.n == 2
+    ts, us, incl, orig = struct.unpack("<IIII", raw[24:40])
+    assert ts == 100 and incl == orig == len(f) and raw[40:40 + incl] == f and len(raw) == 24 + 2 * (16 + len(f))
+
+
+def test_mass_balance_is_not_judged_across_a_polling_gap():
+    """폴링이 5초 밀린 사이 펌프 → 밸브로 바뀌면 적분이 틀린다 - 그 창은 판정하지 않는다 (12-08 테스트베드 오탐 res=-9)."""
+    s = sensor()
+    t, lv, evs = 100.0, 160.0, []
+    for i in range(12):                                                      # 채우는 중 (유입 15 · 유출 2)
+        s.feed(read_req(SCADA_IP, i), t)
+        evs += s.feed(read_resp(SCADA_IP, i, [int(lv), 300, 0, 150, 20]), t)
+        t, lv = t + 1, lv + 1.3
+    lv += 3 * 1.3 - 2 * 2.0                                                  # 5초 공백: 3초 더 채우고 2초 비움 (유출 22)
+    t += 4
+    for i in range(12, 30):                                                  # 비우는 중
+        s.feed(read_req(SCADA_IP, i), t)
+        evs += s.feed(read_resp(SCADA_IP, i, [int(lv), 300, 0, 0, 220]), t)
+        t, lv = t + 1, lv - 2.0
+    assert not any(e["type"] == "PROC_BALANCE" for e in evs)
+
+
+def test_mass_balance_uses_the_process_time_scale():
+    """RTU 가 3배 빠르게 돌면 벽시계 1초에 공정 3초 분량이 흐른다 - 배율을 모르면 정상 탱크가 위반으로 보인다 (12-08 테스트베드 오탐)."""
+    fast = [round(150 - 1.5 * i) for i in range(30)]                         # 유출 5 L/s = 0.5 cm/s, x3 = 1.5 cm/s
+    assert any(e["type"] == "PROC_BALANCE" for e in feed_plant(sensor(), fast, 0, 50))
+    s3 = ids.Sensor(OT, IT, {SCADA_IP}, time_scale=3)
+    assert feed_plant(s3, fast, 0, 50) == []
+    assert any(e["type"] == "PROC_BALANCE" for e in feed_plant(ids.Sensor(OT, IT, {SCADA_IP}, time_scale=3), [100] * 30, 170, 20))

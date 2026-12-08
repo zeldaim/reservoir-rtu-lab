@@ -35,7 +35,7 @@ def test_auto_control_fills_when_low_and_drains_when_high():
     t = run(rtu, 5)
     assert rtu.pump and not rtu.valve                                 # 수위 50 아래 -> 펌프 켬 (히스테리시스)
     peak = 0.0
-    for _ in range(400):                                              # 80초
+    for _ in range(600):                                              # 120초 (12-08 물질수지: 수위가 오를수록 펌프 유량이 줄어 80초로는 상한에 못 닿는다)
         t += 200
         rtu.tick(0.2, t)
         peak = max(peak, rtu.level)

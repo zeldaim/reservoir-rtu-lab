@@ -112,6 +112,34 @@
     <description>RTU-016 명세에 없는 API 호출 (SHADOW_API_PROBE)</description>
     <group>rtu_server,</group>
   </rule>
+  <rule id="100116" level="8">
+    <decoded_as>json</decoded_as>
+    <field name="source" type="pcre2">(?-i)^rtu-server$</field>
+    <field name="kind" type="pcre2">(?-i)^MODBUS_UNKNOWN_POLLER$</field>
+    <description>RTU-017 허용 목록 밖 Modbus 폴링 (MODBUS_UNKNOWN_POLLER)</description>
+    <group>rtu_server,</group>
+  </rule>
+  <rule id="100117" level="7">
+    <decoded_as>json</decoded_as>
+    <field name="source" type="pcre2">(?-i)^rtu-server$</field>
+    <field name="kind" type="pcre2">(?-i)^COMM_DEGRADED$</field>
+    <description>RTU-018 SCADA↔RTU 통신 지연 · 단절 (COMM_DEGRADED)</description>
+    <group>rtu_server,</group>
+  </rule>
+  <rule id="100118" level="10">
+    <decoded_as>json</decoded_as>
+    <field name="source" type="pcre2">(?-i)^rtu-server$</field>
+    <field name="kind" type="pcre2">(?-i)^PROCESS_MASS_BALANCE$</field>
+    <description>RTU-019 물질수지 위반 (수위 ↔ 유량) (PROCESS_MASS_BALANCE)</description>
+    <group>rtu_server,</group>
+  </rule>
+  <rule id="100119" level="10">
+    <decoded_as>json</decoded_as>
+    <field name="source" type="pcre2">(?-i)^rtu-server$</field>
+    <field name="kind" type="pcre2">(?-i)^MODBUS_SETPOINT_RISK$</field>
+    <description>RTU-020 넘침 보호 바로 아래 설정값 (MODBUS_SETPOINT_RISK)</description>
+    <group>rtu_server,</group>
+  </rule>
   <rule id="100126" level="8">
     <decoded_as>json</decoded_as>
     <field name="source" type="pcre2">(?-i)^ot-ids$</field>
@@ -173,6 +201,41 @@
     <field name="source" type="pcre2">(?-i)^field-gw$</field>
     <field name="type" type="pcre2">(?-i)^FIELD_POWER_ANOMALY$</field>
     <description>필드 게이트웨이: 전력 · 부하 이상 (물리 불일치 · 정지 명령 뒤에도 전류 · 과부하 지속) (FIELD_POWER_ANOMALY) T0831</description>
+    <group>rtu_sensor,</group>
+  </rule>
+  <rule id="100135" level="6">
+    <decoded_as>json</decoded_as>
+    <field name="source" type="pcre2">(?-i)^ot-ids$</field>
+    <field name="type" type="pcre2">(?-i)^NET_POLL$</field>
+    <description>RTU 네트워크 센서: 네트워크 센서: 허용 목록 밖 출발지의 Modbus 읽기 관측 (NET_POLL) T0801</description>
+    <group>rtu_sensor,</group>
+  </rule>
+  <rule id="100136" level="6">
+    <decoded_as>json</decoded_as>
+    <field name="source" type="pcre2">(?-i)^ot-ids$</field>
+    <field name="type" type="pcre2">(?-i)^MB_RATE$</field>
+    <description>RTU 네트워크 센서: 네트워크 센서: 한 출발지가 10초에 Modbus 요청 100건 초과 (MB_RATE) T0814</description>
+    <group>rtu_sensor,</group>
+  </rule>
+  <rule id="100137" level="5">
+    <decoded_as>json</decoded_as>
+    <field name="source" type="pcre2">(?-i)^ot-ids$</field>
+    <field name="type" type="pcre2">(?-i)^MB_RESP_SLOW$</field>
+    <description>RTU 네트워크 센서: 네트워크 센서: Modbus 응답 0.5초 초과 (MB_RESP_SLOW)</description>
+    <group>rtu_sensor,</group>
+  </rule>
+  <rule id="100138" level="7">
+    <decoded_as>json</decoded_as>
+    <field name="source" type="pcre2">(?-i)^ot-ids$</field>
+    <field name="type" type="pcre2">(?-i)^MB_NO_RESP$</field>
+    <description>RTU 네트워크 센서: 네트워크 센서: Modbus 요청 3초 무응답 (통신 단절 · 장치 정지) (MB_NO_RESP) T0814</description>
+    <group>rtu_sensor,</group>
+  </rule>
+  <rule id="100139" level="9">
+    <decoded_as>json</decoded_as>
+    <field name="source" type="pcre2">(?-i)^ot-ids$</field>
+    <field name="type" type="pcre2">(?-i)^PROC_BALANCE$</field>
+    <description>RTU 네트워크 센서: 네트워크 센서: 수위 변화가 유입 - 유출 유량과 맞지 않음 (센서 고장 · 위조) (PROC_BALANCE) T0856</description>
     <group>rtu_sensor,</group>
   </rule>
 </group>

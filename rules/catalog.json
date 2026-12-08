@@ -2,6 +2,7 @@
  "version": 1,
  "note": "탐지 룰의 단일 목록. 코드(server/app)와 어긋나면 server/tests/test_rule_catalog.py 가 실패한다. Wazuh 룰은 이 파일에서 tools/gen_wazuh_rules.py 로 생성한다(손으로 고치지 않는다). sensor_events 의 maps_to 가 null 이면 서버 탐지 종류가 아닌 센서 전용 경보다(필드버스 CAN-IDS: 서버는 CAN_ALERT 를 사건으로만 저장하고 탐지 · 자동 대응은 아직 연결하지 않았다). attack_ics = ATT&CK for ICS 기법 번호(매핑은 작성자 판단).",
  "wazuh_id_base": 100100,
+ "wazuh_sensor_id_base": 100126,
  "rules": [
   {
    "id": "RTU-001",
@@ -228,6 +229,63 @@
    "condition": "/api/ 아래에서 서버가 모르는 (메서드, 경로) 호출이 404 · 405 로 끝남 (같은 경로는 60초에 한 번 기록)",
    "response": [],
    "wazuh_level": 6
+  },
+  {
+   "id": "RTU-017",
+   "kind": "MODBUS_UNKNOWN_POLLER",
+   "title": "허용 목록 밖 Modbus 폴링",
+   "emitted_in": "server/app/modbus_detect.py",
+   "input": [
+    "NET_POLL"
+   ],
+   "condition": "네트워크 센서가 허용 목록(ALLOWED_TO_OT) 밖 출발지의 Modbus 읽기 요청(FC01~04)을 보고 (출발지당 30초에 한 번)",
+   "response": [
+    "NOTIFY"
+   ],
+   "wazuh_level": 8
+  },
+  {
+   "id": "RTU-018",
+   "kind": "COMM_DEGRADED",
+   "title": "SCADA↔RTU 통신 지연 · 단절",
+   "emitted_in": "server/app/modbus_detect.py",
+   "input": [
+    "MB_RESP_SLOW",
+    "MB_NO_RESP"
+   ],
+   "condition": "허용된 SCADA 폴링의 응답이 0.5초 초과(지연) 또는 3초 안에 없음(단절). 요청 · 응답을 MBAP 거래 번호로 짝지어 잰다",
+   "response": [
+    "NOTIFY"
+   ],
+   "wazuh_level": 7
+  },
+  {
+   "id": "RTU-019",
+   "kind": "PROCESS_MASS_BALANCE",
+   "title": "물질수지 위반 (수위 ↔ 유량)",
+   "emitted_in": "server/app/modbus_detect.py",
+   "input": [
+    "PROC_BALANCE"
+   ],
+   "condition": "15초 동안 수위 변화와 유입 - 유출 유량 적분의 차가 6cm 초과 (SCADA 읽기 응답에서 센서가 계산)",
+   "response": [
+    "NOTIFY"
+   ],
+   "wazuh_level": 10
+  },
+  {
+   "id": "RTU-020",
+   "kind": "MODBUS_SETPOINT_RISK",
+   "title": "넘침 보호 바로 아래 설정값",
+   "emitted_in": "server/app/modbus_detect.py",
+   "input": [
+    "MB_WRITE"
+   ],
+   "condition": "수위 상한(홀딩 레지스터 0) 쓰기 값이 SP_RISK_CM(기본 185, 넘침 보호 HH 190 의 5cm 아래) 이상 - 허용된 출발지 · 허용 범위 안이어도",
+   "response": [
+    "NOTIFY"
+   ],
+   "wazuh_level": 10
   }
  ],
  "sensor_events": [
@@ -305,6 +363,45 @@
    "attack_ics": "T0831",
    "wazuh_level": 9,
    "description": "필드 게이트웨이: 전력 · 부하 이상 (물리 불일치 · 정지 명령 뒤에도 전류 · 과부하 지속)"
+  },
+  {
+   "type": "NET_POLL",
+   "maps_to": "MODBUS_UNKNOWN_POLLER",
+   "emitted_in": "testbed/router/ids.py",
+   "wazuh_level": 6,
+   "description": "네트워크 센서: 허용 목록 밖 출발지의 Modbus 읽기 관측",
+   "attack_ics": "T0801"
+  },
+  {
+   "type": "MB_RATE",
+   "maps_to": "MODBUS_FLOOD",
+   "emitted_in": "testbed/router/ids.py",
+   "wazuh_level": 6,
+   "description": "네트워크 센서: 한 출발지가 10초에 Modbus 요청 100건 초과",
+   "attack_ics": "T0814"
+  },
+  {
+   "type": "MB_RESP_SLOW",
+   "maps_to": "COMM_DEGRADED",
+   "emitted_in": "testbed/router/ids.py",
+   "wazuh_level": 5,
+   "description": "네트워크 센서: Modbus 응답 0.5초 초과"
+  },
+  {
+   "type": "MB_NO_RESP",
+   "maps_to": "COMM_DEGRADED",
+   "emitted_in": "testbed/router/ids.py",
+   "wazuh_level": 7,
+   "description": "네트워크 센서: Modbus 요청 3초 무응답 (통신 단절 · 장치 정지)",
+   "attack_ics": "T0814"
+  },
+  {
+   "type": "PROC_BALANCE",
+   "maps_to": "PROCESS_MASS_BALANCE",
+   "emitted_in": "testbed/router/ids.py",
+   "wazuh_level": 9,
+   "description": "네트워크 센서: 수위 변화가 유입 - 유출 유량과 맞지 않음 (센서 고장 · 위조)",
+   "attack_ics": "T0856"
   }
  ]
 }
