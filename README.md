@@ -40,7 +40,7 @@ ESP32 원격감시 장치(Wokwi 시뮬레이터)와, 그 장치를 지키는 관
 
 ```
 pip install -r requirements-dev.txt
-python tools/run_all_tests.py        # 묶음별 통과 수 (필요한 패키지 · 도구가 없으면 SKIP 으로 표시). 이 PC(Windows)는 489개, server · ml · C 빌드는 CI(Ubuntu)에서
+python tools/run_all_tests.py        # 묶음별 통과 수 (필요한 패키지 · 도구가 없으면 SKIP 으로 표시). 2026-12-09 이 PC(Windows)에서 702개 통과, `hw` 묶음 7개만 실패(Verilog 합성 도구 `yowasp_yosys` 가 이 PC 에 없어서 - 환경 문제, 코드 아님)
 ```
 
 **정직하게:** 모든 값은 시뮬레이터(Wokwi)와 합성 데이터이며 실제 시설이 아니다. MicroPython 장치의 Wokwi → 서버 TLS 전송은 11-29 에 한 번 성공(200, 개발 문서 3.15.1)했지만 11-30 같은 경로에서 재현되지 않았다(정수장 측정 사슬은 C++ 장치로 확인, 3.38). GitHub Actions 에서 서버 · ml · C 빌드까지 전부 `--strict` 로 통과한다 (2026-12-08, 16묶음 전체 812개, 커밋 `5f3a9c6`). Wokwi 에서 확인한 것: MicroPython 공유 로직 자가시험 32/32 통과(2026-12-03, 수동 실행). Wokwi 의 `rtu.ino` 위조 의심 래치 · PIN 해제는 사용자 보고(시리얼 로그는 없음). 실제 Wazuh 매니저는 `wazuh-logtest` · 매니저 안 수집까지 확인했다(12-03 샘플 · 서버 로그, 12-08 테스트베드 실제 로그 40줄 - [wazuh/README](wazuh/README.md)). 아직 확인하지 못한 것: 에이전트 → 매니저 전송 · 알림, 실물 CAN/MCU([시나리오 매트릭스](docs/시나리오_매트릭스.md) §4).
