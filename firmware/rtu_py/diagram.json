@@ -22,9 +22,9 @@
     { "type": "wokwi-resistor", "id": "r1", "top": 120, "left": -180, "rotate": 90, "attrs": { "value": "220" } },
     { "type": "wokwi-resistor", "id": "r2", "top": 120, "left": -130, "rotate": 90, "attrs": { "value": "220" } },
     { "type": "wokwi-resistor", "id": "r3", "top": 120, "left": -80, "rotate": 90, "attrs": { "value": "220" } },
-    { "type": "wokwi-potentiometer", "id": "ph", "top": 320, "left": -330, "attrs": { "value": "50" } },
-    { "type": "wokwi-potentiometer", "id": "turb", "top": 440, "left": -330, "attrs": { "value": "10" } },
-    { "type": "wokwi-potentiometer", "id": "cl", "top": 560, "left": -330, "attrs": { "value": "16" } }
+    { "type": "wokwi-potentiometer", "id": "ph", "top": 320, "left": -330, "attrs": { "value": "526" } },
+    { "type": "wokwi-potentiometer", "id": "turb", "top": 440, "left": -330, "attrs": { "value": "82" } },
+    { "type": "wokwi-potentiometer", "id": "cl", "top": 560, "left": -330, "attrs": { "value": "164" } }
   ],
   "connections": [
     [ "esp:TX", "$serialMonitor:RX", "", [] ],
