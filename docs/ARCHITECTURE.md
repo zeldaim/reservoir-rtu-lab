@@ -42,9 +42,9 @@ flowchart LR
 
 PC 한 대(Windows, RAM 16GB, RTX 5060) 안에 묶음 여섯 개(관제 서버 · 테스트베드 · 관측과 TLS MQTT · **스마트그리드**(Flask · MongoDB · Mosquitto, 원본 그대로 인증 없음) · 보고서용 로컬 LLM · ZenSOC)가 돈다. 바깥과 닿는 선: 장치 사건(Cloudflare 터널, PC 로 들어오는 포트 없음) · GitHub(코드 push, 매일 **보고서 push** 는 공개 레포 [`rtu-reports`](https://github.com/zeldaim/rtu-reports), CI 결과 읽기) · Slack 알림. 점선 상자는 계획(Rocky VM)이거나 필요할 때만 띄우는 것(Falco · Ollama · 캡처).
 
-![망 구역: IT · OT · 공격망이 라우터로만 이어지고 허용 통로는 둘](img/topology_zones.svg)
+![망 구역: IT · OT · 공격망이 라우터로만 이어지고 허용 통로는 구성마다 정해져 있다](img/topology_zones.svg)
 
-라우터의 기본 정책은 거부, 열린 통로는 ① SCADA → 사이드카 → RTU(Modbus) ② RTU → 관제 서버(HTTPS 사건) 둘뿐이다. 서버는 판단만 하고 집행은 라우터 · 사이드카가 서버의 차단 목록을 1초마다 읽어서 한다. 빨간 점선 = 기본으로 막히는 경로.
+라우터의 기본 정책은 거부다. 기본 구성의 열린 통로는 ① SCADA → RTU:502(Modbus) ② RTU → 관제 서버:8000 둘뿐이고, 사이드카 구성은 ①을 SCADA → 사이드카:5021(+지표 9102)로, 정수장 구성은 SCADA · 정수장 화면 → 사이드카:5022 를 더한다. 두 구성은 서로 다른 덮어쓰기 파일(`rules_sidecar.nft` · `rules_plant.nft`)이라 함께 켜지 않으며 그림은 둘을 겹쳐 그렸다. RTU → 서버 구간은 라우터가 출발지를 바꿔(masquerade) 서버가 응답 경로를 모르게 한다. 서버는 판단만 하고 집행은 라우터 · 사이드카가 서버의 차단 목록을 1초마다 읽어서 한다. 빨간 점선 = 기본으로 막히는 경로.
 
 ![데이터와 근거의 흐름: 운영 데이터는 스마트그리드 · MQTT · 화면으로, 보증 근거는 CI 에서 매일 보고서 · 공개 레포로](img/topology_flows.svg)
 

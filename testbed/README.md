@@ -21,7 +21,7 @@
 ```
 docker build 가 필요하다 (이미지 한 개: python:3.12-slim + nmap · nftables · iproute2). 서버는 기존 rtu-api:latest 이미지를 쓴다.
 docker compose -f testbed/docker-compose.yml up -d --build
-python testbed/scenarios/run_scenarios.py          # 공격 · 방어 8단계 + 추가 시나리오 11개를 자동 실행 (약 1분)
+python testbed/scenarios/run_scenarios.py          # 시나리오 17개를 자동 실행 (약 2분, 12-08 측정 123초)
 브라우저: http://127.0.0.1:8095                     SCADA 화면 (이 PC 에서만 열린다)
 docker compose -f testbed/docker-compose.yml down -v
 ```

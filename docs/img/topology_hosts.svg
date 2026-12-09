@@ -35,7 +35,7 @@ text{fill:currentColor;font-family:"Noto Sans KR","Malgun Gothic","Apple SD Goth
         <text x="40" y="378">reservoir-rtu-lab</text>
         <text x="40" y="396" class="t-sm">공개 · 코드 · 문서</text>
         <text x="40" y="420" class="t-sm">CI (GitHub 러너)</text>
-        <text x="40" y="440" class="t-sm">tests 383</text>
+        <text x="40" y="440" class="t-sm">tests 702</text>
         <text x="40" y="458" class="t-sm">security: API-BOM ·</text>
         <text x="40" y="476" class="t-sm">  SBOM · grype · KEV ·</text>
         <text x="40" y="494" class="t-sm">  Nuclei</text>
