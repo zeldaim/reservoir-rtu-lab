@@ -1,6 +1,12 @@
 // 무인 배수지 RTU 포트폴리오 PPT (pptxgenjs, 구조화 덱: 테마 + 레이아웃 + 플레이스홀더)
 const pptxgen = require("pptxgenjs");
-const { applyTheme } = require("C:/Users/zeldaim/.claude/skills/synced/b6dad297-a64c-4ca1-b0c2-b336466ffb29_028dbd67-72e7-42a9-8ecf-544eb58389e9/pptx/scripts/apply_theme.js");
+const fs = require("fs"), path = require("path");
+// apply_theme.js 위치: 환경변수 PPTX_SKILL_DIR 또는 알려진 skills 폴더 중 있는 것
+const SKILL_DIR = [process.env.PPTX_SKILL_DIR,
+  "C:/Users/zeldaim/.claude/skills/synced/b6dad297-a64c-4ca1-b0c2-b336466ffb29_028dbd67-72e7-42a9-8ecf-544eb58389e9/pptx",
+  "C:/Users/siuj0/.claude/skills/synced/b6dad297-a64c-4ca1-b0c2-b336466ffb29_028dbd67-72e7-42a9-8ecf-544eb58389e9/pptx",
+].filter(Boolean).find((d) => fs.existsSync(d + "/scripts/apply_theme.js"));
+const { applyTheme } = require(SKILL_DIR + "/scripts/apply_theme.js");
 
 const THEME = {
   name: "RTU Water",
@@ -16,7 +22,8 @@ pres.layout = "LAYOUT_16x9"; // 10 x 5.625
 pres.theme = { headFontFace: THEME.headFontFace, bodyFontFace: THEME.bodyFontFace };
 pres.title = "무인 배수지 원격감시 장치(RTU) - 포트폴리오";
 const C = pres.SchemeColor;
-const REPO = "D:/reservoir-rtu-lab/docs/img/";
+const REPO = path.join(__dirname, "..", "img") + "/";      // docs/img (이 파일 기준 상대 경로)
+const PPT_IMG = path.join(__dirname, "img") + "/";           // docs/ppt/img: 표지 · 한 화면 토폴로지 (tools/gen_ppt_*.py 가 만든다)
 // 자동 시험 수: GitHub Actions tests 워크플로의 묶음별 합계 (run_all_tests.py --strict). 바뀌면 여기만 고친다
 const CI_TOTAL = 812, CI_RUN = "8d8884d";
 
@@ -44,15 +51,22 @@ const stat = (s, x, y, w, big, label, color) => {
 };
 const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT" }); s.addText(title, { placeholder: "title" }); if (notes) s.addNotes(notes); return s; };
 
-// ---- 1. 표지 ----
+// ---- 1. 표지 (디자인용 이미지) ----
 {
-  const s = pres.addSlide({ masterName: "TITLE" });
-  s.addText("무인 배수지 원격감시 장치(RTU)", { placeholder: "title" });
-  s.addText("공격을 재현하고 방어를 측정한 OT 보안 프로토타입", { placeholder: "body" });
-  for (let i = 0; i < 3; i++) s.addShape(pres.ShapeType.ellipse, { x: 7.0 + i * 0.35, y: 0.6 + i * 0.35, w: 2.6 - i * 0.7, h: 2.6 - i * 0.7, fill: { color: HEX.teal, transparency: 55 + i * 12 }, line: { color: HEX.teal, width: 0 }, objectName: "motif-ring" });
-  T(s, "임베디드프로그래밍 · MicroPython(ESP32) · Wokwi 시뮬레이터", { x: 0.6, y: 4.5, w: 8.5, h: 0.3, fontSize: 13, color: "A8C4CC" });
-  T(s, "작성자: 이현정", { x: 0.6, y: 4.85, w: 8.5, h: 0.3, fontSize: 13, color: "A8C4CC" });
+  const s = pres.addSlide();
+  s.background = { color: "0B1F2E" };
+  s.addImage({ path: PPT_IMG + "cover.png", x: 0, y: 0, w: 10, h: 5.625, altText: "표지: 무인 배수지 RTU 보안 관제. 배수지 탱크의 수위 센서 · 펌프 · 밸브가 ESP32 RTU 에 연결된 그림과 현장 장치, 구역 분리, 탐지 · 대응, 사고 보고, 검증 · 공급망의 다섯 단계" });
+  T(s, "임베디드프로그래밍 · MicroPython(ESP32) · Wokwi 시뮬레이터", { x: 0.52, y: 2.95, w: 4.7, h: 0.3, fontSize: 11, color: "A8C4CC" });
+  T(s, "작성자: 이현정", { x: 0.52, y: 3.35, w: 4.7, h: 0.3, fontSize: 11, color: "A8C4CC" });
   s.addNotes("한 문장: 수업 부품으로 무인 배수지 장치를 만들고, 공격을 재현해 방어가 동작하는지 측정했습니다. 실제 시설이 아닌 시뮬레이터 결과입니다.");
+}
+
+// ---- 1b. 한 화면 토폴로지 (실제 주소 · 포트) ----
+{
+  const s = pres.addSlide();
+  s.background = { color: "F5F8FA" };
+  s.addImage({ path: PPT_IMG + "topology_onepage.png", x: 0, y: 0, w: 10, h: 5.625, altText: "전체 인프라 토폴로지: 장치에서 Cloudflare 터널을 거쳐 관제 서버(nginx, FastAPI, 탐지, 자동 대응, AI 보고서)로 가는 운영 경로, 공격망 · IT · OT 세 망과 nftables 라우터로 이루어진 Docker 테스트베드, CI와 정책 집행 확인" });
+  s.addNotes("위 줄(A)은 장치 사건이 터널을 거쳐 서버에 도착하고 탐지 · 대응 · 보고서로 이어지는 운영 경로입니다. 가운데(B)는 Docker 테스트베드로, 공격망 · IT · OT 세 망을 라우터가 잇고 기본 거부이며 허용 통로는 SCADA→RTU:502 와 RTU→서버:8000 둘뿐입니다. 빨간 점선은 기본 거부로 막히는 경로, * 표시는 사이드카 구성 · 정수장 구성에서만 존재합니다. 아래 줄(C)은 CI와 정책 집행 확인입니다. 모든 값은 시뮬레이터 · 한 PC 의 Docker 에서 잰 것이며 시험 702개는 이 PC 의 12-09 실행값입니다.");
 }
 
 // ---- 2. 문제와 목표 ----
