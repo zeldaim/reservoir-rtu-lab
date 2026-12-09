@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" font-family="'Malgun Gothic','Noto Sans KR','Apple SD Gothic Neo',sans-serif" role="img" aria-label="무인 배수지 RTU 보안 관제 대표 이미지">
+<defs><linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2BB3C0" stop-opacity=".95"/><stop offset="1" stop-color="#1C7293" stop-opacity=".95"/></linearGradient><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" fill="#2BB3C0"/></marker><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" fill="#FF3B5C"/></marker></defs>
+<rect width="1920" height="1080" fill="#0B1F2E"/>
+<line x1="0" y1="70" x2="40" y2="70" stroke="#1F4A63" stroke-width="2"/>
+<line x1="1880" y1="70" x2="1920" y2="70" stroke="#1F4A63" stroke-width="2"/>
+<line x1="0" y1="150" x2="40" y2="150" stroke="#1F4A63" stroke-width="2"/>
+<line x1="1880" y1="150" x2="1920" y2="150" stroke="#1F4A63" stroke-width="2"/>
+<line x1="0" y1="230" x2="40" y2="230" stroke="#1F4A63" stroke-width="2"/>
+<line x1="1880" y1="230" x2="1920" y2="230" stroke="#1F4A63" stroke-width="2"/>
+<line x1="0" y1="310" x2="40" y2="310" stroke="#1F4A63" stroke-width="2"/>
+<line x1="1880" y1="310" x2="1920" y2="310" stroke="#1F4A63" stroke-width="2"/>
+<line x1="0" y1="390" x2="40" y2="390" stroke="#1F4A63" stroke-width="2"/>
+<line x1="1880" y1="390" x2="1920" y2="390" stroke="#1F4A63" stroke-width="2"/>
+<line x1="0" y1="470" x2="40" y2="470" stroke="#1F4A63" stroke-width="2"/>
+<line x1="1880" y1="470" x2="1920" y2="470" stroke="#1F4A63" stroke-width="2"/>
+<line x1="0" y1="550" x2="40" y2="550" stroke="#1F4A63" stroke-width="2"/>
+<line x1="1880" y1="550" x2="1920" y2="550" stroke="#1F4A63" stroke-width="2"/>
+<line x1="0" y1="630" x2="40" y2="630" stroke="#1F4A63" stroke-width="2"/>
+<line x1="1880" y1="630" x2="1920" y2="630" stroke="#1F4A63" stroke-width="2"/>
+<line x1="0" y1="710" x2="40" y2="710" stroke="#1F4A63" stroke-width="2"/>
+<line x1="1880" y1="710" x2="1920" y2="710" stroke="#1F4A63" stroke-width="2"/>
+<line x1="0" y1="790" x2="40" y2="790" stroke="#1F4A63" stroke-width="2"/>
+<line x1="1880" y1="790" x2="1920" y2="790" stroke="#1F4A63" stroke-width="2"/>
+<line x1="0" y1="870" x2="40" y2="870" stroke="#1F4A63" stroke-width="2"/>
+<line x1="1880" y1="870" x2="1920" y2="870" stroke="#1F4A63" stroke-width="2"/>
+<line x1="0" y1="950" x2="40" y2="950" stroke="#1F4A63" stroke-width="2"/>
+<line x1="1880" y1="950" x2="1920" y2="950" stroke="#1F4A63" stroke-width="2"/>
+<text x="100" y="118" font-size="26" fill="#2BB3C0" font-weight="700" letter-spacing="2">임베디드프로그래밍 · OT 기반시설 보안</text>
+<text x="100" y="236" font-size="96" fill="#FFFFFF" font-weight="800">무인 배수지 RTU</text>
+<text x="100" y="344" font-size="96" fill="#FFFFFF" font-weight="800">보안 관제</text>
+<text x="100" y="412" font-size="32" fill="#9FB6C6">장치 · 망분리 · 탐지와 자동 대응 · 검증까지 한 번에 만든 시스템</text>
+<g transform="translate(0,150)">
+<path d="M1020,390 H1140" stroke="#1C7293" stroke-width="16" fill="none"/>
+<circle cx="1080" cy="390" r="30" fill="#112B3C" stroke="#2BB3C0" stroke-width="4"/>
+<path d="M1066,376 L1096,390 L1066,404z" fill="#2BB3C0"/>
+<text x="1080" y="452" font-size="20" fill="#9FB6C6" text-anchor="middle">유입 펌프</text>
+<rect x="1140" y="180" width="280" height="290" rx="18" fill="#0E2536" stroke="#2BB3C0" stroke-width="4"/>
+<clipPath id="tk"><rect x="1144" y="184" width="272" height="282" rx="14"/></clipPath>
+<g clip-path="url(#tk)"><path d="M1140,300 q35,-20 70,0 t70,0 t70,0 t70,0 V470 H1140z" fill="url(#w)"/></g>
+<line x1="1126" y1="224" x2="1434" y2="224" stroke="#FF3B5C" stroke-width="3" stroke-dasharray="10 7"/>
+<text x="1442" y="230" font-size="20" fill="#FF3B5C">넘침 보호</text>
+<rect x="1246.0" y="132" width="68" height="34" rx="8" fill="#112B3C" stroke="#2BB3C0" stroke-width="3"/>
+<path d="M1266.0,174 q14,7.700000000000001 28,0" stroke="#2BB3C0" stroke-width="2" fill="none" opacity="1.0"/>
+<path d="M1254.0,174 q26,14.3 52,0" stroke="#2BB3C0" stroke-width="2" fill="none" opacity="0.75"/>
+<path d="M1242.0,174 q38,20.900000000000002 76,0" stroke="#2BB3C0" stroke-width="2" fill="none" opacity="0.5"/>
+<text x="1280.0" y="120" font-size="20" fill="#9FB6C6" text-anchor="middle">초음파 수위 센서</text>
+<text x="1280.0" y="504" font-size="22" fill="#FFFFFF" text-anchor="middle" font-weight="700">배수지</text>
+<path d="M1420,420 H1530" stroke="#1C7293" stroke-width="16" fill="none"/>
+<circle cx="1476" cy="420" r="26" fill="#112B3C" stroke="#2BB3C0" stroke-width="4"/>
+<path d="M1462,406 L1490,434 M1490,406 L1462,434" stroke="#2BB3C0" stroke-width="4"/>
+<text x="1476" y="482" font-size="20" fill="#9FB6C6" text-anchor="middle">유출 밸브</text>
+<rect x="1650" y="130" width="230" height="196" rx="14" fill="#112B3C" stroke="#2BB3C0" stroke-width="4"/>
+<text x="1765.0" y="172" font-size="28" fill="#FFFFFF" text-anchor="middle" font-weight="800">ESP32 RTU</text>
+<rect x="1674" y="192" width="182" height="44" rx="6" fill="#06141E" stroke="#1F4A63" stroke-width="2"/>
+<text x="1765.0" y="222" font-size="21" fill="#2BB3C0" text-anchor="middle" font-family="Consolas,monospace">LV 112 AUTO</text>
+<text x="1765.0" y="270" font-size="20" fill="#9FB6C6" text-anchor="middle">MicroPython · C++</text>
+<text x="1765.0" y="300" font-size="20" fill="#9FB6C6" text-anchor="middle">Wokwi 시뮬레이터</text>
+<path d="M1314.0,149 H1600 V160 H1650" stroke="#2BB3C0" stroke-width="3" fill="none" marker-end="url(#ar)"/>
+<path d="M1502,420 H1600 V250 H1650" stroke="#2BB3C0" stroke-width="3" fill="none" stroke-dasharray="3 0" marker-end="url(#ar)"/>
+<rect x="1644" y="360" width="116" height="62" rx="10" fill="#112B3C" stroke="#1F4A63" stroke-width="3"/>
+<text x="1702" y="386" font-size="19" fill="#FFFFFF" text-anchor="middle">센서 ECU</text>
+<text x="1702" y="410" font-size="17" fill="#9FB6C6" text-anchor="middle">가상 CAN</text>
+<rect x="1774" y="360" width="116" height="62" rx="10" fill="#112B3C" stroke="#1F4A63" stroke-width="3"/>
+<text x="1832" y="386" font-size="19" fill="#FFFFFF" text-anchor="middle">구동 ECU</text>
+<text x="1832" y="410" font-size="17" fill="#9FB6C6" text-anchor="middle">안전 로직</text>
+<path d="M1702,360 V334 H1832 V360" stroke="#1F4A63" stroke-width="3" fill="none"/>
+<line x1="1765" y1="334" x2="1765" y2="326" stroke="#1F4A63" stroke-width="3"/>
+</g>
+<rect x="100" y="900" width="300" height="70" rx="35" fill="#112B3C" stroke="#1F4A63" stroke-width="2"/>
+<circle cx="136" cy="935" r="12" fill="#2BB3C0"/>
+<text x="164" y="945" font-size="28" fill="#FFFFFF" font-weight="700">현장 장치</text>
+<path d="M406,935 h36" stroke="#2BB3C0" stroke-width="4" marker-end="url(#ar)"/>
+<rect x="452" y="900" width="300" height="70" rx="35" fill="#112B3C" stroke="#1F4A63" stroke-width="2"/>
+<circle cx="488" cy="935" r="12" fill="#2BB3C0"/>
+<text x="516" y="945" font-size="28" fill="#FFFFFF" font-weight="700">구역 분리</text>
+<path d="M758,935 h36" stroke="#2BB3C0" stroke-width="4" marker-end="url(#ar)"/>
+<rect x="804" y="900" width="300" height="70" rx="35" fill="#112B3C" stroke="#1F4A63" stroke-width="2"/>
+<circle cx="840" cy="935" r="12" fill="#2BB3C0"/>
+<text x="868" y="945" font-size="28" fill="#FFFFFF" font-weight="700">탐지 · 대응</text>
+<path d="M1110,935 h36" stroke="#2BB3C0" stroke-width="4" marker-end="url(#ar)"/>
+<rect x="1156" y="900" width="300" height="70" rx="35" fill="#112B3C" stroke="#1F4A63" stroke-width="2"/>
+<circle cx="1192" cy="935" r="12" fill="#2BB3C0"/>
+<text x="1220" y="945" font-size="28" fill="#FFFFFF" font-weight="700">사고 보고</text>
+<path d="M1462,935 h36" stroke="#2BB3C0" stroke-width="4" marker-end="url(#ar)"/>
+<rect x="1508" y="900" width="300" height="70" rx="35" fill="#112B3C" stroke="#1F4A63" stroke-width="2"/>
+<circle cx="1544" cy="935" r="12" fill="#2BB3C0"/>
+<text x="1572" y="945" font-size="28" fill="#FFFFFF" font-weight="700">검증 · 공급망</text>
+<text x="100" y="1034" font-size="20" fill="#9FB6C6">Wokwi 시뮬레이터 · 한 PC 의 도커 테스트베드 - 실제 시설이 아님</text>
+</svg>

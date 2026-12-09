@@ -46,7 +46,7 @@
 | [시연영상_2차_설명.md](시연영상_2차_설명.md) | 2차 고도화 시연 영상(2분 13초) 장면표 · 말할 내용 · 한계 · 잘라 낸 것 |
 | [REPLICATE.md](REPLICATE.md) | 재현 방법 |
 | [제출_체크리스트.md](제출_체크리스트.md) | 기말 대체 과제 제출 체크리스트 |
-| [ppt/](ppt/) | 발표 자료 (`build_ppt.js` 로 생성한 `rtu-portfolio.pptx`, PDF 는 git 에 안 넣음) |
+| [ppt/](ppt/) | 발표 자료 (`build_ppt.js` 로 생성한 `rtu-portfolio.pptx`, PDF 는 git 에 안 넣음) · 표지 · 한 화면 토폴로지 그림은 `ppt/img/` (`tools/gen_ppt_cover.py` · `gen_ppt_topology.py`) |
 
 ## 작업 기록
 
