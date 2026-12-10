@@ -1,0 +1,1 @@
+C 준비: ENV_READ_MS = 600000 (온습도 읽기 영향 빼기) · NET_IN_LOOP = False (작업 분리)
