@@ -121,7 +121,8 @@ def test_intrusion_vs_authorized_motion():
 
 
 # ── 공정 ──
-def test_hysteresis_control_and_lcd_line():
+def test_hysteresis_control_and_lcd_line(monkeypatch):
+    monkeypatch.setattr(config, "LEVEL_TEL_MS", 0)             # 주기 보고는 아래 시험에서 따로 - 여기서는 제어 사건만
     fx = Rec(); p = logic.Process(fx)
     p.step(30, 25.0, 1000)                                     # 거리 30 -> 수위 170
     assert fx.events[-1] == ("CONTROL", "L170 valve open pump off") and fx.valve_state is True and fx.pump_state is False
@@ -131,6 +132,17 @@ def test_hysteresis_control_and_lcd_line():
     assert len(fx.events) == n and fx.valve_state is True
     p.step(130, 25.0, 9000); p.step(150, 25.0, 11000)          # 수위 70 -> 50 (천천히 내려감)
     assert fx.events[-1] == ("CONTROL", "L50 valve shut pump on") and fx.valve_state is False and fx.pump_state is True
+
+def test_level_telemetry_every_interval():
+    """CONTROL 은 제어가 바뀔 때만 나가서 관제 수위가 낡는다 -> LEVEL_TEL 을 주기적으로 보낸다 (12-10)."""
+    fx = Rec(); p = logic.Process(fx)
+    p.step(100, 25.0, 1000)                                    # 수위 100: 첫 읽기에 바로 한 번
+    assert ("LEVEL_TEL", "L100 valve shut pump off") in fx.events
+    n = fx.types().count("LEVEL_TEL")
+    p.step(100, 25.0, 1000 + config.LEVEL_TEL_MS - 1)          # 간격 전에는 안 보냄
+    assert fx.types().count("LEVEL_TEL") == n
+    p.step(100, 25.0, 1000 + config.LEVEL_TEL_MS)              # 간격이 되면 다시
+    assert fx.types().count("LEVEL_TEL") == n + 1
 
 
 def test_alarms_have_deadband():

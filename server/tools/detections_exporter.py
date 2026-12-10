@@ -10,7 +10,7 @@
       rtu_exporter_ok                               마지막 읽기 성공 여부 (0 이면 서버를 못 읽는 중 - 값이 낡았다는 뜻)
 배수지 상태 (12-08, 장치 → 서버 → 관제 연동 - 서버가 받은 서명 사건에서 계산, 대시보드 rtu-reservoir):
       rtu_device_state_known                        수위를 한 번이라도 받았나 (0 이면 아래 수위 값은 없다)
-      rtu_level_cm · rtu_level_reported_at          마지막으로 보고된 수위와 받은 시각. 장치는 수위를 주기적으로 보내지 않는다 -
+      rtu_level_cm · rtu_level_reported_at          마지막으로 보고된 수위와 받은 시각. LEVEL_TEL(30초마다, 12-10 추가) ·
                                                     제어가 바뀔 때(CONTROL L173 ...) · 경보(ALARM HH 190cm) · 급변(LEVEL_JUMP 99->111cm) 때만
       rtu_valve_open · rtu_pump_on · rtu_interlock  마지막 CONTROL / INTERLOCK 사건 기준
       rtu_device_last_event_time                    장치 사건을 마지막으로 받은 시각 (끊김 확인용)
@@ -50,7 +50,7 @@ def render_device(events: list[dict]) -> list[str]:
     for e in ordered:
         t, d = str(e.get("type", "?")), str(e.get("detail", ""))
         types[t] = types.get(t, 0) + 1
-        if t == "CONTROL" and (m := CONTROL_RE.search(d)):
+        if t in ("CONTROL", "LEVEL_TEL") and (m := CONTROL_RE.search(d)):   # LEVEL_TEL = 30초마다 보내는 수위 (12-10)
             level, valve, pump, at = int(m.group(1)), m.group(2) == "open", m.group(3) == "on", e.get("received_at")
         elif t in LEVEL_RES and (m := LEVEL_RES[t].search(d)):
             level, at = int(m.group(1)), e.get("received_at")

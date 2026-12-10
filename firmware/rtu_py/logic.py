@@ -211,6 +211,7 @@ class Process:
         self.jump_start = None           # 급변 묶음이 시작된 시각 (없으면 None)
         self.jump_count = 0
         self.jump_max = 0
+        self.level_tel_at = None         # LEVEL_TEL 을 마지막으로 보낸 시각
         self.last_line = ""              # LCD 2줄 - 바뀔 때만 다시 쓴다
         self.level_now = -1
         self.motor_now = None
@@ -356,6 +357,13 @@ class Process:
         elif level <= c.LEVEL_LOW and (self.valve_open or not self.pump_on):
             self.valve_open, self.pump_on = False, True
             fx.log("CONTROL", "L%d valve shut pump on" % level)
+
+        # 수위 주기 보고 (12-10): CONTROL 은 제어가 바뀔 때만 나가서, 관제 화면의 수위가 그 사이 낡은 값으로 멈춰 있었다
+        tel_ms = getattr(c, "LEVEL_TEL_MS", 0)
+        if tel_ms and (self.level_tel_at is None or now - self.level_tel_at >= tel_ms):
+            self.level_tel_at = now
+            fx.log("LEVEL_TEL", "L%d valve %s pump %s" % (level, "open" if self.valve_open else "shut",
+                                                          "on" if self.pump_on else "off"))
 
         # 모터 온도 센서 위조 · 고장: 범위 밖이거나, 인터록 중에 물리적으로 불가능하게 빨리 식었다 -> 인터록을 풀어 주지 않는다
         if c.SENSOR_LATCH:
