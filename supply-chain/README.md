@@ -42,3 +42,33 @@ starlette 가 1.0 메이저로 바뀌는 큰 도약이라 **기존 테스트 26�
 - 이전에 "서명 시각은 증명 못 함"이던 한계 중 시각은 투명성 로그(Rekor)로 풀린다. 대신 **서명 사실(저장소 이름 · 워크플로 경로)이 공개 로그에 남는다**(이 레포는 공개).
 - 못 한 것: 서버 컨테이너 이미지는 레지스트리에 올리지 않아 이미지 자체는 서명하지 않는다(SBOM · 취약점 결과만). 첫 실행 결과는 Actions 에서 확인한다 - 이 PC 에서는 실행하지 못했다.
 - 사람이 검증하려면: `cosign verify-blob --bundle X.bundle --certificate-identity https://github.com/zeldaim/reservoir-rtu-lab/.github/workflows/security.yml@refs/heads/main --certificate-oidc-issuer https://token.actions.githubusercontent.com X`
+
+## 보강 5가지 (2026-12-10 · 파이썬 공급망 보안 심포지엄 이후)
+
+모두 표준 라이브러리만 쓰는 스크립트이고 시험은 `test_supply_chain_tools.py` (CI 의 `supply-chain` 시험 묶음에 자동으로 들어간다).
+
+| # | 하는 일 | 도구 | CI | 실제 데이터로 확인한 것 |
+|---|---|---|---|---|
+| 1 | 라이브러리가 모두 PURL 로 식별되는지(없으면 **실패**) | `purl_check.py` | `supply-chain` | 커밋된 서버 SBOM: 라이브러리 116개 중 116개(deb 87 · pypi 29) |
+| 2 | 사람이 검토한 예외(`waivers.json`)를 **OpenVEX** 로 내보냄 | `vex.py` | `third-party` | 단위 시험만. 아래 한계 참고 |
+| 3 | 같은 SBOM 을 grype · Trivy 로 스캔해 서로 다른 발견을 모아 보여 줌(**보고만**) | `scanner_crosscheck.py` | `supply-chain` | 단위 시험만 |
+| 4 | 설치 **전에** 잠금 파일을 OpenSSF malicious-packages 와 대조(알려진 악성이면 **실패**) | `malicious_check.py` | `pre-block` | 실제 목록 12,144개 파일(이름 12,143개) 대 이 레포 고정 의존성 73개 → 통과. 목록에서 뽑은 대조군은 차단 2건 · 참고 1건으로 정확히 나옴 |
+| 5 | 다시 스캔한 결과를 커밋된 기준선과 비교(새 Critical/High · 사라진 것 · SBOM 구성요소 변화, **보고만**) | `rescan_diff.py` | `supply-chain` | 같은 파일끼리 비교해 변화 0 확인 |
+
+주 1회 재스캔(월요일 스케줄)은 원래 있었다. 새로 한 것은 그 결과를 기준선과 **비교해서** 남기는 것이다.
+
+### 설계에서 일부러 한 것
+
+- **VEX 는 새 판단을 만들지 않는다.** 이미 게이트가 인정한 예외(패키지 + 이미지 안 위치 + 이유 + 만료일)만 내보내고, 예외마다 사람이 고른 OpenVEX 정당화(`vex_justification`)가 없으면 오류로 멈춘다. 만료된 예외는 VEX 에서도 빠진다. `affected` 문장은 만들지 않는다.
+- **교차검증은 판정이 아니라 사람이 볼 목록이다.** 한쪽만 찾았다고 오탐은 아니다. 배포 게이트는 여전히 grype 결과만 본다 - Trivy 만 찾은 수정 가능한 Critical/High 는 게이트를 통과한다. 그 건수를 `--strict` 로 막을 수 있지만 CI 에서는 켜지 않았다(스캐너 잡음으로 CI 가 빨개지는 것을 피함). 켤지는 실제 결과를 몇 번 본 뒤에 정한다.
+- **빈 목록으로는 통과시키지 않는다.** 악성 목록을 못 받았으면 종료 코드 2.
+
+### 한계 (숨기지 않는다)
+
+- **VEX 를 grype 가 실제로 받아들이는지(`grype --vex`) 확인하지 못했다.** 이 PC 의 디스크가 가득 차 Docker 이미지 저장소가 손상돼(2026-12-10) 이미지 빌드 · 스캔을 못 돌렸다. 제품 식별자(`pkg:oci/...`)가 스캐너가 이미지에 붙이는 식별자와 맞는지가 열린 질문이다.
+- **Trivy 교차검증은 실제 스캔 결과로 돌려 보지 못했다.** 합성 입력 시험만 통과했다. 같은 사유다.
+- grype 는 이 SBOM 의 Go 바이너리에 대해 "함수 심볼이 없어 모듈 단위로 매칭하므로 오탐이 있을 수 있다"고 경고한다(2026-12-10 실행 로그). `waivers.json` 의 gosu(`stdlib`) 항목이 그 영향을 받는 종류인지는 확인하지 않았다.
+- **CI 변경은 이 PC 에서 Actions 로 돌려 보지 못했다.** 워크플로 YAML 구문과 각 스크립트의 단독 실행만 확인했다. 첫 실행 결과는 Actions 에서 확인한다.
+- 악성 사전 차단은 **이미 알려진** 악성 패키지만 막는다(새 악성 패키지 · 이름이 비슷한 패키지는 못 본다). pip 이외(apk · deb, Arduino 라이브러리)는 대상이 아니다.
+- **펌웨어 SBOM(`firmware/*.sbom.cdx.json`)에는 PURL 검사를 적용하지 않았다.** 서명된 산출물이라 바꾸면 서명 · 시험이 깨지고, Arduino 라이브러리처럼 패키지 생태계가 없는 항목은 정직한 PURL 이 없다.
+- 서버 SBOM 에서 PURL 이 없는 것은 syft 가 바이너리에서 찾은 `Simple Launcher` 6개(application)와 운영체제 항목뿐이다(목록으로만 남긴다).

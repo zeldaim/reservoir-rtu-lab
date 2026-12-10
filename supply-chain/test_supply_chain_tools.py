@@ -1,0 +1,184 @@
+"""공급망 보조 도구 시험 - PURL 검사 · 악성 패키지 사전 차단 · VEX · 스캐너 교차검증 · 재검증 비교. 합성 입력으로 판정을 확인한다."""
+import datetime
+import json
+
+import pytest
+
+import malicious_check
+import purl_check
+import rescan_diff
+import scanner_crosscheck
+import vex
+
+
+# ── PURL ──
+def test_purl_missing_library_fails_but_application_only_listed():
+    sbom = {"components": [
+        {"type": "library", "name": "starlette", "version": "1.10.0", "purl": "pkg:pypi/starlette@1.10.0"},
+        {"type": "library", "name": "mystery", "version": "1"},                       # PURL 없음 → 실패
+        {"type": "application", "name": "gosu"},                                        # 목록에만
+        {"type": "file", "name": "a.py"},                                               # 대상 아님
+    ]}
+    r = purl_check.check(sbom)
+    assert r["ok"] is False and r["missing"] == ["mystery 1"] and r["listed_without_purl"] == ["application: gosu"]
+    assert r["by_type"] == {"pypi": 1}
+
+
+def test_purl_invalid_format_and_version_warning():
+    r = purl_check.check({"components": [{"type": "library", "name": "x", "version": "1", "purl": "pypi/x@1"}]})
+    assert r["ok"] is False and r["invalid"]
+    r = purl_check.check({"components": [{"type": "library", "name": "libc6", "version": "2.36-9+deb12u7", "purl": "pkg:deb/debian/libc6@2.36-9%2Bdeb12u7?arch=amd64"}]})
+    assert r["ok"] is True and r["version_warnings"] == []        # %2B 는 풀어서 비교한다
+    r = purl_check.check({"components": [{"type": "library", "name": "x", "version": "2", "purl": "pkg:pypi/x@1"}]})
+    assert r["ok"] is True and r["version_warnings"]               # 버전이 다르면 경고만
+
+
+def test_committed_server_sbom_has_purl_on_every_library():
+    from pathlib import Path
+    sbom = json.loads((Path(__file__).parent / "sbom-rtu-server-locked.cdx.json").read_text(encoding="utf-8"))
+    assert purl_check.check(sbom)["ok"] is True                    # 커밋된 실제 SBOM 에 적용
+
+
+# ── 악성 패키지 사전 차단 ──
+def _db(tmp_path, entries):
+    for i, e in enumerate(entries):
+        (tmp_path / f"{i}.json").write_text(json.dumps(e), encoding="utf-8")
+    return malicious_check.load_db(tmp_path)
+
+
+def osv(name, versions=None, ranges=None, withdrawn=None, i="MAL-1"):
+    aff = {"package": {"ecosystem": "PyPI", "name": name}}
+    if versions:
+        aff["versions"] = versions
+    if ranges:
+        aff["ranges"] = ranges
+    doc = {"id": i, "affected": [aff]}
+    if withdrawn:
+        doc["withdrawn"] = withdrawn
+    return doc
+
+
+def test_parse_lock_handles_hashes_markers_and_normalization():
+    text = "requests==2.33.0 \\\n    --hash=sha256:abc\nEvil_Pkg==1.0 ; python_version>'3'\n# c\n-r other.txt\nfoo[bar]==2\n"
+    assert malicious_check.parse_lock(text) == [("requests", "2.33.0"), ("evil-pkg", "1.0"), ("foo", "2")]
+
+
+def test_malicious_blocks_range_or_listed_version_but_only_notes_other_versions(tmp_path):
+    db = _db(tmp_path, [osv("evil-all", ranges=[{"type": "ECOSYSTEM"}], i="MAL-A"), osv("evil-one", versions=["1.0"], i="MAL-B")])
+    blocked, same = malicious_check.check([("evil-all", "9"), ("evil-one", "1.0"), ("evil-one", "2.0"), ("fine", "1")], db)
+    assert [b[1] for b in blocked] == ["MAL-A", "MAL-B"]
+    assert [s[0] for s in same] == ["evil-one==2.0"]
+
+
+def test_withdrawn_entries_are_ignored(tmp_path):
+    db = _db(tmp_path, [osv("was-flagged", ranges=[{"type": "ECOSYSTEM"}], withdrawn="2026-01-01T00:00:00Z")])
+    assert malicious_check.check([("was-flagged", "1")], db)[0] == []
+
+
+def test_empty_database_never_passes(tmp_path, capsys):
+    lock = tmp_path / "r.lock"
+    lock.write_text("requests==1\n")
+    assert malicious_check.main([str(lock), "--db", str(tmp_path)]) == 2   # 데이터를 못 받았는데 통과시키면 안 된다
+
+
+def test_main_exit_codes(tmp_path):
+    (tmp_path / "db").mkdir()
+    (tmp_path / "db" / "a.json").write_text(json.dumps(osv("evil", ranges=[{"type": "ECOSYSTEM"}])))
+    bad, ok = tmp_path / "bad.lock", tmp_path / "ok.lock"
+    bad.write_text("evil==1\n")
+    ok.write_text("requests==1\n")
+    assert malicious_check.main([str(bad), "--db", str(tmp_path / "db")]) == 1
+    assert malicious_check.main([str(ok), "--db", str(tmp_path / "db")]) == 0
+
+
+# ── VEX ──
+def match(vid, name, purl, path, sev="High"):
+    return {"vulnerability": {"id": vid, "severity": sev, "fix": {"state": "fixed", "versions": ["1.2"]}},
+            "artifact": {"name": name, "version": "1.0", "purl": purl, "locations": [{"path": path}]}}
+
+
+WAIVER = {"image": "rtu/postgres", "package": "stdlib", "path": "/usr/local/bin/gosu", "reason": "gosu 는 실행되지 않는다",
+          "expires": "2099-01-01", "reviewed": "2026-12-07", "vex_justification": "vulnerable_code_not_in_execute_path"}
+
+
+def test_vex_only_exports_waived_matches_with_their_justification():
+    data = {"matches": [match("CVE-1", "stdlib", "pkg:golang/stdlib@1.24", "/usr/local/bin/gosu"),
+                        match("CVE-2", "stdlib", "pkg:golang/stdlib@1.24", "/usr/bin/other")]}     # 위치가 다름 → 예외 아님
+    doc = vex.build(data, [WAIVER], "pkg:oci/postgres", "t", "2026-12-10T00:00:00Z")
+    assert doc["@context"] == "https://openvex.dev/ns/v0.2.0"
+    assert [s["vulnerability"]["name"] for s in doc["statements"]] == ["CVE-1"]
+    s = doc["statements"][0]
+    assert s["status"] == "not_affected" and s["justification"] == "vulnerable_code_not_in_execute_path"
+    assert s["products"][0]["subcomponents"] == [{"@id": "pkg:golang/stdlib@1.24"}]
+    assert "2099-01-01" in s["impact_statement"]
+
+
+def test_vex_refuses_waiver_without_justification():
+    w = {k: v for k, v in WAIVER.items() if k != "vex_justification"}
+    with pytest.raises(ValueError, match="vex_justification"):
+        vex.build({"matches": [match("CVE-1", "stdlib", "pkg:golang/stdlib@1.24", "/usr/local/bin/gosu")]}, [w], "p", "a", "t")
+    w["vex_justification"] = "because I said so"
+    with pytest.raises(ValueError):
+        vex.build({"matches": [match("CVE-1", "stdlib", "pkg:golang/stdlib@1.24", "/usr/local/bin/gosu")]}, [w], "p", "a", "t")
+
+
+def test_vex_expired_waiver_is_not_exported():
+    import gate
+    expired = {**WAIVER, "expires": "2020-01-01"}
+    assert gate.active_waivers([expired], "rtu/postgres", today=datetime.date(2026, 12, 10)) == []
+
+
+def test_committed_waivers_all_carry_a_valid_justification():
+    from pathlib import Path
+    for w in json.loads((Path(__file__).parent / "waivers.json").read_text(encoding="utf-8")):
+        assert w.get("vex_justification") in vex.JUSTIFICATIONS
+
+
+# ── 스캐너 교차검증 ──
+def gm(vid, name, ver, sev, state="fixed", related=()):
+    return {"vulnerability": {"id": vid, "severity": sev, "fix": {"state": state}}, "artifact": {"name": name, "version": ver},
+            "relatedVulnerabilities": [{"id": r} for r in related]}
+
+
+def tv(vid, name, ver, sev, fixed="1.1"):
+    return {"VulnerabilityID": vid, "PkgName": name, "InstalledVersion": ver, "Severity": sev, "FixedVersion": fixed}
+
+
+def test_crosscheck_matches_by_alias_and_reports_one_sided_findings():
+    grype = scanner_crosscheck._grype({"matches": [
+        gm("GHSA-xxxx", "starlette", "0.41", "High", related=["CVE-2025-1"]),     # grype 는 GHSA, Trivy 는 CVE 로 보고
+        gm("CVE-9", "openssl", "3.0", "Critical"),                                  # grype 만
+    ]})
+    trivy = scanner_crosscheck._trivy({"Results": [{"Vulnerabilities": [
+        tv("CVE-2025-1", "starlette", "0.41", "MEDIUM"),                            # 같은 발견, 심각도만 다름
+        tv("CVE-7", "zlib", "1.2", "HIGH"),                                         # Trivy 만
+    ]}]})
+    r = scanner_crosscheck.compare(grype, trivy)
+    assert (len(r["both"]), len(r["only_grype"]), len(r["only_trivy"]), r["severity_differs"]) == (1, 1, 1, 1)
+
+
+def test_crosscheck_strict_flags_fixable_high_seen_by_one_scanner(tmp_path):
+    g, t = tmp_path / "g.json", tmp_path / "t.json"
+    g.write_text(json.dumps({"matches": []}))
+    t.write_text(json.dumps({"Results": [{"Vulnerabilities": [tv("CVE-7", "zlib", "1.2", "HIGH")]}]}))
+    assert scanner_crosscheck.main([str(g), str(t)]) == 0                 # 보고만
+    assert scanner_crosscheck.main([str(g), str(t), "--strict"]) == 1     # 게이트가 못 보는 조치 가능 취약점
+    t.write_text(json.dumps({"Results": [{"Vulnerabilities": [tv("CVE-7", "zlib", "1.2", "HIGH", fixed="")]}]}))
+    assert scanner_crosscheck.main([str(g), str(t), "--strict"]) == 0     # 수정 버전이 없으면 조치 불가 → 막지 않음
+
+
+# ── 재검증 비교 ──
+def test_rescan_diff_new_resolved_and_sbom_drift(tmp_path):
+    old = {"matches": [match("CVE-1", "a", "p", "/x"), match("CVE-2", "b", "p", "/y")]}
+    new = {"matches": [match("CVE-2", "b", "p", "/y"), match("CVE-3", "c", "p", "/z"), match("CVE-4", "d", "p", "/w", sev="Low")]}
+    d = rescan_diff.diff(old, new)
+    assert list(d["new"]) == [("CVE-3", "c", "1.0")] and d["resolved"] == [("CVE-1", "a", "1.0")]    # Low 는 대상 아님
+    s = rescan_diff.sbom_diff({"components": [{"type": "library", "name": "x", "version": "1"}, {"type": "library", "name": "y", "version": "1"}]},
+                              {"components": [{"type": "library", "name": "x", "version": "2"}, {"type": "library", "name": "z", "version": "1"}]})
+    assert s["added"] == [("library", "z")] and s["removed"] == [("library", "y")] and s["changed"] == [(("library", "x"), "1", "2")]
+    o, n = tmp_path / "o.json", tmp_path / "n.json"
+    o.write_text(json.dumps(old))
+    n.write_text(json.dumps(new))
+    base = ["--old", str(o), "--new", str(n)]
+    assert rescan_diff.main(base) == 0
+    assert rescan_diff.main(base + ["--fail-on-new-fixable"]) == 1
