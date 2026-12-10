@@ -141,7 +141,7 @@ arrow([(526, 818), (526, 840), (1000, 840), (1000, 816)], RED, dash=True, label=
 text(50, 892, "C  보증과 정책 확인", 21, TEAL, 800)
 box(50, 906, 600, 128, "GitHub CI · 공개 레포 reservoir-rtu-lab", [
     "시험 724개 통과 (이 PC, 12-10) · SBOM · grype · KEV · Nuclei · CodeQL · gitleaks · Dependabot",
-    "12-10 보강: 악성 목록 대조 · PURL · VEX · 교차검증 (Actions 미확인)"], size=15, tsize=18)
+    "12-10 보강: 악성 목록 대조 · PURL · VEX · 교차검증 (Actions 확인)"], size=15, tsize=18)
 box(672, 906, 560, 128, "매일 보고서 (작업 스케줄러 08:00)", [
     "코드 규칙이 상태 판단, 로컬 LLM 은 서술만 → 검증기가 없는 근거 · 숫자 거부 → 공개 레포 rtu-reports"], size=15, tsize=18)
 box(1254, 906, 626, 128, "구역 정책을 세 기반에서 집행 확인", [

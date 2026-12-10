@@ -147,7 +147,7 @@ arrow([(1075, 1425), (1130, 1425)], "", "ok")
 box(745, 1500, 330, 60, "에이전트 → 매니저 전송", ["별도 에이전트 등록 · 암호화 전송은 안 함"], "off")
 arrow([(910, 1500), (910, 1475)], "", "off")
 box(45, 1500, 640, 110, "GitHub Actions 서명 (cosign keyless · OIDC) — main", ["SBOM · 취약점 결과 · 펌웨어 manifest 를 서명하고 바로 검증 (개인키 없음)", "서명자 신원 = 이 저장소의 security.yml@main · 투명성 로그(Rekor)에 시각이 남음", "장치는 이 서명을 검증하지 않는다 (장치 신뢰 기준 = 펌웨어에 박힌 ECDSA 공개키)"])
-box(1095, 1500, 365, 110, "공급망 검사 보강 (12-10 · 로컬 시험)", ["설치 전 악성 목록 대조 (pre-block)", "PURL · grype↔Trivy · VEX · 변화 비교", "시험 28개 통과 · Actions 실행 확인 전"], "off")   # 회색 점선: 만들어 로컬에서 시험했지만 CI 에서 아직 돌려 보지 못함
+box(1095, 1500, 365, 110, "공급망 검사 보강 (12-10)", ["설치 전 악성 목록 대조 (pre-block)", "PURL · grype↔Trivy · VEX · 변화 비교", "Actions 실행 확인 · VEX 를 Trivy · grype 가 수용"])
 
 # ⑩ 쿠버네티스 마이크로서비스 · ⑪ OPNsense 실측 (2026-12-05~08 추가: 문서 3.56 · network/opnsense/RESULT.md). 자세한 그림 = topology_k8s.svg
 zone(20, 1665, 900, 265, "⑩ 마이크로서비스 분리 (WSL kind-rtu · Calico — 한 PC 안의 클러스터, ③ 과 같은 코드)")
