@@ -46,6 +46,12 @@ def test_level_from_a_jump_or_alarm_updates_level_but_not_valve_and_pump():
     assert "rtu_level_cm 111" in text and "rtu_valve_open 0" in text and "rtu_pump_on 1" in text
 
 
+def test_periodic_level_report_updates_level_valve_and_pump():
+    """LEVEL_TEL(30초 주기, 12-10): 제어가 바뀌지 않아도 수위가 갱신돼야 관제 수위가 낡지 않는다."""
+    text = render([], [], True, [ev(1.0, "CONTROL", "L170 valve open pump off"), ev(31.0, "LEVEL_TEL", "L109 valve open pump off")])
+    assert "rtu_level_cm 109" in text and "rtu_level_reported_at 31.0" in text and "rtu_valve_open 1" in text
+
+
 def test_no_level_known_until_the_device_reports_one():
     text = render([], [], True, [ev(1.0, "FAIL", "1/5 in 60s")])
     assert "rtu_device_state_known 0" in text and "rtu_level_cm" not in text
