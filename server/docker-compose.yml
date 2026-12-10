@@ -53,7 +53,8 @@ services:
   tunnel:
     image: cloudflare/cloudflared@sha256:cb38f3f30910a7d51545118a179b8516eb7066eac61855d62ce6ed733c54ce70   # cloudflared 2024.12.2, 다이제스트로 고정
     profiles: ["tunnel"]
-    command: ["tunnel", "--no-autoupdate", "--url", "http://nginx:80"]
+    # --protocol http2: 기본 QUIC(UDP 7844)은 이 PC 망에서 수 분마다 끊겨(context canceled) 임시 주소가 사라졌다 (2026-12-10)
+    command: ["tunnel", "--no-autoupdate", "--protocol", "http2", "--url", "http://nginx:80"]
     networks: [front]
     depends_on: [nginx]
 
