@@ -3,6 +3,8 @@
 #   supply-chain  서버 이미지 빌드 → SBOM(syft) → 취약점(grype) → 배포 게이트(supply-chain/gate.py: 수정 가능한 Critical/High 면 차단)
 #   third-party   k8s 배포의 외부 이미지(redis · postgres · nginx 파생본, network/k8s/microservices/images) 각각 같은 SBOM → 취약점 → 게이트
 #                 (예외는 supply-chain/waivers.json: 패키지 + 위치 + 이유 + 만료일). 결과는 SARIF 로 Security 탭에도 올린다(push · 주간만)
+#   pre-block     설치 전 차단: 잠금 파일의 고정 의존성을 OpenSSF malicious-packages 목록과 대조 (알려진 악성 이름이면 실패)
+#                 supply-chain 작업에는 PURL 검사(막음) · Trivy 교차검증 · 기준선과의 변화 비교(보고만)가, third-party 에는 VEX 내보내기가 더해졌다
 #   kernel        Falco 룰 검증 · 운영 호스트 커널(tools/kernel/target_kernel.txt)이 CISA KEV 커널 CVE 에 해당하는지 (경고만, 막지 않음)
 #   report        위 결과를 docs 형식의 Markdown 한 장으로 (작업 요약 + 아티팩트)
 # 도구 이미지 · 액션은 다이제스트 · 커밋 SHA 로 고정. 주 1회 다시 돈다 (취약점 DB · KEV 목록이 바뀌므로).
@@ -23,6 +25,7 @@ env:
   SYFT: anchore/syft@sha256:e97e20b6e6d1699c60296b66ab337941724f9bd06ac279d893eda89601fc4b2a      # 1.57.2 (supply-chain/run.sh 와 같음)
   GRYPE: anchore/grype@sha256:661583704a253c0448ed63998b5ea2cd9d5a76ee71eedc4aed439b8ce3e93a1c    # 0.122.1
   FALCO: falcosecurity/falco@sha256:1562a643953f938e02f47319b5214d93a235f11f646d60e9b8a516fd5a64698e
+  TRIVY: aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36     # 교차검증용 두 번째 스캐너 (grype 와 같은 SBOM 을 읽는다)
 
 jobs:
   api-bom:
@@ -55,6 +58,27 @@ jobs:
           name: api-bom
           path: spec/
 
+  pre-block:
+    # 설치 전 차단: 이미지를 빌드하기 전에, 고정된 의존성 이름이 알려진 악성 패키지 목록에 있는지 본다. 목록은 매번 새로 받는다(주간 재실행이 새 항목을 잡는다).
+    # 못 보는 것: 목록에 아직 없는 새 악성 패키지 · 이름이 비슷한 패키지(typosquat) · pip 이외(apk/deb 패키지, Arduino 라이브러리).
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ossf/malicious-packages
+          path: .malicious-db
+          sparse-checkout: osv/malicious/pypi
+          persist-credentials: false
+      - name: 고정 의존성 대조 (알려진 악성 이름이면 실패)
+        run: |
+          set -o pipefail
+          python3 supply-chain/malicious_check.py --db .malicious-db/osv/malicious/pypi \
+            server/requirements.lock requirements-dev.lock | tee malicious.txt
+          { echo '### 악성 패키지 사전 차단'; echo '```'; cat malicious.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
   supply-chain:
     runs-on: ubuntu-24.04
     steps:
@@ -67,6 +91,10 @@ jobs:
         run: |
           mkdir -p out
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$SYFT" docker:rtu-server:ci -o cyclonedx-json > out/sbom.cdx.json
+      - name: PURL 검사 (라이브러리는 모두 PURL 로 식별돼야 한다)
+        run: |
+          set -o pipefail
+          python3 supply-chain/purl_check.py out/sbom.cdx.json | tee out/purl.txt
       - name: 취약점 스캔
         run: docker run --rm -v "$PWD/out:/w" "$GRYPE" sbom:/w/sbom.cdx.json -o json=/w/vulns.json -o sarif=/w/vulns.sarif
       - name: 배포 게이트 (수정 가능한 Critical/High 면 실패)
@@ -74,6 +102,22 @@ jobs:
         run: |
           set -o pipefail
           python3 supply-chain/gate.py out/vulns.json | tee out/gate.txt
+      - name: 교차검증 - 같은 SBOM 을 Trivy 로도 (보고만 한다)
+        # 판정은 위 게이트(grype)가 한다. 한쪽만 찾은 것은 사람이 볼 목록이지 오탐 판정이 아니다. Trivy DB 를 못 받아도 CI 를 깨지 않는다.
+        if: always()
+        continue-on-error: true
+        run: |
+          docker run --rm -v "$PWD/out:/w" "$TRIVY" sbom /w/sbom.cdx.json --format json -o /w/trivy.json --quiet
+          python3 supply-chain/scanner_crosscheck.py out/vulns.json out/trivy.json --json out/crosscheck.json | tee out/crosscheck.txt
+          { echo '### 스캐너 교차검증 (grype ↔ Trivy)'; echo '```'; cat out/crosscheck.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: 재검증 - 커밋된 기준선과의 변화 (보고만 한다)
+        # 코드가 그대로여도 취약점 DB · 베이스 이미지가 바뀌면 결과가 바뀐다. 주 1회 스케줄 실행이 이 비교를 남긴다.
+        if: always()
+        continue-on-error: true
+        run: |
+          python3 supply-chain/rescan_diff.py --old supply-chain/vulns-rtu-server-locked.json --new out/vulns.json \
+            --old-sbom supply-chain/sbom-rtu-server-locked.cdx.json --new-sbom out/sbom.cdx.json | tee out/rescan-diff.txt
+          { echo '### 기준선 대비 변화'; echo '```'; cat out/rescan-diff.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -116,6 +160,11 @@ jobs:
         run: |
           set -o pipefail
           python3 supply-chain/gate.py out/vulns.json --waivers supply-chain/waivers.json --image "rtu/$IMAGE" | tee out/gate.txt
+      - name: VEX 내보내기 (사람이 검토한 예외 → OpenVEX)
+        if: always()
+        run: |
+          python3 supply-chain/vex.py out/vulns.json --waivers supply-chain/waivers.json --image "rtu/$IMAGE" \
+            --product "pkg:oci/$IMAGE?repository_url=rtu/$IMAGE" --out out/vex.openvex.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
