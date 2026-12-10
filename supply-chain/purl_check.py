@@ -48,7 +48,7 @@ def check(sbom: dict) -> dict:
         elif t in LISTED and not p:
             listed.append(f"{t}: {name}")
     return {"libraries": libs, "by_type": dict(by_type), "missing": missing, "invalid": invalid,
-            "listed_without_purl": listed, "version_warnings": warn, "ok": not (missing or invalid)}
+            "listed_without_purl": listed, "version_warnings": warn, "ok": libs > 0 and not (missing or invalid)}
 
 
 def main(argv: list[str] | None = None) -> int:

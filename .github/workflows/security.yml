@@ -59,7 +59,7 @@ jobs:
           path: spec/
 
   pre-block:
-    # 설치 전 차단: 이미지를 빌드하기 전에, 고정된 의존성 이름이 알려진 악성 패키지 목록에 있는지 본다. 목록은 매번 새로 받는다(주간 재실행이 새 항목을 잡는다).
+    # 설치 전 차단: 이 작업이 통과해야 supply-chain · third-party 가 시작된다(needs). 이미지를 빌드하기 전에, 고정된 의존성 이름이 알려진 악성 패키지 목록에 있는지 본다. 목록은 매번 새로 받는다(주간 재실행이 새 항목을 잡는다).
     # 못 보는 것: 목록에 아직 없는 새 악성 패키지 · 이름이 비슷한 패키지(typosquat) · pip 이외(apk/deb 패키지, Arduino 라이브러리).
     runs-on: ubuntu-24.04
     steps:
@@ -74,12 +74,15 @@ jobs:
           persist-credentials: false
       - name: 고정 의존성 대조 (알려진 악성 이름이면 실패)
         run: |
-          set -o pipefail
+          rc=0
           python3 supply-chain/malicious_check.py --db .malicious-db/osv/malicious/pypi \
-            server/requirements.lock requirements-dev.lock | tee malicious.txt
+            server/requirements.lock requirements-dev.lock > malicious.txt 2>&1 || rc=$?
+          cat malicious.txt
           { echo '### 악성 패키지 사전 차단'; echo '```'; cat malicious.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"          # 차단(1) · 데이터/입력 오류(2) 모두 실패로 남긴다
 
   supply-chain:
+    needs: [pre-block]            # 악성 이름이 있으면 이미지를 빌드(= pip install)하기 전에 멈춘다. sign 은 이 작업을 기다리므로 같이 멈춘다
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -91,10 +94,6 @@ jobs:
         run: |
           mkdir -p out
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$SYFT" docker:rtu-server:ci -o cyclonedx-json > out/sbom.cdx.json
-      - name: PURL 검사 (라이브러리는 모두 PURL 로 식별돼야 한다)
-        run: |
-          set -o pipefail
-          python3 supply-chain/purl_check.py out/sbom.cdx.json | tee out/purl.txt
       - name: 취약점 스캔
         run: docker run --rm -v "$PWD/out:/w" "$GRYPE" sbom:/w/sbom.cdx.json -o json=/w/vulns.json -o sarif=/w/vulns.sarif
       - name: 배포 게이트 (수정 가능한 Critical/High 면 실패)
@@ -102,6 +101,12 @@ jobs:
         run: |
           set -o pipefail
           python3 supply-chain/gate.py out/vulns.json | tee out/gate.txt
+      - name: PURL 검사 (라이브러리는 모두 PURL 로 식별돼야 한다)
+        # 게이트 뒤에 둔다: 이 검사가 실패해도 스캔 · 게이트 · 업로드는 이미 끝나 있다. always() 라서 게이트가 실패해도 이 결과는 남는다.
+        if: always()
+        run: |
+          set -o pipefail
+          python3 supply-chain/purl_check.py out/sbom.cdx.json | tee out/purl.txt
       - name: 교차검증 - 같은 SBOM 을 Trivy 로도 (보고만 한다)
         # 판정은 위 게이트(grype)가 한다. 한쪽만 찾은 것은 사람이 볼 목록이지 오탐 판정이 아니다. Trivy DB 를 못 받아도 CI 를 깨지 않는다.
         if: always()
@@ -135,6 +140,7 @@ jobs:
       security-events: write
 
   third-party:
+    needs: [pre-block]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -296,7 +302,7 @@ jobs:
           path: signed/
 
   report:
-    needs: [api-bom, supply-chain, kernel, nuclei]
+    needs: [api-bom, pre-block, supply-chain, kernel, nuclei]
     if: always()
     runs-on: ubuntu-24.04
     steps:
