@@ -5,7 +5,7 @@
       [--old-sbom supply-chain/sbom-rtu-server-locked.cdx.json --new-sbom out/sbom.cdx.json] [--fail-on-new-fixable]
 
 보여 주는 것: 새로 생긴 Critical/High · 사라진 것 · SBOM 구성요소의 추가/제거/버전 변경.
-기본은 보고만 한다. `--fail-on-new-fixable` 은 **수정 버전이 있는 새 Critical/High** 가 생겼을 때만 종료 코드 1.
+기본은 보고만 한다. `--fail-on-new-fixable` 은 **수정 버전이 있는 새 Critical/High**(또는 기존 발견에 수정 버전이 새로 나온 것)가 있을 때만 종료 코드 1.
 (기준선은 커밋된 스캔 결과다. 서버를 다시 빌드해 기준선을 갱신하는 것은 사람이 한다 - 이 도구는 파일을 바꾸지 않는다.)
 """
 from __future__ import annotations
@@ -33,7 +33,8 @@ def components(sbom: dict) -> dict:
 
 def diff(old: dict, new: dict) -> dict:
     fo, fn = findings(old), findings(new)
-    return {"new": {k: fn[k] for k in fn.keys() - fo.keys()}, "resolved": sorted(fo.keys() - fn.keys())}
+    became = {k: fn[k] for k in fn.keys() & fo.keys() if fn[k]["fixed"] and not fo[k]["fixed"]}   # 같은 발견에 수정 버전이 새로 나왔다 - 가장 조치하기 쉬운 변화
+    return {"new": {k: fn[k] for k in fn.keys() - fo.keys()}, "resolved": sorted(fo.keys() - fn.keys()), "became_fixable": became}
 
 
 def sbom_diff(old: dict, new: dict) -> dict:
@@ -57,9 +58,11 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     old, new = json.load(open(a.old, encoding="utf-8")), json.load(open(a.new, encoding="utf-8"))
     d = diff(old, new)
-    fixable = {k: v for k, v in d["new"].items() if v["fixed"]}
+    fixable = {**{k: v for k, v in d["new"].items() if v["fixed"]}, **d["became_fixable"]}
     print(f"재검증: 취약점 DB {_db(old)} → {_db(new)}")
-    print(f"  Critical/High 새로 {len(d['new'])}건(수정 버전 있음 {len(fixable)}) · 사라짐 {len(d['resolved'])}건")
+    print(f"  Critical/High 새로 {len(d['new'])}건(수정 버전 있음 {sum(1 for v in d['new'].values() if v['fixed'])}) · 수정 버전이 새로 나옴 {len(d['became_fixable'])}건 · 사라짐 {len(d['resolved'])}건")
+    for (vid, pkg, ver), v in sorted(d["became_fixable"].items())[:15]:
+        print(f"  수정 나옴 {v['sev']:8} {vid:20} {pkg} {ver} → 수정: {', '.join(v['fixed_in'])}")
     for (vid, pkg, ver), v in sorted(d["new"].items())[:15]:
         print(f"  새로 {v['sev']:8} {vid:20} {pkg} {ver} → {'수정: ' + ', '.join(v['fixed_in']) if v['fixed'] else '수정 없음'}")
     if a.old_sbom and a.new_sbom:

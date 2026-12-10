@@ -26,25 +26,40 @@ def normalize(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name).lower()  # PEP 503
 
 
-def parse_lock(text: str) -> list[tuple[str, str]]:
-    """`name==version` 만 읽는다(해시 줄 · 주석 · -r · 환경 마커는 건너뜀). 고정되지 않은 줄은 무시한다 - 잠금 파일은 모두 == 이다."""
-    out = []
+def parse_lock_strict(text: str) -> tuple[list[tuple[str, str]], list[str]]:
+    """(고정 의존성, 읽지 못한 줄). 읽지 못한 줄은 `name @ url` · `-e` · `>=` 처럼 == 로 고정되지 않은 줄 등 -
+    조용히 건너뛰면 검사가 비어 통과하므로 따로 돌려준다. 주석 · 해시 줄 · `-r`/`--index-url` 같은 옵션은 읽을 대상이 아니다."""
+    out, unparsed = [], []
     for line in text.splitlines():
-        if line.lstrip().startswith(("#", "-", "--hash")):
+        s = line.strip()
+        if not s or s.startswith(("#", "--hash")):
+            continue
+        if s.startswith("-"):
+            if s.startswith(("-e ", "--editable")):
+                unparsed.append(s)
             continue
         m = REQ.match(line)
         if m:
             out.append((normalize(m.group(1)), m.group(2)))
-    return out
+        else:
+            unparsed.append(s)
+    return out, unparsed
 
 
-def load_db(db_dir) -> dict[str, list[dict]]:
-    """정규화한 패키지 이름 → [{id, versions(set|None)}]  (versions None = 범위/전체 버전이 영향)."""
+def parse_lock(text: str) -> list[tuple[str, str]]:
+    return parse_lock_strict(text)[0]
+
+
+def load_db(db_dir, errors: list | None = None) -> dict[str, list[dict]]:
+    """정규화한 패키지 이름 → [{id, versions(set|None)}]  (versions None = 범위/전체 버전이 영향).
+    읽지 못한 파일은 errors 에 모은다 - 받다 만 체크아웃이 항목을 조용히 잃는 것을 막는다."""
     db: dict[str, list[dict]] = {}
     for f in Path(db_dir).rglob("*.json"):
         try:
             doc = json.loads(f.read_text(encoding="utf-8"))
         except (OSError, ValueError):
+            if errors is not None:
+                errors.append(str(f))
             continue
         if doc.get("withdrawn"):
             continue
@@ -75,13 +90,21 @@ def main(argv: list[str] | None = None) -> int:
     if not Path(a.db).is_dir():
         print(f"오류: 데이터베이스 디렉터리가 없다: {a.db}", file=sys.stderr)
         return 2
-    db = load_db(a.db)
+    bad_files: list[str] = []
+    db = load_db(a.db, bad_files)
+    if bad_files:
+        print(f"오류: 읽지 못한 목록 파일 {len(bad_files)}개 (예: {bad_files[0]}) - 체크아웃이 깨졌을 수 있다. 통과시키지 않는다.", file=sys.stderr)
+        return 2
     if not db:
         print("오류: 목록이 비어 있다 - 데이터를 못 받았을 수 있다. 비어 있는 목록으로는 통과시키지 않는다.", file=sys.stderr)
         return 2
     blocked, same_name, total = [], [], 0
     for lock in a.locks:
-        pins = parse_lock(Path(lock).read_text(encoding="utf-8"))
+        pins, unparsed = parse_lock_strict(Path(lock).read_text(encoding="utf-8"))
+        if not pins or unparsed:
+            why = f"고정 의존성을 하나도 못 읽었다" if not pins else f"읽지 못한 줄 {len(unparsed)}개 (예: {unparsed[0]})"
+            print(f"오류: {lock}: {why}. 검사가 비어 통과하는 것을 막는다.", file=sys.stderr)
+            return 2
         total += len(pins)
         b, s = check(pins, db)
         blocked += [(lock, *x) for x in b]

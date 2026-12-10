@@ -182,3 +182,70 @@ def test_rescan_diff_new_resolved_and_sbom_drift(tmp_path):
     base = ["--old", str(o), "--new", str(n)]
     assert rescan_diff.main(base) == 0
     assert rescan_diff.main(base + ["--fail-on-new-fixable"]) == 1
+
+
+# ── 코드 리뷰 반영 (fail-open 방지) ──
+def test_lock_lines_that_cannot_be_read_fail_closed(tmp_path):
+    pins, un = malicious_check.parse_lock_strict("good==1.0 \\n    --hash=sha256:a\n-r other.txt\n--index-url https://x\n# c\n-e .\nfoo @ https://x/y.whl\nbar>=1\n")
+    assert pins == [("good", "1.0")] and un == ["-e .", "foo @ https://x/y.whl", "bar>=1"]
+    (tmp_path / "db").mkdir()
+    (tmp_path / "db" / "a.json").write_text(json.dumps(osv("evil", ranges=[{"type": "ECOSYSTEM"}])))
+    for text in ("", "# only comments\n", "foo @ https://x/y.whl\n", "good==1\nbar>=1\n"):   # 0개 · 읽지 못한 줄이 있으면 통과시키지 않는다
+        lock = tmp_path / "x.lock"
+        lock.write_text(text)
+        assert malicious_check.main([str(lock), "--db", str(tmp_path / "db")]) == 2, text
+
+
+def test_unreadable_database_file_fails_closed(tmp_path):
+    db = tmp_path / "db"
+    db.mkdir()
+    (db / "ok.json").write_text(json.dumps(osv("evil", ranges=[{"type": "ECOSYSTEM"}])))
+    (db / "truncated.json").write_text('{"id": "MAL-9", "affected": [')       # 받다 만 파일
+    lock = tmp_path / "r.lock"
+    lock.write_text("requests==1\n")
+    assert malicious_check.main([str(lock), "--db", str(db)]) == 2
+
+
+def test_purl_empty_sbom_fails():
+    assert purl_check.check({"components": []})["ok"] is False
+    assert purl_check.check({"components": [{"type": "file", "name": "a.py"}]})["ok"] is False
+
+
+def test_vex_requires_purl_and_skips_severities_the_gate_does_not_waive():
+    import copy
+    no_purl = match("CVE-1", "stdlib", "pkg:golang/stdlib@1.24", "/usr/local/bin/gosu")
+    del no_purl["artifact"]["purl"]
+    with pytest.raises(ValueError, match="PURL"):
+        vex.build({"matches": [no_purl]}, [WAIVER], "p", "a", "t")           # 패키지로 좁힐 수 없으면 이미지 전체 면제가 되므로 거부
+    low = copy.deepcopy(match("CVE-2", "stdlib", "pkg:golang/stdlib@1.24", "/usr/local/bin/gosu", sev="Medium"))
+    assert vex.build({"matches": [low]}, [WAIVER], "p", "a", "t")["statements"] == []
+    stmt = vex.build({"matches": [match("CVE-1", "stdlib", "pkg:golang/stdlib@1.24", "/usr/local/bin/gosu")]}, [WAIVER], "p", "a", "t")["statements"][0]
+    assert "/usr/local/bin/gosu" in stmt["impact_statement"]                    # 위치는 문장에 남긴다
+
+
+def test_rescan_diff_reports_fix_becoming_available(tmp_path):
+    def m_(fixed):
+        x = match("CVE-1", "a", "p", "/x")
+        x["vulnerability"]["fix"] = {"state": "fixed" if fixed else "not-fixed", "versions": ["2.0"] if fixed else []}
+        return x
+    old, new = {"matches": [m_(False)]}, {"matches": [m_(True)]}
+    d = rescan_diff.diff(old, new)
+    assert d["new"] == {} and list(d["became_fixable"]) == [("CVE-1", "a", "1.0")]
+    o, n = tmp_path / "o.json", tmp_path / "n.json"
+    o.write_text(json.dumps(old))
+    n.write_text(json.dumps(new))
+    assert rescan_diff.main(["--old", str(o), "--new", str(n), "--fail-on-new-fixable"]) == 1
+
+
+def test_crosscheck_normalizes_names_versions_and_dedupes():
+    grype = scanner_crosscheck._grype({"matches": [
+        gm("CVE-1", "Typing_Extensions", "4.1", "High"),
+        gm("CVE-1", "Typing_Extensions", "4.1", "High"),                           # 위치만 다른 같은 발견
+        gm("CVE-2", "stdlib", "go1.24.1", "High"),
+    ]})
+    trivy = scanner_crosscheck._trivy({"Results": [{"Vulnerabilities": [
+        tv("CVE-1", "typing-extensions", "4.1", "HIGH"),
+        tv("CVE-2", "stdlib", "v1.24.1", "HIGH"),
+    ]}]})
+    r = scanner_crosscheck.compare(grype, trivy)
+    assert (len(r["both"]), len(r["only_grype"]), len(r["only_trivy"])) == (2, 0, 0)

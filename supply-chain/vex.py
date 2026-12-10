@@ -8,6 +8,8 @@
   - **새로운 판단을 만들지 않는다.** 문서에 들어가는 것은 게이트가 이미 인정한 예외(패키지 + 이미지 안 위치 + 이유 + 만료일)뿐이다.
     예외 항목마다 OpenVEX 정당화(`vex_justification`)가 있어야 한다. 없으면 오류 - 사람이 고르지 않은 정당화를 대신 채우지 않는다.
   - 만료된 예외는 나가지 않는다(게이트와 같은 규칙). 만료되면 VEX 에서도 사라지고 취약점이 다시 보인다.
+  - **범위가 게이트 예외보다 넓다**: 게이트 예외는 패키지 + 이미지 안 위치이지만 OpenVEX 는 위치를 표현하지 못해 제품 + 패키지(PURL)로 나간다.
+    같은 PURL 이 이미지의 다른 위치에도 있으면 스캐너가 그것도 `not_affected` 로 볼 수 있다. 위치는 impact_statement 에만 적는다.
   - `affected` 문장은 만들지 않는다(조치 방법을 지어내게 된다). 막힌 것은 게이트 출력이 말한다.
 검증: `grype <이미지> --vex out/vex.openvex.json` 으로 스캐너가 실제로 이 문서를 받아들이는지 확인한다(README).
 """
@@ -34,6 +36,8 @@ CONTEXT = "https://openvex.dev/ns/v0.2.0"
 def build(vuln_json: dict, waivers: list[dict], product: str, author: str, timestamp: str) -> dict:
     statements = []
     for m in vuln_json.get("matches", []):
+        if m["vulnerability"]["severity"] not in gate.BAD:   # 게이트가 예외로 다루는 심각도만
+            continue
         w = gate.waived_by(m, waivers)
         if not w:
             continue
@@ -41,12 +45,14 @@ def build(vuln_json: dict, waivers: list[dict], product: str, author: str, times
         if j not in JUSTIFICATIONS:
             raise ValueError(f"예외 항목에 vex_justification 이 없거나 OpenVEX 값이 아니다 ({w['package']} {w['path']}): {sorted(JUSTIFICATIONS)}")
         sub = m["artifact"].get("purl")
+        if not sub:  # 하위 구성요소 없이 내보내면 "이미지 전체에 영향 없음"이 된다 - 예외는 패키지 + 위치로 좁은 것이다
+            raise ValueError(f"{m['vulnerability']['id']}: 스캔 결과에 PURL 이 없어 예외를 패키지 단위로 좁힐 수 없다 ({w['package']} {w['path']})")
         stmt = {
             "vulnerability": {"name": m["vulnerability"]["id"]},
             "products": [{"@id": product, **({"subcomponents": [{"@id": sub}]} if sub else {})}],
             "status": "not_affected",
             "justification": j,
-            "impact_statement": f"{w['reason']} (검토 {w.get('reviewed', '?')} · 만료 {w['expires']})",
+            "impact_statement": f"{w['reason']} [위치 {w['path']} · 검토 {w.get('reviewed', '?')} · 만료 {w['expires']}]",
         }
         if stmt not in statements:
             statements.append(stmt)

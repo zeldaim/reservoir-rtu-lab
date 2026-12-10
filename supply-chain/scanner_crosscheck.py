@@ -17,9 +17,25 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 
 BAD = ("CRITICAL", "HIGH")
+
+
+def _key(name: str, ver: str) -> tuple[str, str]:
+    """스캐너마다 표기가 다르다: 파이썬 이름은 PEP 503 으로, Go 표준 라이브러리 버전의 `go`/`v` 접두는 뗀다(grype go1.24 ↔ Trivy v1.24)."""
+    return re.sub(r"[-_.]+", "-", name).lower(), re.sub(r"^(go|v)(?=\d)", "", ver)
+
+
+def _dedupe(items: list[dict]) -> list[dict]:
+    seen, out = set(), []
+    for x in items:  # 같은 패키지 · 같은 취약점이 위치마다 여러 번 나오는 것을 하나로
+        k = (x["pkg"], frozenset(x["ids"]))
+        if k not in seen:
+            seen.add(k)
+            out.append(x)
+    return out
 
 
 def _grype(doc: dict) -> list[dict]:
@@ -27,7 +43,7 @@ def _grype(doc: dict) -> list[dict]:
     for m in doc.get("matches", []):
         v, a = m["vulnerability"], m["artifact"]
         ids = {v["id"]} | {r["id"] for r in m.get("relatedVulnerabilities", []) if r.get("id")}
-        out.append({"pkg": (a["name"].lower(), a["version"]), "ids": ids, "sev": v["severity"].upper(),
+        out.append({"pkg": _key(a["name"], a["version"]), "ids": ids, "sev": v["severity"].upper(),
                     "fixed": v.get("fix", {}).get("state") == "fixed"})
     return out
 
@@ -37,12 +53,13 @@ def _trivy(doc: dict) -> list[dict]:
     for res in doc.get("Results") or []:
         for v in res.get("Vulnerabilities") or []:
             ids = {v["VulnerabilityID"]} | set(v.get("VendorIDs") or [])
-            out.append({"pkg": (v["PkgName"].lower(), v["InstalledVersion"]), "ids": ids, "sev": (v.get("Severity") or "UNKNOWN").upper(),
+            out.append({"pkg": _key(v["PkgName"], v["InstalledVersion"]), "ids": ids, "sev": (v.get("Severity") or "UNKNOWN").upper(),
                         "fixed": bool(v.get("FixedVersion"))})
     return out
 
 
 def compare(grype: list[dict], trivy: list[dict]) -> dict:
+    grype, trivy = _dedupe(grype), _dedupe(trivy)
     by_pkg: dict = {}
     for t in trivy:
         by_pkg.setdefault(t["pkg"], []).append(t)
