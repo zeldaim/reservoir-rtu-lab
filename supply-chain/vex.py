@@ -10,6 +10,7 @@
   - 만료된 예외는 나가지 않는다(게이트와 같은 규칙). 만료되면 VEX 에서도 사라지고 취약점이 다시 보인다.
   - **범위가 게이트 예외보다 넓다**: 게이트 예외는 패키지 + 이미지 안 위치이지만 OpenVEX 는 위치를 표현하지 못해 제품 + 패키지(PURL)로 나간다.
     같은 PURL 이 이미지의 다른 위치에도 있으면 스캐너가 그것도 `not_affected` 로 볼 수 있다. 위치는 impact_statement 에만 적는다.
+  - **패키지 PURL 형태는 범위가 더 넓다**: 이 문서를 받는 쪽이 같은 PURL 을 쓰는 다른 이미지에도 적용할 수 있다. 문서는 이 이미지의 것으로만 쓴다.
   - `affected` 문장은 만들지 않는다(조치 방법을 지어내게 된다). 막힌 것은 게이트 출력이 말한다.
 검증: `grype <이미지> --vex out/vex.openvex.json` 으로 스캐너가 실제로 이 문서를 받아들이는지 확인한다(README).
 """
@@ -49,7 +50,9 @@ def build(vuln_json: dict, waivers: list[dict], product: str, author: str, times
             raise ValueError(f"{m['vulnerability']['id']}: 스캔 결과에 PURL 이 없어 예외를 패키지 단위로 좁힐 수 없다 ({w['package']} {w['path']})")
         stmt = {
             "vulnerability": {"name": m["vulnerability"]["id"]},
-            "products": [{"@id": product, **({"subcomponents": [{"@id": sub}]} if sub else {})}],
+            # 두 형태를 함께 낸다. ① 패키지 PURL 자체를 제품으로: Trivy 0.77 은 syft SBOM(루트에 PURL 이 없다)을 읽을 때 이 형태만 적용한다
+            # (2026-12-10 실측: 제품 + 하위 구성요소 형태는 억제 0건, 이 형태는 Critical 1 · High 25 억제). ② 이미지 제품 + 하위 구성요소: 이미지 식별자를 아는 스캐너용.
+            "products": [{"@id": sub}, {"@id": product, "subcomponents": [{"@id": sub}]}],
             "status": "not_affected",
             "justification": j,
             "impact_statement": f"{w['reason']} [위치 {w['path']} · 검토 {w.get('reviewed', '?')} · 만료 {w['expires']}]",
