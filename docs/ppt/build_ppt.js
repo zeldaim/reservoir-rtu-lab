@@ -546,6 +546,15 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
   ], { x: 6.2, y: 1.95, w: 3.1, h: 2.6, fontSize: 12, color: HEX.gray, paraSpaceAfter: 8 });
 }
 
+// ---- 마지막: 감사합니다 (PWM LED 매트릭스 디자인, 2026-12-10) ----
+// 그림은 D:\pwm-photo\tools\make_ppt_closing.py 가 만든다: ESP32 + 32x32 WS2812B 에 띄운 교표 · 배수지 그림의 듀티 값을 LED 점으로
+{
+  const s = pres.addSlide();
+  s.background = { color: "0B1F2E" };
+  s.addImage({ path: PPT_IMG + "closing_led.png", x: 0, y: 0, w: 10, h: 5.625, altText: "감사합니다. 32x32 LED 매트릭스 두 개: 왼쪽 학교 교표, 오른쪽 무인 배수지 탱크 그림. ESP32 와 WS2812B 1,024개에 픽셀마다 PWM 듀티 0~255, 감마 2.2 보정으로 띄운 것" });
+  s.addNotes("마지막 장 그림은 이 과제에서 배운 PWM 밝기 조절을 1,024개 LED 로 늘린 토이 프로젝트입니다. 사진 값을 감마 2.2 로 바꿔 듀티로 넣었습니다.");
+}
+
 (async () => {
   await pres.writeFile({ fileName: "rtu-portfolio.pptx" });
   await applyTheme("rtu-portfolio.pptx", THEME);
