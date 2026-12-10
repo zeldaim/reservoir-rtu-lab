@@ -301,6 +301,8 @@ void processTask(void*) {
   int64_t lastIter = esp_timer_get_time();
   TickType_t lastWake = xTaskGetTickCount();
   char d[32];
+  uint32_t levelTelAt = 0;                 // LEVEL_TEL 을 마지막으로 보낸 시각
+  bool levelTelSent = false;
 #if USE_ECU_CORE
   {
     sg_config_t cfg;
@@ -366,6 +368,13 @@ void processTask(void*) {
           llActive = false;
         }
 
+        // 수위 주기 보고 (12-10, 아래 #else 판 · Python logic.py 와 같은 형식) - CONTROL 은 바뀔 때만이라 관제 수위가 낡았다
+        if (LEVEL_TEL_MS && (!levelTelSent || now - levelTelAt >= LEVEL_TEL_MS)) {
+          levelTelAt = now; levelTelSent = true;
+          snprintf(d, sizeof(d), "L%d valve %s pump %s", level, valveOpen ? "open" : "shut", pumpOn ? "on" : "off");
+          logEvent("LEVEL_TEL", d);
+        }
+
         // LCD 2줄 - SU = 센서 위조 의심(래치), IL = 인터록으로 정지
         char l2[17];
         snprintf(l2, sizeof(l2), "L%3d V%s P%s", level, valveOpen ? "OPN" : "SHT",
@@ -426,8 +435,6 @@ void processTask(void*) {
         logEvent("CONTROL", d);
       }
       // 수위 주기 보고 (Python 판 logic.py 와 같은 형식)
-      static uint32_t levelTelAt = 0;
-      static bool levelTelSent = false;
       if (LEVEL_TEL_MS && (!levelTelSent || now - levelTelAt >= LEVEL_TEL_MS)) {
         levelTelAt = now; levelTelSent = true;
         snprintf(d, sizeof(d), "L%d valve %s pump %s", level, valveOpen ? "open" : "shut", pumpOn ? "on" : "off");
