@@ -109,7 +109,9 @@ def test_vex_only_exports_waived_matches_with_their_justification():
     assert [s["vulnerability"]["name"] for s in doc["statements"]] == ["CVE-1"]
     s = doc["statements"][0]
     assert s["status"] == "not_affected" and s["justification"] == "vulnerable_code_not_in_execute_path"
-    assert s["products"][0]["subcomponents"] == [{"@id": "pkg:golang/stdlib@1.24"}]
+    # 패키지 PURL 자체를 제품으로 낸 형태(Trivy 가 SBOM 에서 적용하는 형태)와 이미지 제품 + 하위 구성요소 형태를 함께 낸다
+    assert s["products"] == [{"@id": "pkg:golang/stdlib@1.24"},
+                             {"@id": "pkg:oci/postgres", "subcomponents": [{"@id": "pkg:golang/stdlib@1.24"}]}]
     assert "2099-01-01" in s["impact_statement"]
 
 

@@ -50,7 +50,7 @@ starlette 가 1.0 메이저로 바뀌는 큰 도약이라 **기존 테스트 26�
 | # | 하는 일 | 도구 | CI | 실제 데이터로 확인한 것 |
 |---|---|---|---|---|
 | 1 | 라이브러리가 모두 PURL 로 식별되는지(없으면 **실패**) | `purl_check.py` | `supply-chain` | 커밋된 서버 SBOM: 라이브러리 116개 중 116개(deb 87 · pypi 29) |
-| 2 | 사람이 검토한 예외(`waivers.json`)를 **OpenVEX** 로 내보냄 | `vex.py` | `third-party` | 단위 시험만. 아래 한계 참고 |
+| 2 | 사람이 검토한 예외(`waivers.json`)를 **OpenVEX** 로 내보냄 | `vex.py` | `third-party` | 단위 시험 + **실제 Trivy 0.77.0 이 이 문서를 받아들여 Critical 1 · High 25 를 억제**(postgres 파생 이미지 SBOM). grype 는 아직 |
 | 3 | 같은 SBOM 을 grype · Trivy 로 스캔해 서로 다른 발견을 모아 보여 줌(**보고만**) | `scanner_crosscheck.py` | `supply-chain` | 단위 시험 + 실제 Trivy 0.77.0 출력(postgres 파생 이미지 SBOM, 66건)을 파서가 읽는 것까지. grype 쪽과 맞춰 본 것은 아직 |
 | 4 | 설치 **전에** 잠금 파일을 OpenSSF malicious-packages 와 대조(알려진 악성이면 **실패**). `pre-block` 이 통과해야 이미지 빌드(`supply-chain` · `third-party`)와 서명(`sign`)이 시작된다(`needs`) | `malicious_check.py` | `pre-block` | 실제 목록 12,144개 파일(이름 12,143개) 대 이 레포 고정 의존성 73개 → 통과. 목록에서 뽑은 대조군은 차단 2건 · 참고 1건으로 정확히 나옴 |
 | 5 | 다시 스캔한 결과를 커밋된 기준선과 비교(새 Critical/High · 사라진 것 · SBOM 구성요소 변화, **보고만**) | `rescan_diff.py` | `supply-chain` | 같은 파일끼리 비교해 변화 0 확인 |
@@ -66,8 +66,8 @@ starlette 가 1.0 메이저로 바뀌는 큰 도약이라 **기존 테스트 26�
 
 ### 한계 (숨기지 않는다)
 
-- **VEX 의 범위는 게이트 예외보다 넓다.** 게이트 예외는 패키지 + 이미지 안 위치지만 OpenVEX 는 위치를 표현하지 못해 제품 + 패키지(PURL)로 나간다. 같은 PURL 이 이미지의 다른 위치에도 있으면 스캐너가 그것도 `not_affected` 로 볼 수 있다(위치는 `impact_statement` 에만 적는다). 게이트와 같은 심각도(Critical/High)만 내보낸다.
-- **VEX 를 grype 가 실제로 받아들이는지(`grype --vex`) 확인하지 못했다.** 이 PC 의 디스크가 가득 차 Docker 이미지 저장소가 손상돼(2026-12-10) 이미지 빌드 · 스캔을 못 돌렸다. 제품 식별자(`pkg:oci/...`)가 스캐너가 이미지에 붙이는 식별자와 맞는지가 열린 질문이다.
+- **VEX 의 범위는 게이트 예외보다 넓다.** 게이트 예외는 패키지 + 이미지 안 위치지만 OpenVEX 는 위치를 표현하지 못해 패키지(PURL) 단위로 나간다. 같은 PURL 이 이미지의 다른 위치에도 있으면 스캐너가 그것도 `not_affected` 로 볼 수 있고, 문서를 받는 쪽이 같은 PURL 의 다른 이미지에 적용할 수도 있다(위치는 `impact_statement` 에만 적는다). 이 문서는 해당 이미지의 것으로만 쓴다. 게이트와 같은 심각도(Critical/High)만 내보낸다.
+- **VEX 를 grype 가 받아들이는지(`grype --vex`)는 확인하지 못했다.** grype 취약점 DB 를 풀 디스크가 없었다. 대신 Trivy 로 확인했고 **처음 형태는 틀렸다**: 이미지 제품 + 하위 구성요소 형태는 Trivy 가 syft SBOM(루트에 PURL 이 없다)에서 적용하지 않아 억제가 0건이었다. 패키지 PURL 자체를 제품으로 낸 형태만 적용돼(Critical 1 · High 25 억제) 지금은 두 형태를 함께 낸다. 그 대가로 문서의 범위가 넓어진다(아래).
 - **grype ↔ Trivy 를 실제로 맞춰 보지 못했다.** Trivy 0.77.0 은 Docker 없이 실행 파일로 돌려 postgres 파생 이미지 SBOM 을 66건(Critical 1 · High 25 · Medium 31 · Low 3 · Unknown 6)으로 읽었고 교차검증 파서가 그것을 정상 해석한다. 그러나 grype 가 취약점 DB(압축 해제 후 수 GB)를 받을 디스크가 없어 같은 SBOM 의 grype 결과가 없다 - 결과 비교는 디스크를 확보한 뒤에 한다.
 - grype 는 이 SBOM 의 Go 바이너리에 대해 "함수 심볼이 없어 모듈 단위로 매칭하므로 오탐이 있을 수 있다"고 경고한다(2026-12-10 실행 로그). `waivers.json` 의 gosu(`stdlib`) 항목이 그 영향을 받는 종류인지는 확인하지 않았다.
 - **CI 변경은 이 PC 에서 Actions 로 돌려 보지 못했다.** 워크플로 YAML 구문과 각 스크립트의 단독 실행만 확인했다. 첫 실행 결과는 Actions 에서 확인한다.
