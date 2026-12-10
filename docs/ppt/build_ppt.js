@@ -496,14 +496,15 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
 
 // ---- 11. 공급망 · 안전성 ----
 {
-  const s = slide("공급망과 안전성", `자동 시험 수는 GitHub Actions 의 main ${CI_RUN} 실행 기준(16묶음 전부 통과). 외부 이미지 게이트는 12-07, 취약점 DB 날짜에 따라 결과가 바뀔 수 있어 게이트 출력에 DB 시각을 남깁니다. postgres 의 gosu 35건은 이 배포에서 실행되지 않는다는 근거로 예외 처리했고 2027-03-07 에 만료됩니다.`);
+  const s = slide("공급망과 안전성", `자동 시험 수는 GitHub Actions 의 main ${CI_RUN} 실행 기준(16묶음 전부 통과). 외부 이미지 게이트는 12-07, 취약점 DB 날짜에 따라 결과가 바뀔 수 있어 게이트 출력에 DB 시각을 남깁니다. postgres 의 gosu 35건은 이 배포에서 실행되지 않는다는 근거로 예외 처리했고 2027-03-07 에 만료됩니다. 12-10 보강: 설치 전 악성 패키지 대조(OpenSSF 목록 12,144개 파일, 고정 의존성 73개 통과), PURL 검사(서버 SBOM 라이브러리 116/116), 검토한 예외를 OpenVEX 로 내보내면 실제 Trivy 와 grype 가 받아들임(grype: Critical/High 35 → 0), 같은 날 grype↔Trivy 교차검증(수정 가능한 Critical/High 를 한쪽만 찾은 것 0건). 한계: grype 에만 있는 발견(서버 이미지 167건)이 Trivy 에 없는 이유는 확인하지 않았고, 설치 전 차단은 이미 알려진 악성 패키지만 막습니다. 12-10 에 CI 게이트가 막혔던 원인은 12-09~10 에 수정본이 나온 libzstd1 · glibc 였고 베이스 이미지 패키지 고정 업그레이드로 풀었습니다.`);
   stat(s, 0.5, 1.3, 2.9, "SBOM · 서명", "펌웨어 SBOM, 빌드 서명, 서명된 업데이트만 적용", HEX.teal);
   stat(s, 3.55, 1.3, 2.9, "외부 이미지 게이트", "redis · nginx: 수정 가능한 Critical/High 50 · 121건 → 0. postgres 35건(gosu)은 근거 · 만료일 있는 예외", HEX.amber);
   stat(s, 6.6, 1.3, 2.9, `${CI_TOTAL}개`, "자동 시험 통과 (CI 16묶음: 펌웨어 · 서버 · Modbus · 정수장 · ML · 필드버스 · 공급망 …)", HEX.teal);
   T(s, [
     { text: "통신이 끊기고 서버가 죽고 센서가 위조돼도 로컬 인터록이 유지되는지 시험", options: { bullet: true, breakLine: true } },
-    { text: "서버 · 외부 이미지: 다이제스트 고정, SBOM, 취약점 게이트로 배포를 막음, cosign 서명", options: { bullet: true } },
-  ], { x: 0.5, y: 3.25, w: 9.0, h: 1.5, fontSize: 15, paraSpaceAfter: 8 });
+    { text: "서버 · 외부 이미지: 다이제스트 고정, SBOM, 취약점 게이트로 배포를 막음, cosign 서명", options: { bullet: true, breakLine: true } },
+    { text: "12-10 보강: 설치 전 악성 목록 대조 · PURL 검사 · OpenVEX(Trivy · grype 수용 확인) · grype↔Trivy 교차검증 · 기준선 대비 재검증", options: { bullet: true } },
+  ], { x: 0.5, y: 3.25, w: 9.0, h: 1.8, fontSize: 15, paraSpaceAfter: 8 });
 }
 
 // ---- 12. 한계 ----
@@ -540,7 +541,7 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
   T(s, "자료", { x: 6.2, y: 1.45, w: 3.1, h: 0.4, fontSize: 16, bold: true, color: HEX.teal });
   T(s, [
     { text: "소스: github.com/zeldaim/reservoir-rtu-lab", options: { breakLine: true } },
-    { text: "개발 문서: docs/개발문서_초안.md (3.1~3.56, 부록 F 핵심 코드 48곳), docs/마이크로서비스_분리.md", options: { breakLine: true } },
+    { text: "개발 문서: docs/개발문서_초안.md (3.1~3.62, 부록 F 핵심 코드 48곳), docs/마이크로서비스_분리.md", options: { breakLine: true } },
     { text: "생성형 AI: 사고 리포트, 룰 초안 제안, 점검 보고서, 개발 도구(Claude Code)", options: {} },
   ], { x: 6.2, y: 1.95, w: 3.1, h: 2.6, fontSize: 12, color: HEX.gray, paraSpaceAfter: 8 });
 }
