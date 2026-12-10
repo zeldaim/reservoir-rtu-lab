@@ -98,6 +98,7 @@ const int LEVEL_LOW     = 50;              // 이 아래면 밸브 닫고 펌프
 const int LEVEL_HH      = 190;             // 넘침 경보
 const int LEVEL_LL      = 20;              // 고갈 경보
 const int JUMP_CM_PER_S = 30;              // 1초에 이만큼 넘게 변하면 이상
+const uint32_t LEVEL_TEL_MS = 30000;       // 이 간격으로 LEVEL_TEL(수위 · 밸브 · 펌프)을 보낸다. 0 = 끔 (CONTROL 은 바뀔 때만이라 관제 수위가 낡았다, 12-10)
 const uint32_t JUMP_WINDOW_MS = 10000;     // 급변은 첫 건만 바로, 이 시간 동안은 묶어서 한 줄
 const int ALARM_DEADBAND = 5;              // 경보 해제는 기준에서 이만큼(cm) 되돌아와야
 const uint32_t PROCESS_MS = 200;
@@ -423,6 +424,14 @@ void processTask(void*) {
         valveOpen = false; pumpOn = true;
         snprintf(d, sizeof(d), "L%d valve shut pump on", level);
         logEvent("CONTROL", d);
+      }
+      // 수위 주기 보고 (Python 판 logic.py 와 같은 형식)
+      static uint32_t levelTelAt = 0;
+      static bool levelTelSent = false;
+      if (LEVEL_TEL_MS && (!levelTelSent || now - levelTelAt >= LEVEL_TEL_MS)) {
+        levelTelAt = now; levelTelSent = true;
+        snprintf(d, sizeof(d), "L%d valve %s pump %s", level, valveOpen ? "open" : "shut", pumpOn ? "on" : "off");
+        logEvent("LEVEL_TEL", d);
       }
       // 인터록: 모터가 뜨거우면 제어 판단과 상관없이 펌프를 끈다 (식을 때까지)
       float motor = readMotorTempC();
