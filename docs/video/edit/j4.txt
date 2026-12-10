@@ -1,0 +1,1 @@
+서버: 30분에 PIN 실패 10회 → SLOW_BRUTEFORCE 탐지 → 운전원 알림 (NOTIFY)

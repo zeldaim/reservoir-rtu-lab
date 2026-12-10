@@ -1,0 +1,1 @@
+클립 C · D · 통신을 따로 떼면 제어가 멈추지 않는가 (Wokwi · MicroPython)

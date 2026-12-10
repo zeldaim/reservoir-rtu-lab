@@ -1,0 +1,2 @@
+클립 J · 실제 장치 연동
+Wokwi C++ (실제 Wi-Fi) → HMAC 서명 사건 → 터널 → 서버 탐지 · 대응 → Grafana
