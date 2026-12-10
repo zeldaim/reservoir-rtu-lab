@@ -5,6 +5,10 @@
 
 | 파일 | 클립 · 장면 | 만든 방법 |
 |---|---|---|
+| **`clips/RTU_시연_최종.mp4` (11:10)** | **최종 합본 (2026-12-10)** - 대본 순서: 1 회로 → B → C·D → 6 Modbus → 7 사이드카 → 7b → 7c J → 8 서버 탐지 → 9 ML → 9b AI 보고서 → 10 정리 | `edit/build_final.py` (1920x1080 으로 맞춰 이어 붙임, 화면 녹화라 무음) |
+| `clips/B_정상운전_잠금_침입.mp4` (1:31) | 2 정상 운전 · 3 잠금 · 4 침입 · 급변 · 센서 래치 해제 (Wokwi MicroPython) | 사용자 녹화 2개 + `edit/build_b2.py` |
+| `clips/CD_작업분리_전후.mp4` (2:11) | 5 작업 분리 후 process 210~272ms / 전 2,095~2,142ms | 사용자 녹화 + `edit/build_cd.py` |
+| `clips/J_장치_서버_관제.mp4` (2:07) | 7c Wokwi C++ → 서명 사건 → 서버 탐지(SLOW_BRUTEFORCE) · 대응(NOTIFY) → Grafana, 수위 30초 보고(LEVEL_TEL) | 사용자 녹화 2개 + `edit/build_j.py` |
 | `clips/7b_2차고도화_제출본.mp4` (2:13) | 7b S1 센서 위조 · S4 명령 주입 · S6 통신 단절 | 사용자 화면 녹화 + ffmpeg 편집 |
 | `clips/F_사이드카.mp4` (38초) | F · 장면 7 사이드카 (SCADA 8095) | Edge 헤드리스 화면 전송 녹화 + `run_sidecar.py` 6/6 |
 | `clips/I_AI보고서.mp4` (32초) | I · 장면 9b 로컬 LLM 일일 보고서 → 12-02 검증 거부 줄 | 같은 녹화기 |
@@ -13,7 +17,7 @@
 | `captures/cmd_E6.png` · `cmd_E8.png` | 장면 6 Modbus 무인증 쓰기 · 장면 8 느린 무차별 대입 + 보고서 | `demo_E.py` (임시 서버 8091) |
 | `stills/A · H1 · H2 · G1 · G2` | 1 회로 · 9 ML 표(문서 3.28 · 3.29) · 10 정리 | `stills.py` |
 
-남은 촬영 (사용자 Wokwi): B 정상 운전 · 잠금 · 침입, C · D 작업 분리 후 · 전, J 장치 → 서버 → 배수지 대시보드 (3.59).
+촬영 완료 (2026-12-10). 사용자 원본 화면 녹화(수백 MB ~ 1.6GB)는 저장소에 넣지 않았다 - 이 PC `C:\Users\zeldaim\Videos\화면 녹화\`. 편집 스크립트의 원본 경로도 이 PC 기준이다.
 진행 스크립트는 레포 밖 `D:\practice\영상녹화\` (`cdp_rec.py` 녹화기 · `demo_*.py` · `stills.py`).
 
 ## 7b 편집 다시 만들기
