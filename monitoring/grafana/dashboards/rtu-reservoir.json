@@ -69,7 +69,7 @@
     },
     "overrides": []
    },
-   "description": "장치가 마지막으로 보고한 수위. 장치는 제어가 바뀔 때(170cm 이상 배수 · 50cm 이하 급수) · 경보 · 급변 때만 수위를 보낸다.",
+   "description": "장치가 마지막으로 보고한 수위. 장치는 30초마다(LEVEL_TEL, 12-10 추가) 그리고 제어가 바뀔 때(170cm 이상 배수 · 50cm 이하 급수) · 경보 · 급변 때 수위를 보낸다.",
    "options": {
     "showThresholdMarkers": true,
     "showThresholdLabels": true
@@ -368,7 +368,7 @@
   },
   {
    "id": 8,
-   "title": "수위 추이 - 보고된 값만 (제어가 바뀔 때 · 경보 · 급변 때 갱신)",
+   "title": "수위 추이 - 보고된 값 (30초마다 + 제어 변경 · 경보 · 급변 때)",
    "type": "timeseries",
    "gridPos": {
     "x": 0,
