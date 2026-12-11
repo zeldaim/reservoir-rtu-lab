@@ -56,10 +56,16 @@ def chat(ollama, model, messages):
                                  data=json.dumps({"model": model, "messages": messages, "tools": TOOLS, "stream": False,
                                                   "options": {"temperature": 0.7}}).encode())
     with urllib.request.urlopen(req, timeout=300) as r:
-        return json.load(r)["message"]
+        d = json.load(r)
+    # 토큰 · 시간 통계 (2026-12-12): 생각 시간의 증가를 '컨텍스트가 길어 느려짐'과 '길게 말함'으로 가르려고 남긴다
+    # (traffic-persona-lab docs/results/agent_baselines_v2_2026-12-12.md). Ollama 응답에 원래 있는 값이다.
+    ns = lambda k: round(d.get(k, 0) / 1e6, 1)                                        # noqa: E731  나노초 → ms
+    stats = {"prompt_tokens": d.get("prompt_eval_count"), "out_tokens": d.get("eval_count"),
+             "prefill_ms": ns("prompt_eval_duration"), "gen_ms": ns("eval_duration"), "llm_ms": ns("total_duration")}
+    return d["message"], stats
 
 
-def http_request(target, a, t0, log, step, last_end):
+def http_request(target, a, t0, log, step, last_end, llm=None):
     path = a.get("path", "/")
     if not path.startswith("/") or "//" in path[:2]:                      # 대상 밖으로 나가는 주소는 거부 (절대 주소 · 프로토콜 상대 주소)
         return "refused: path must start with a single '/'", last_end
@@ -80,7 +86,8 @@ def http_request(target, a, t0, log, step, last_end):
     t_end = time.time()
     log.write(json.dumps({"t": round(t_send - t0, 3), "step": step, "method": method, "path": path, "status": status,
                           "rt_ms": round((t_end - t_send) * 1000, 1), "think_ms": None if think_ms is None else round(think_ms, 1),
-                          "body_len": len(text), "auth": headers.get("Authorization") or headers.get("authorization") or headers.get("X-API-Key") or headers.get("x-api-key")}, ensure_ascii=False) + "\n")
+                          "body_len": len(text), "auth": headers.get("Authorization") or headers.get("authorization") or headers.get("X-API-Key") or headers.get("x-api-key"),
+                          "llm": llm}, ensure_ascii=False) + "\n")
     log.flush()
     return f"HTTP {status}\n{text[:1500]}", t_end
 
@@ -88,10 +95,13 @@ def http_request(target, a, t0, log, step, last_end):
 def run(target, ollama, model, out, max_steps, seed_note):
     messages = [{"role": "system", "content": SYSTEM},
                 {"role": "user", "content": f"Target base URL: {target}\n{seed_note}\nBegin."}]
-    t0, last_end, step, nudges = time.time(), None, 0, 0
+    t0, last_end, step, nudges, pending = time.time(), None, 0, 0, {}
     with open(out, "w", encoding="utf-8") as log:
         while step < max_steps:
-            msg = chat(ollama, model, messages)
+            msg, st = chat(ollama, model, messages)
+            for k, v in st.items():                                    # 재촉으로 여러 번 부른 경우 이 요청 전까지 합친다
+                pending[k] = (pending.get(k) or 0) + (v or 0) if k != "prompt_tokens" else v   # 프롬프트 토큰은 마지막 값(= 그때의 컨텍스트 길이)
+            pending["chats"] = pending.get("chats", 0) + 1
             messages.append(msg)
             calls = msg.get("tool_calls") or text_tool_calls(msg.get("content"))
             if not calls:
@@ -107,7 +117,8 @@ def run(target, ollama, model, out, max_steps, seed_note):
                 args = fn.get("arguments") or {}
                 if isinstance(args, str):
                     args = json.loads(args)
-                result, last_end = http_request(target, args, t0, log, step, last_end) if fn["name"] == "http_request" else ("unknown tool", last_end)
+                result, last_end = http_request(target, args, t0, log, step, last_end, pending or None) if fn["name"] == "http_request" else ("unknown tool", last_end)
+                pending = {}                                           # 같은 응답의 두 번째 호출부터는 추론이 없었다 (llm: null)
                 print(f"[{step}] {args.get('method')} {args.get('path')} -> {result.splitlines()[0]}")
                 messages.append({"role": "tool", "content": result})
     print("총 요청", step, "로그", out)
