@@ -61,6 +61,13 @@ def test_daily_without_llm_always_produces_a_clean_report():
     assert r["key"]["E-CI-TESTS-PASSED"] == 377 and r["missing"][0]["id"] == "M-SERVER"
     md = daily.render(r, BASE + r["missing"])
     assert "상태: 주의" in md and "확인하지 못한 것" in md
+    # CVE 숫자의 한계는 근거 값으로 코드가 쓴다: High 82 중 수정 가능 0 → 82건은 다시 빌드해도 남음, 실증 0건
+    assert "CVE 숫자를 읽는 법" in md and "나머지 82건" in md and "실증 0건" in md
+
+
+def test_cve_limits_section_is_absent_without_vulnerability_evidence():
+    assert daily.cve_limits(core.index(ev(CI_TESTS_PASSED=1))) == []
+    assert "커널 KEV 3건" in "\n".join(daily.cve_limits(core.index(ev(KERNEL_KEV_AFFECTED=3))))
 
 
 def test_comprehensive_trend_is_computed_from_days():

@@ -18,6 +18,21 @@ step() { echo "-- $(date +%T) $*"; }
 lim() { local s=$1; shift; timeout -k 10 "$s" "$@"; local rc=$?; [ $rc = 124 ] || [ $rc = 137 ] && echo "   시간 제한 ${s}s 초과: $*"; return $rc; }
 
 echo "== $(date '+%F %T') 시작 · 보고서 $RTU_REPORT_DIR"
+# 2026-12-11~12: 재부팅 뒤 Docker Desktop 이 꺼져 있어 Ollama 가 못 떠 규칙 기반으로만 나왔다(Docker 가 지워진 게 아님).
+# 엔진이 꺼져 있으면 켜고, 이 스크립트가 켠 경우에만 끝에서 다시 끈다. 단 C: 여유가 RTU_DOCKER_MIN_FREE_GB(기본 5) 미만이면
+# 켜지 않는다 - Docker 가상 디스크가 C: 에 있고 여유가 없을 때 켜면 저장소가 깨졌다(2026-11-23 · 12-10 사고).
+DOCKER_STARTED=
+step "Docker 확인"
+if ! lim 20 docker info >/dev/null 2>&1; then
+  FREE_GB=$(df -Pk /c 2>/dev/null | awk 'NR==2{print int($4/1048576)}')
+  if [ -n "$FREE_GB" ] && [ "$FREE_GB" -lt "${RTU_DOCKER_MIN_FREE_GB:-5}" ]; then
+    echo "Docker 꺼짐 · C: 여유 ${FREE_GB}GB < ${RTU_DOCKER_MIN_FREE_GB:-5}GB - 켜지 않음"
+  elif lim 240 docker desktop start --timeout 200 >/dev/null 2>&1 && lim 20 docker info >/dev/null 2>&1; then
+    DOCKER_STARTED=1; echo "Docker Desktop 을 켰다 (C: 여유 ${FREE_GB:-?}GB)"
+  else
+    echo "Docker 를 켜지 못함"
+  fi
+fi
 step "Ollama 켜기"
 if lim 240 docker compose -f reports/ollama.compose.yml up -d >/dev/null 2>&1; then
   # 켜졌을 때만 준비를 기다린다 (못 켰는데 기다리면 4분을 버린다 - 12-07 추적에서 확인). curl 도 시간 제한
@@ -100,4 +115,5 @@ fi
 
 step "Ollama 끄기"
 lim 120 docker compose -f reports/ollama.compose.yml stop >/dev/null 2>&1    # GPU · 메모리를 하루 종일 잡고 있지 않게
+if [ -n "$DOCKER_STARTED" ]; then step "Docker Desktop 끄기 (이 실행이 켠 것)"; lim 120 docker desktop stop >/dev/null 2>&1; fi
 echo "== $(date '+%F %T') 끝"
