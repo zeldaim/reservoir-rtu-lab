@@ -55,6 +55,32 @@ def build(evidence_doc: dict, use_llm: bool = True) -> dict:
             "missing": [e for e in ev if e.get("missing")]}
 
 
+def cve_limits(ix: dict[str, dict]) -> list[str]:
+    """CVE 숫자를 읽는 법 - 코드가 근거 값으로만 만든다(LLM 문장 아님). 숫자는 매칭 결과이지 실증이 아니다 (문서 3.52.1)."""
+    g = lambda k: ix[k]["value"] if k in ix and not ix[k].get("missing") else None   # noqa: E731
+    tot, crit, high, fix, kev = (g(k) for k in ("E-SEC-VULN-TOTAL", "E-SEC-VULN-CRITICAL", "E-SEC-VULN-HIGH",
+                                                "E-SEC-VULN-FIXABLE-HIGH", "E-KERNEL-KEV-AFFECTED"))
+    if tot is None and high is None and kev is None:
+        return []
+    L = ["", "## CVE 숫자를 읽는 법 (숫자 ≠ 실증)", ""]
+    if tot is not None:
+        L.append(f"- 서버 이미지 {tot}건은 스캐너(grype)가 SBOM 의 패키지 이름 · 버전을 취약점 DB 와 **맞춘 수**다. "
+                 "그 코드가 이 서버에서 실행되는지, 밖에서 닿는 경로가 있는지는 보지 않았다 `E-SEC-VULN-TOTAL`")
+    if high is not None and fix is not None:
+        ch = high + (crit or 0)
+        L.append(f"- Critical/High {ch}건 중 수정 버전이 있는 것은 {fix}건이다. 나머지 {ch - fix}건은 배포판이 아직 고치지 않아 "
+                 "다시 빌드해도 남는다 - 숫자가 커도 지금 할 조치가 있다는 뜻은 아니고, 영향이 있는지는 VEX(영향 없음의 근거)로 "
+                 "따로 판단해야 한다 `E-SEC-VULN-HIGH` `E-SEC-VULN-FIXABLE-HIGH`")
+    if kev:
+        L.append(f"- 커널 KEV {kev}건은 **버전 번호만** 대조했다. 배포판이 백포트한 수정은 반영하지 못하고(과대 · 과소 둘 다 가능), "
+                 "이 커널에서 악용을 재현하지 않았다 `E-KERNEL-KEV-AFFECTED`")
+    L += ["- 이 보고서는 어떤 CVE 도 실제로 악용해 보지 않았다(**실증 0건**). 숫자는 '확인할 후보 목록'이지 '뚫리는 곳의 수'가 아니다.",
+          "- 같은 경고의 외부 사례(2026-12-09 파이썬 사용자 모임 · Lablup 발표): 악성 패키지 스캐너 탐지 448건 중 실제 악성은 17건(3.8%), "
+          "오탐 65.2%. 컨테이너 이미지의 Critical/High 는 빌드 후 오래된 이미지일수록 많았고(빌드 당일 151건 · 24일 지난 이미지 877건), "
+          "늘어난 대부분은 다시 빌드하면 사라지는 커널 헤더(linux-libc-dev) 항목이었다. 탐지 수는 판정이 아니다."]
+    return L
+
+
 def render(r: dict, ev: list[dict]) -> str:
     ix = core.index(ev)
     cite = lambda ids: " ".join(f"`{i}`" for i in ids)      # noqa: E731
@@ -63,6 +89,7 @@ def render(r: dict, ev: list[dict]) -> str:
         L += ["## 상태 이유 (코드 규칙)", ""] + [f"- [{core.STATUS_KO[x['level']]}] {x['why']} {cite(x['evidence'])}" for x in r["reasons"]] + [""]
     L += ["## 핵심 수치", "", "| 근거 | 항목 | 값 |", "|---|---|---|"]
     L += [f"| `{k}` | {ix[k]['label']} | {v} |" for k, v in r["key"].items()]
+    L += cve_limits(ix)
     L += ["", "## 서술 (검증을 통과한 문장만)", ""] + [f"- {c['text']} {cite(c['evidence'])}" for c in r["claims"]]
     if r["next_actions"]:
         L += ["", "## 다음 조치", ""] + [f"- {c['text']} {cite(c['evidence'])}" for c in r["next_actions"]]
