@@ -131,6 +131,113 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
   T(s, "제품명은 부품이 모델로 삼은 실물의 예시이며 구매 · 시험한 제품이 아니다. pH · 탁도 · 염소와 LM35 는 시뮬레이터에서 10kΩ 포텐셔미터가 0~3.3V 출력을 대신한다.", { x: 0.3, y: 4.98, w: 9.0, h: 0.3, fontSize: 9, color: HEX.gray });
 }
 
+// ---- 4c~4f. 파이썬 임베디드 코드 해설과 고찰 (2026-12-11, 개발문서 3.63) ----
+const codeBox = (s, x, y, w, h, lines, size) => {
+  s.addShape(pres.ShapeType.roundRect, { x, y, w, h, rectRadius: 0.06, fill: { color: HEX.deep }, line: { color: HEX.deep, width: 0 }, objectName: "code-box" });
+  T(s, lines.map((t, i) => ({ text: t, options: { breakLine: i < lines.length - 1 } })),
+    { x: x + 0.15, y: y + 0.12, w: w - 0.3, h: h - 0.24, fontSize: size || 10, fontFace: "Consolas", color: "EAF4F4", objectName: "code-text" });
+};
+const bullets = (s, items, o) => T(s, items.map((t, i) => ({ text: t, options: { bullet: true, breakLine: i < items.length - 1 } })),
+  Object.assign({ fontSize: 12, paraSpaceAfter: 7 }, o));
+
+{
+  const s = slide("파이썬 임베디드 코드: 6묶음 2,271줄", "장치 안에서 도는 코드는 모두 MicroPython 입니다. 핀을 만지는 파일은 hal.py 하나뿐이고, 판단 로직(logic.py)은 핀도 시계도 직접 만지지 않아서 PC 의 일반 파이썬에서 시험이 돕니다. 시험 146개는 2026-12-11 에 이 PC 에서 직접 실행한 결과입니다. 개발 문서 3.63.1.");
+  const hd = (t) => ({ text: t, options: { bold: true, color: "FFFFFF", fill: { color: HEX.teal }, fontSize: 11, valign: "middle" } });
+  const c = (t, o) => ({ text: t, options: Object.assign({ fontSize: 11, valign: "middle" }, o || {}) });
+  const rows = [
+    ["hal.py", "132", "핀을 만지는 유일한 파일 (초음파 · LM35 · 서보 PWM · 부저 · LCD)"],
+    ["logic.py", "550", "판단 로직: 출입통제 · 수위 제어 · 인터록 · 위조 의심 래치"],
+    ["main.py", "268", "asyncio 작업 7개 + 로직이 시킨 일을 하드웨어에 연결"],
+    ["sign.py", "46", "HMAC-SHA256 서명 (표준 hmac 모듈이 없어 정의대로 구현)"],
+    ["netclient · transport", "387", "사건 큐 · 재시도 · 실제 HTTPS (Wi-Fi · NTP · TLS)"],
+    ["updater · ecdsa_p256", "348", "서명된 업데이트만 적용 (롤백 · 전원 차단 복구)"],
+  ].map((r, i) => r.map((t, j) => c(t, { bold: j === 0, color: j === 0 ? HEX.teal : HEX.ink, align: j === 1 ? "right" : "left", fill: { color: i % 2 ? "FFFFFF" : HEX.pale } })));
+  s.addTable([[hd("파일"), hd("줄"), hd("역할")], ...rows],
+    { x: 0.4, y: 1.15, w: 6.3, colW: [1.7, 0.6, 4.0], rowH: 0.42, border: { type: "solid", pt: 0.5, color: "D0D7DE" }, fontFace: "Malgun Gothic", margin: 0.05 });
+  stat(s, 7.0, 1.15, 2.6, "146 passed", "장치 없이 PC 에서 도는 펌웨어 시험 (2026-12-11 실행, 45초)");
+  T(s, "logic.py 는 Effects 통로로만 바깥에 일을 시킨다 → 시험에서는 가짜, 장치에서는 main.py 가 hal.py 에 연결", { x: 7.0, y: 3.0, w: 2.6, h: 1.4, fontSize: 11, color: HEX.gray });
+  T(s, "원문 코드 전체: 개발 문서 부록 F.1 · 해설: 3.63", { x: 0.4, y: 4.4, w: 6.3, h: 0.3, fontSize: 11, color: HEX.gray });
+}
+
+{
+  const s = slide("코드 해설 ①: 초음파 → 수위, 각도 → PWM", "hal.py 의 두 곳입니다. 초음파는 트리거에 10마이크로초 펄스를 주면 echo 가 HIGH 인 시간이 소리의 왕복 시간이고, 약 58마이크로초가 1cm 라서 58 로 나눕니다. 응답이 없으면 -1 을 돌려주고, 이 -1 이 로직에서 펌프를 끄는 조건이 됩니다. 서보는 50Hz 주기 20ms 중 펄스 폭이 각도를 정하고, 90도는 1,472마이크로초(듀티 약 4,823/65535)입니다. 개발 문서 3.63.2.");
+  codeBox(s, 0.4, 1.15, 5.4, 3.3, [
+    "# hal.py - 초음파 수위계",
+    "self.trig.value(1)",
+    "time.sleep_us(10)",
+    "self.trig.value(0)",
+    "us = time_pulse_us(self.echo, 1, 30000)",
+    "return -1 if us < 0 else us // 58",
+    "",
+    "# hal.py - 서보 각도 → PWM 듀티",
+    "pulse_us = 544 + angle * (2400 - 544) // 180",
+    "self.pwm.duty_u16(pulse_us * 65535 // 20000)",
+  ], 13);
+  bullets(s, [
+    "10us 펄스 → echo HIGH 시간 = 소리 왕복 시간. 약 58us 가 1cm 라 us // 58 = 거리(cm)",
+    "30ms 안에 응답이 없으면 -1: 센서 오류를 값으로 올려 보낸다",
+    "서보: 20ms 주기 중 0.544~2.4ms 펄스가 0~180도. 90도 = 1,472us ≈ 듀티 4,823",
+    "하드웨어 계층은 판단하지 않고 값만 돌려준다",
+  ], { x: 6.0, y: 1.2, w: 3.6, h: 3.8, fontSize: 14 });
+}
+
+{
+  const s = slide("코드 해설 ②: 한 코어에서 200ms 를 지키는 법", "main.py 의 공정 작업입니다. 일한 뒤 200ms 를 쉬면 주기가 200ms 에 일한 시간을 더한 값이 되므로, 다음에 깨어날 시각을 미리 200ms 씩 더해 정하고 남은 시간만 잡니다. FreeRTOS 의 vTaskDelayUntil 과 같은 생각입니다. 너무 밀리면 따라잡으려고 연달아 돌지 않고 지금부터 다시 셉니다. await sleep_ms 가 양보 지점이라, 양보 없이 오래 도는 코드가 있으면 다른 작업이 멈춥니다. 측정값은 개발 문서 3.15 의 표(233~250ms 대 2,291~6,103ms)입니다. 개발 문서 3.63.3.");
+  codeBox(s, 0.4, 1.15, 5.4, 1.85, [
+    "next_t = ticks_add(next_t, self.c.PROCESS_MS)",
+    "wait = ticks_diff(next_t, ticks_ms())",
+    "if wait < -self.c.PROCESS_MS:",
+    "    next_t, wait = ticks_ms(), 0",
+    "await sleep_ms(wait if wait > 0 else 0)",
+  ], 12.5);
+  stat(s, 0.4, 3.2, 2.6, "233~250 ms", "분리 후 공정 간격 (목표 200ms)");
+  stat(s, 3.2, 3.2, 2.6, "2.3~6.1 초", "분리 전, 사건이 있던 창: 2,291~6,103ms (NET_IN_LOOP)", HEX.red);
+  bullets(s, [
+    "다음 깨어날 시각을 미리 정한다 (일한 뒤 쉬면 주기가 늘어난다)",
+    "너무 밀리면 따라잡지 않고 다시 센다 (제어 폭주 방지)",
+    "await 가 곧 양보 지점: 양보 없이 오래 도는 코드는 다른 작업을 멈춘다",
+    "gap_max_ms 로 각 작업의 최대 간격을 10초마다 재서 확인한다",
+  ], { x: 6.0, y: 1.2, w: 3.6, h: 3.8, fontSize: 14 });
+}
+
+{
+  const s = slide("코드 해설 ③: 안전한 쪽으로 실패하기", "logic.py 의 세 곳입니다. 센서가 응답이 없으면 수위를 모르므로 펌프를 끕니다. 일반 제어가 켜라고 해도 모터 과열 인터록, 센서 위조 의심 래치, 넘침 경보 수위 중 하나라도 있으면 forced_off 가 이깁니다. 잠금 시간은 30초에서 시작해 반복할수록 2배로 늘어 16배(480초)에서 멈춥니다. 4버튼 4자리 PIN 은 256 가지뿐이라 방어의 본체는 PIN 이 아니라 이 잠금 정책입니다. 위조 의심 래치는 현장 운전원이 조작반에 PIN 을 입력해야만 풀립니다. 개발 문서 3.63.4.");
+  codeBox(s, 0.4, 1.15, 5.7, 3.7, [
+    "if dist_cm < 0:        # 센서가 응답이 없다",
+    "    ...",
+    "    fx.pump(False)     # 수위를 모르면 펌프를 끈다",
+    "    return",
+    "",
+    "forced_off = (self.interlock",
+    "              or self.suspect is not None",
+    "              or level >= c.LEVEL_HH)",
+    "fx.pump(self._pump_guard(self.pump_on,",
+    "                         forced_off, level, now))",
+    "",
+    "dur = c.LOCKOUT_BASE << min(self.lockout_count, 4)",
+    "# 30초 -> 60 -> 120 -> 240 -> 480초",
+  ], 12);
+  bullets(s, [
+    "인터록 · 위조 의심 · 넘침이 하나라도 있으면 일반 제어보다 먼저 펌프를 끈다",
+    "위조 의심은 현장 PIN 확인으로만 해제, 값이 계속 위조면 다시 걸린다",
+    "잠금은 반복할수록 2배 (최대 16배)",
+    "4버튼 4자리 = 4⁴ = 256 가지: 방어의 본체는 PIN 이 아니라 잠금 정책",
+  ], { x: 6.3, y: 1.2, w: 3.3, h: 3.8, fontSize: 13 });
+}
+
+{
+  const s = slide("고찰: 파이썬 펌웨어에서 배운 것", "발표에서는 못 한 것까지 같이 말합니다. 12-10 영상의 장치→서버→대시보드 연동은 C++ 펌웨어로 촬영했고, MicroPython 판의 서버 전송은 11-29 에 Wokwi 에서 확인했지만 첫 TLS 연결에서 약 7초 정지가 있었습니다. 모든 동작은 Wokwi 시뮬레이터이고 실물 보드는 아닙니다. 개발 문서 3.63.6.");
+  const tile = (x, y, title, body, color) => {
+    card(s, x, y, 4.55, 1.8, "insight-card");
+    T(s, title, { x: x + 0.2, y: y + 0.12, w: 4.15, h: 0.4, fontSize: 15, bold: true, color: color || HEX.teal });
+    T(s, body, { x: x + 0.2, y: y + 0.58, w: 4.15, h: 1.15, fontSize: 13.5, color: HEX.ink });
+  };
+  tile(0.4, 1.15, "얻은 것: 시험 용이성", "로직과 하드웨어를 나눠 146개 시험이 장치 없이 돈다. 이식하면서 버그 2개를 찾았다 (15초 간격 PIN 경계, 사건 이름 잘림).");
+  tile(5.05, 1.15, "치른 값: 양보 없는 구간", "첫 TLS 연결 약 7초 정지, DHT22 읽기 0.3초 정지. 우선순위가 없어서 안전은 \"양보 지점 설계\" + gap_max_ms 측정으로 지킨다.", HEX.amber);
+  tile(0.4, 3.1, "시험의 함정", "시험이 잘린 길이 11 을 정답으로 고정해 버그가 통과했다. 시험이 코드를 베끼면 버그를 굳힌다 → 두 구현을 대조하는 시험으로 교체.", HEX.mid);
+  tile(5.05, 3.1, "못 한 것 (숨기지 않는다)", "서버 연동 영상(클립 J)은 C++ 로 촬영 · LCD/서보/부저 화면 미확인 · 실물 보드가 아닌 Wokwi 시뮬레이터 결과.", HEX.red);
+}
+
 // ---- 5. 장치 결과 ----
 {
   const s = slide("장치가 지키는 것을 측정했다", "C++ 원형 실측. MicroPython은 우선순위가 없어 입력 간격이 더 깁니다.");
@@ -541,7 +648,7 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
   T(s, "자료", { x: 6.2, y: 1.45, w: 3.1, h: 0.4, fontSize: 16, bold: true, color: HEX.teal });
   T(s, [
     { text: "소스: github.com/zeldaim/reservoir-rtu-lab", options: { breakLine: true } },
-    { text: "개발 문서: docs/개발문서_초안.md (3.1~3.62, 부록 F 핵심 코드 48곳), docs/마이크로서비스_분리.md", options: { breakLine: true } },
+    { text: "개발 문서: docs/개발문서_초안.md (3.1~3.63, 부록 F 핵심 코드 48곳), docs/마이크로서비스_분리.md", options: { breakLine: true } },
     { text: "생성형 AI: 사고 리포트, 룰 초안 제안, 점검 보고서, 개발 도구(Claude Code)", options: {} },
   ], { x: 6.2, y: 1.95, w: 3.1, h: 2.6, fontSize: 12, color: HEX.gray, paraSpaceAfter: 8 });
 }
