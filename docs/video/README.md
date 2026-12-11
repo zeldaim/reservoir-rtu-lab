@@ -6,6 +6,8 @@
 | 파일 | 클립 · 장면 | 만든 방법 |
 |---|---|---|
 | **`clips/RTU_시연_최종.mp4` (11:10)** | **최종 합본 (2026-12-10)** - 대본 순서: 1 회로 → B → C·D → 6 Modbus → 7 사이드카 → 7b → 7c J → 8 서버 탐지 → 9 ML → 9b AI 보고서 → 10 정리 | `edit/build_final.py` (1920x1080 으로 맞춰 이어 붙임, 화면 녹화라 무음) |
+| **`clips/RTU_시연_제출판.mp4` (9:52)** | **제출판 (2026-12-11)** - 최종 합본과 같은 장면 순서, 과제 요건(5~10분)에 맞춤. 줄인 곳: 정지 화면 · 제목 카드 길이, 장면 5 의 'D 분리 전' 구간과 장면 7c 의 'SLOW_BRUTEFORCE 탐지' 구간만 2배속. 내용 삭제 없음 | `edit/build_editions.py submit` (저장소 안 클립만 사용 - 다른 PC 의 원본 녹화 불필요) |
+| `clips/RTU_시연_전체판.mp4` | **전체판 (미생성)** - 제출판 + 선택 장면 A 계량 불일치 · B MicroPython 전송 · C 정수장 보안 관제. 자료 파일이 생기면 `edit/build_editions.py full` 로 만든다(없는 장면은 건너뛰고 알려 준다) | 필요한 파일: `clips/A_계량불일치.mp4` 또는 `captures/cmd_A.png`, `clips/B_micropython_전송.mp4`, `clips/C_정수장_보안관제.mp4` |
 | `clips/B_정상운전_잠금_침입.mp4` (1:31) | 2 정상 운전 · 3 잠금 · 4 침입 · 급변 · 센서 래치 해제 (Wokwi MicroPython) | 사용자 녹화 2개 + `edit/build_b2.py` |
 | `clips/CD_작업분리_전후.mp4` (2:11) | 5 작업 분리 후 process 210~272ms / 전 2,095~2,142ms | 사용자 녹화 + `edit/build_cd.py` |
 | `clips/J_장치_서버_관제.mp4` (2:07) | 7c Wokwi C++ → 서명 사건 → 서버 탐지(SLOW_BRUTEFORCE) · 대응(NOTIFY) → Grafana, 수위 30초 보고(LEVEL_TEL) | 사용자 녹화 2개 + `edit/build_j.py` |
