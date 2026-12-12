@@ -85,8 +85,8 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
 // ---- 3. 구조 ----
 {
   const s = slide("시스템 구성", "초록 = 인증·서명 구간, 빨강 점선 = 인증 없는 구간(공격 표면). 모두 이 PC 안과 시뮬레이터입니다.");
-  const h = 3.85, w = h * 2250 / 1403;      // topology_core.png = 전체 그림(topology.png)의 ①~⑥ 구역
-  s.addImage({ path: REPO + "topology_core.png", x: 0.5, y: 1.15, w, h, altText: "인프라 토폴로지: 장치, 터널, 관제 서버, Modbus 게이트웨이, SCADA, 스마트그리드 스택" });
+  const w = 6.3, h = w * 935 / 1860;      // topology_core.png = ①~⑥ 구역 + 오른쪽 ⑭ 현장 PLC (gen_topology.py 가 topology_core.svg 로 따로 만든다, 1860x935)
+  s.addImage({ path: REPO + "topology_core.png", x: 0.4, y: 1.15 + (3.85 - h) / 2, w, h, altText: "인프라 토폴로지: 장치, 터널, 관제 서버, Modbus 게이트웨이, SCADA, 스마트그리드 스택, 정수장 관제, 도커 테스트베드의 현장 PLC(OpenPLC)와 원격 I/O" });
   T(s, "초록: 인증·서명이 있는 구간", { x: 6.9, y: 1.4, w: 2.7, h: 0.5, fontSize: 14, color: HEX.teal, bold: true });
   T(s, "빨강 점선: 인증이 없는 구간 (Modbus, 스마트그리드 스택) = 공격 표면", { x: 6.9, y: 2.0, w: 2.7, h: 1.0, fontSize: 14, color: HEX.red });
   T(s, "이 대비가 프로젝트의 보안 주제", { x: 6.9, y: 3.3, w: 2.7, h: 0.8, fontSize: 14, color: HEX.gray });
@@ -659,6 +659,25 @@ const bullets = (s, items, o) => T(s, items.map((t, i) => ({ text: t, options: {
     { text: "해시 없이 설치하던 CI·Dockerfile(cocotb · python-can · cyclonedx · zizmor · pymodbus)을 해시 고정 잠금으로, 모든 설치에 --only-binary(sdist 빌드=설치 코드 실행 차단)", options: { bullet: true, breakLine: true } },
     { text: "pypi_audit.py: 휠을 실행 없이 검사 - RECORD 해시 · import 든 .pth · 휠↔공개 소스(sdist) 대조 · 발행 증명 변화. 매일 06:41 KST. 첫 실행 83개 차단 0 · sdist 같음 67/67", options: { bullet: true } },
   ], { x: 0.7, y: 4.02, w: 8.6, h: 1.0, fontSize: 12, color: HEX.gray, paraSpaceAfter: 6 });
+}
+
+// ---- 11c. OpenPLC 공격 · 방어 7단계 (2026-12-12, docs/data/testbed_plc.json) ----
+{
+  const s = slide("OpenPLC 공격·방어 7단계: 7/7 통과", "새 공격 코드를 쓰지 않고 기존 공격 재생기(attack.py)를 그대로 호출했습니다. PLC 는 관제 서버에 보고하지 않으므로 방어는 서버 탐지가 아니라 PLC 가 실제로 한 행동(펌프 강제 정지 · 값 되돌리기 · 망분리 거부)으로 판정했습니다. 7번은 방어가 아니라 알려진 취약점(기본 계정)을 확인한 것이고 로그인 · 업로드 · STOP 은 실행하지 않았습니다. 모두 이 PC 의 도커 시험망 안입니다.");
+  const hd = (t) => ({ text: t, options: { bold: true, color: "FFFFFF", fill: { color: HEX.teal }, fontSize: 10.5, valign: "middle" } });
+  const c = (t, o) => ({ text: t, options: Object.assign({ fontSize: 10.5, valign: "middle" }, o || {}) });
+  const rows = [
+    ["1", "운전원이 SCADA 로 읽기", "히스테리시스 자동 제어", "수위 52→169cm, 밸브·펌프 전환"],
+    ["2", "공격망 · 침해된 IT PC → PLC 502·8080", "방화벽 기본 거부", "502 · 8080 · 경유 502 모두 닿지 않음"],
+    ["3", "노출된 PLC 에 write-coil (수동 · 펌프 ON · 밸브 닫힘)", "프로그램 안 HH 인터록", "쓰기 3건 성공, 수위 190cm 에서 멈춤 (꼭대기 200)"],
+    ["4", "write-reg 설정값 250 · 40 · 160", "입력 검증", "250→170, 40→170 되돌림, 160 만 받아들임"],
+    ["5", "모터 과열 85℃ 주입 + 수동 펌프 ON", "인터록 우선", "표본 7/7 인터록, 유입 0 (수동 명령 무시)"],
+    ["6", "수위 센서 위조 +120cm", "타당성 검사 · 래치", "의심 래치, 유입 0, 확인 코일로만 해제"],
+    ["7", "웹 화면(8080) 노출 후 접속", "방어 아님", "기본 계정 openplc/openplc 로 교체 · STOP 가능 (알려진 취약점, 실행은 안 함)"],
+  ].map((r, i) => r.map((t, j) => c(t, { bold: j === 0, color: j === 0 ? HEX.teal : HEX.ink, fill: { color: i % 2 ? "FFFFFF" : HEX.pale } })));
+  s.addTable([[hd("#"), hd("공격 (기존 attack.py 재생)"), hd("PLC 의 방어"), hd("측정값")], ...rows],
+    { x: 0.5, y: 1.15, w: 9.0, colW: [0.4, 3.0, 1.9, 3.7], rowH: 0.4, border: { type: "solid", pt: 0.5, color: "D0D7DE" }, fontFace: "Malgun Gothic", margin: [0.02, 0.07, 0.02, 0.07] });
+  T(s, "모두 이 PC 의 도커 시험망 안이며 실제 설비가 아님. PLC 는 관제 서버에 보고하지 않아, 방어는 서버 탐지가 아니라 PLC 가 한 행동으로 판정함. (docs/data/testbed_plc.json)", { x: 0.5, y: 4.75, w: 9.0, h: 0.4, fontSize: 9, color: HEX.gray });
 }
 
 // ---- 12. 한계 ----
