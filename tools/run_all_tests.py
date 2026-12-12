@@ -29,6 +29,7 @@ SUITES = [
     ("fieldbus", "fieldbus", "필드버스(가상 CAN) 층: 버스 · 센서/액추에이터 ECU · ADC/전력 모델 · 게이트웨이"),
     ("hw", "hw/can_ids/test_hw.py", "하드웨어(Verilog) CAN-IDS · 인터락: Yosys 합성 -> 넷리스트 시뮬레이션, 파이썬 기준과 공유 벡터 대조"),
     ("embedded", "embedded-security/tests", "C 안전 라이브러리: Python/C 동등성(공통 벡터) · C 단위시험(새니타이저) · C++ 펌웨어 연결 정적 검사 (C 컴파일러 없으면 CI 에서는 실패)"),
+    ("serial", "tools/test_serial_frame.py", "시리얼 프레임 · 패리티 비트: 1비트 전부 검출 · 2비트 전부 놓침 · HMAC 은 잡음 (수업 10주차)"),
     ("calling", "tools/test_calling_programs.py", "다른 프로그램 부르기 규칙 (SQL · 셸 · eval · 명령줄 비밀값, LFD121 9장)"),
     ("kernel", "tools/kernel", "커널 분석 도구 (KEV 커널 CVE 판정 · Falco 경보 대조)"),
     ("locks", "tools/test_check_locks.py", "requirements 와 잠금 파일 일치 (Dependabot PR 이 lock 을 안 고치는 경우)"),
