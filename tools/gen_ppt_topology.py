@@ -77,6 +77,7 @@ box(50, 138, 400, 330, "① 현장 · ESP32 RTU (Wokwi)", [
     "출력: 서보 2(출입문 · 유출 밸브) · 유입 펌프 LED · 부저 · LCD",
     "장치 방어: PIN 레이트 리밋 · 센서 위조 래치 · 모터 과열 인터록 · 서명된 사건 기록",
     "필드버스: 센서 ECU ↔ 구동 ECU (가상 CAN)",
+    "시리얼 115200: 사건 로그 EVENT(JSON 한 줄) · 링 버퍼 50건 · log/stat 명령(읽기 전용)",
     "MicroPython · C++ 두 판"], size=17)
 arrow([(450, 270), (560, 270)], GREEN, label="HTTPS", lx=505, ly=250)
 text(505, 296, "TLS · 토큰", 14, GREEN, 700, "middle"); text(505, 314, "HMAC", 14, GREEN, 700, "middle"); text(505, 332, "일련번호", 14, GREEN, 700, "middle")
