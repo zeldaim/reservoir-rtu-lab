@@ -186,6 +186,17 @@ arrow([(595, 2280), (645, 2280)], "토큰", "ok", lx=620, ly=2270)
 arrow([(895, 2280), (945, 2280)], "평문", "bad", lx=920, ly=2270)
 arrow([(1145, 2280), (1195, 2280)], "", "ok")
 
+# 슬라이드 4 용: ①~⑥ 구역 + 오른쪽에 ⑭ 현장 PLC (2026-12-12 추가: docs/보고서_2026-12-12_PLC_공급망.md · testbed/docker-compose.plc.yml). 문서용 topology.svg 에는 넣지 않는다(폭 1500 유지).
+n_core = len(parts)
+zone(1500, 70, 340, 640, "⑭ 현장 PLC (도커 테스트베드 구성 · 12-12)")
+box(1520, 110, 300, 118, "OpenPLC v3 (.14 :502)", ["IEC 61131-3 ST 수위 제어 100ms", "Modbus 서버 + 원격 I/O 마스터", "웹 화면 8080 은 게시하지 않음"], "bad")
+box(1520, 268, 300, 100, "원격 I/O (.15 :502)", ["탱크 · 모터 · 유량계 물리 모델", "판단 없음 · PLC 만 폴링"], "bad")
+arrow([(1670, 228), (1670, 268)], "Modbus 폴링", "bad", both=True, lx=1682, ly=252, anchor="start")
+box(1520, 408, 300, 120, "공격 · 방어 측정 7/7", ["같은 공격 재생기(attack.py)로 측정", "run_plc.py · 도커 시험망 안에서만"], "ok")
+box(1520, 568, 300, 120, "한계", ["관제 서버와 미연동", "OpenPLC 웹은 기본 계정", "설치 스크립트 의존성은 해시 고정 아님"], "off")
+core_parts = parts[:]            # ①~⑥ + ⑭ 외에 아래 구역도 들어 있지만 viewBox 가 935 까지만 보여 준다
+del parts[n_core:]
+
 # 제목 · 범례 · 정직한 표시
 header = (f'<text x="20" y="34" font-size="22" font-weight="800" fill="{C["ink"]}">무인 배수지 RTU 보안 관제 — 인프라 토폴로지</text>'
           f'<text x="20" y="56" font-size="13" fill="#57606a">실제로 만들고 실행해 본 구성만 그림. 모든 구간이 이 PC 안(127.0.0.1)이거나 Wokwi 시뮬레이터 — 실제 시설 아님. 2026-12-08 갱신 (⑩ 쿠버네티스 · ⑪ OPNsense 실측 · ⑫ 도커 테스트베드 탐지 층 · ⑬ 배수지 상태 대시보드 · Slack 알림 · 장치 전송 상태)</text>')
@@ -201,3 +212,8 @@ OUT.parent.mkdir(parents=True, exist_ok=True)
 with open(OUT, "w", encoding="utf-8") as f:
     f.write(svg)
 print("wrote", OUT, len(svg), "bytes")
+core_svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1860 935" width="1860" height="935" font-family="Malgun Gothic, Apple SD Gothic Neo, Noto Sans KR, sans-serif">'
+            f'<defs>{defs}</defs><rect width="1860" height="935" fill="#ffffff"/>{header}{"".join(core_parts)}</svg>')
+with open(OUT.with_name("topology_core.svg"), "w", encoding="utf-8") as f:
+    f.write(core_svg)
+print("wrote topology_core.svg")
