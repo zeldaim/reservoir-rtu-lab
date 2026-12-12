@@ -680,6 +680,17 @@ const bullets = (s, items, o) => T(s, items.map((t, i) => ({ text: t, options: {
   T(s, "모두 이 PC 의 도커 시험망 안이며 실제 설비가 아님. PLC 는 관제 서버에 보고하지 않아, 방어는 서버 탐지가 아니라 PLC 가 한 행동으로 판정함. (docs/data/testbed_plc.json)", { x: 0.5, y: 4.75, w: 9.0, h: 0.4, fontSize: 9, color: HEX.gray });
 }
 
+// ---- 11d. 알림 전달: 탐지에서 Slack 까지 (2026-12-05 측정, 캡처는 진짜 채널) ----
+{
+  const s = slide("탐지에서 사람의 Slack 까지", "탐지가 로그에만 남으면 아무도 못 봅니다. 탐지 로그 → Wazuh 매니저(우리 룰 25개) → ZenSOC 알림 봇 → Slack 웹훅 끝단을 측정했습니다. 봇은 별도 공개 레포 zeldaim/wazuh-slack-alertbot 의 것을 그대로 썼고, 컨테이너 3개(매니저 · 봇 · 가짜 웹훅)로 연속 2회 같은 결과였습니다. 마지막 확인은 진짜 Slack 채널입니다. 한계: 매니저 안 localfile 수집(에이전트 전송 아님), 봇의 엔트로피 ML 은 SSH 경보용이라 RTU 알럿에는 쓰지 않았습니다.");
+  stat(s, 0.5, 1.2, 2.9, "25 → 23", "알럿 25개 중 레벨 7 이상 23개가 메시지로 (룰 번호 일치)", HEX.teal);
+  stat(s, 3.55, 1.2, 2.9, "5 → 1 + 1", "같은 룰 5번: 즉시 1개 + 60초 뒤 요약 1개 (알림 피로 억제)", HEX.teal);
+  stat(s, 6.6, 1.2, 2.9, "2 / 2", "진짜 채널 전송 2개 수신 확인, 전송 실패 0", HEX.teal);
+  const w = 5.9, h = w * 325 / 1015;
+  s.addImage({ path: REPO + "slack_real_channel.png", x: (10 - w) / 2, y: 3.0, w, h, altText: "Slack 채널에 도착한 알림 2개: RTU-002 레벨 12, RTU-001 레벨 10" });
+  T(s, "진짜 Slack 채널 수신 화면 (2026-12-05, 주소창 · 이름 줄 제거). 탐지 → Wazuh → 봇 → 웹훅. 레벨 7 미만 룰은 보내지 않음.", { x: 0.5, y: 5.05, w: 9.0, h: 0.3, fontSize: 10, color: HEX.gray, align: "center" });
+}
+
 // ---- 12. 한계 ----
 {
   const s = slide("솔직한 한계", "채점자나 면접관이 먼저 물을 것을 먼저 말합니다.");
