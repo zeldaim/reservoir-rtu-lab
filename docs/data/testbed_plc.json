@@ -1,0 +1,114 @@
+{
+  "measured_at": "2026-12-12 16:25:57",
+  "openplc_commit": "b5d41356dab4aeadca0dd7ca64ba542f870b595d",
+  "attack_tool": "testbed/scenarios/attack.py",
+  "passed": 7,
+  "total": 7,
+  "seconds": 149,
+  "results": [
+    {
+      "step": "1",
+      "name": "정상 운전 (SCADA 읽기 + PLC 히스테리시스 제어)",
+      "tech": "PLC 제어 루프",
+      "passed": true,
+      "evidence": {
+        "samples": 35,
+        "level_min": 54,
+        "level_max": 169,
+        "valve": [
+          false,
+          true
+        ],
+        "pump": [
+          false,
+          true
+        ]
+      }
+    },
+    {
+      "step": "2",
+      "name": "망분리: 공격망·침해된 IT PC → PLC 502·8080 차단",
+      "tech": "방화벽 기본 거부",
+      "passed": true,
+      "evidence": {
+        "attacker_502": false,
+        "attacker_8080": false,
+        "pivot_502": false
+      }
+    },
+    {
+      "step": "3",
+      "name": "노출된 PLC 에 넘침 명령 → HH 인터록으로 펌프 정지",
+      "tech": "무인증 Modbus 쓰기 / 프로그램 내 인터록",
+      "passed": true,
+      "evidence": {
+        "writes_ok": [
+          true,
+          true,
+          true
+        ],
+        "level_max": 190,
+        "hh_samples": 19,
+        "interlock_cuts_inflow": true
+      }
+    },
+    {
+      "step": "4",
+      "name": "설정값 변조: 범위 밖 250·뒤집힌 40 은 되돌리고 160 은 받음",
+      "tech": "PLC 입력 검증",
+      "passed": true,
+      "evidence": {
+        "after_250": 170,
+        "after_40": 170,
+        "after_160": 160
+      }
+    },
+    {
+      "step": "5",
+      "name": "모터 과열(85℃ 주입) → 인터록, 수동 펌프 ON 명령도 무시",
+      "tech": "프로그램 내 인터록",
+      "passed": true,
+      "evidence": {
+        "samples": 7,
+        "interlock_samples": 7,
+        "motor_c": [
+          85.0,
+          85.0,
+          85.0
+        ],
+        "q_in": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "step": "6",
+      "name": "수위 센서 위조(+120cm) → 의심 래치, 확인 코일로만 해제",
+      "tech": "타당성 검사·래치",
+      "passed": true,
+      "evidence": {
+        "latched_samples": 5,
+        "status": [
+          36,
+          4,
+          4
+        ],
+        "after_ack_status": 0
+      }
+    },
+    {
+      "step": "7",
+      "name": "PLC 웹 화면 노출 → 접근 가능 (기본 계정 openplc/openplc, 알려진 취약점)",
+      "tech": "기본 자격 증명",
+      "passed": true,
+      "evidence": {
+        "reachable": true,
+        "note": "방화벽을 열면 닿는다. 로그인·업로드·STOP 은 하지 않았다"
+      }
+    }
+  ]
+}

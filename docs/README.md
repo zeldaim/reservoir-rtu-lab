@@ -35,6 +35,7 @@
 | [data/evidence/timeline.md](data/evidence/timeline.md) | **통합 사고 타임라인** (자동 생성) - 입력 · 센서 · 물리 모델 · 서버 탐지 · 대응 · RTU 보고 · 운전원 · 복구 |
 | [data/measure_summary.md](data/measure_summary.md) | 5회 반복 측정: 탐지율 · 오탐 · 탐지/대응/복구 시간 |
 | [검증_보고서_동등성.md](검증_보고서_동등성.md) | Python/C 동작 동등성 (공통 벡터 58개) |
+| [보고서_2026-12-12_PLC_공급망.md](보고서_2026-12-12_PLC_공급망.md) | 현장 PLC(OpenPLC) 추가 · 공격 재생기로 7/7 측정 · 공급망 해시 고정 · PyPI 소스 감사 매일 |
 | [트러블슈팅_2026-12-08.md](트러블슈팅_2026-12-08.md) | 장치 → 서버 TLS 전송 문제 · 2차 시연 녹화에서 찾은 버그 3개(C절) |
 
 ## 시연 · 제출
@@ -71,4 +72,4 @@ PNG 다시 만들기: `python tools/gen_topology.py && python tools/gen_topology
 
 ## 측정 데이터 (data/)
 
-`testbed_scenarios.json`(테스트베드 17단계) · `evidence/`(시나리오 S1~S6 증거 json · pcap · 타임라인) · `measure_rounds.json` · `testbed_sidecar.json` · `testbed_plant.json` · `defense_metrics.json` · `k8s_microservices_netpol.json` · `k8s_netpol.json` · `hai21_eval_*.json`(공개 ICS 데이터셋) · `level_baseline.*` · `kisa_*`(KISA 점검표 대조) · `kernel/`. 시험 로그는 `test_logs/`, 터미널 시연 녹화는 `demo/`.
+`testbed_scenarios.json`(테스트베드 17단계) · `evidence/`(시나리오 S1~S6 증거 json · pcap · 타임라인) · `measure_rounds.json` · `testbed_sidecar.json` · `testbed_plant.json` · `testbed_plc.json`(OpenPLC 공격·방어 7단계) · `defense_metrics.json` · `k8s_microservices_netpol.json` · `k8s_netpol.json` · `hai21_eval_*.json`(공개 ICS 데이터셋) · `level_baseline.*` · `kisa_*`(KISA 점검표 대조) · `kernel/`. 시험 로그는 `test_logs/`, 터미널 시연 녹화는 `demo/`.
