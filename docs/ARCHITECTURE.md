@@ -11,6 +11,8 @@ flowchart LR
   subgraph FIELD["현장 OT 구역 192.168.10.0/24"]
     RTU["RTU 에뮬레이터 / ESP32<br/>Modbus 502 · 인증 없음"]
     SC["보안 사이드카 :5021<br/>역할 · 값 범위 · 분당 횟수"]
+    PLC["현장 PLC OpenPLC .14 :502 (PLC 구성만)<br/>ST 수위 제어 100ms · 서버 미연동"]
+    IOS["원격 I/O .15 :502<br/>탱크 · 모터 · 유량계 물리"]
   end
   subgraph IT["관제 IT 구역 192.168.20.0/24"]
     HMI["SCADA 화면 :8095"]
@@ -31,10 +33,12 @@ flowchart LR
   ATT -.->|"기본 차단"| FW
   PIVOT -.->|"기본 차단"| FW
   FW --- RTU
+  FW -.->|"운전원 PC 만 502 허용"| PLC
+  PLC <-->|"Modbus 폴링"| IOS
   SRV --> MQ --> GR
 ```
 
-실선 = 허용된 통로, 점선 = 방화벽이 기본으로 막는 통로. 실제 그림: `docs/img/topology.png` (초록 = 인증 · 서명 구간, 빨강 점선 = 인증 없는 구간).
+실선 = 허용된 통로, 점선 = 방화벽이 기본으로 막는 통로. 실제 그림: `docs/img/topology.png` (초록 = 인증 · 서명 구간, 빨강 점선 = 인증 없는 구간). 슬라이드용 ①~⑥ 에 ⑭ 현장 PLC 를 더한 그림은 `docs/img/topology_core.png`, 한 화면 판은 `docs/ppt/img/topology_onepage.png` (2026-12-12).
 
 ### 1.1 어디서 도는가 · 망 구역과 통로 · 데이터와 근거의 흐름 (2026-12-02, 스마트그리드 · 보고서 · Nuclei · CI 포함)
 
@@ -116,8 +120,9 @@ flowchart LR
 
 | 계층 | 구성 | 위치 | 역할 |
 |---|---|---|---|
-| 장치 | RTU 펌웨어 (MicroPython 제출본, C++ 원형) | `firmware/rtu_py`, `firmware/rtu` | 수위 · 밸브 · 펌프 자동 제어, PIN 출입통제, 센서 위조 래치, 사건 HMAC 서명, 서명된 업데이트만 적용 |
+| 장치 | RTU 펌웨어 (MicroPython 제출본, C++ 원형) | `firmware/rtu_py`, `firmware/rtu` | 수위 · 밸브 · 펌프 자동 제어, PIN 출입통제, 센서 위조 래치, 사건 HMAC 서명, 서명된 업데이트만 적용, 시리얼 사건 로그(패리티 옵션 8E1, 수업 10주차) |
 | 장치 | RTU 에뮬레이터 | `testbed/rtu_emulator` | 펌웨어와 **같은 `logic.py`** + 탱크 물리 모델 + Modbus TCP. 의도적으로 인증 없음 |
+| 현장 PLC | OpenPLC v3 (IEC 61131-3 ST `reservoir.st`) · 원격 I/O `iosim` | `testbed/plc/`, `testbed/docker-compose.plc.yml` | 100ms 주기 수위 제어, HH 인터록, 모터 과열 · 센서 위조 우선, 설정값 입력 검증. OT 망 .14 / .15, 방화벽은 운전원 PC → 502 만 허용. 기존 공격 재생기로 7/7 측정(`docs/data/testbed_plc.json`, 12-12). 관제 서버와는 연동하지 않음 |
 | 정수장 | 정수장 에뮬레이터 · 센서 19개 | `plant/` | pH · 탁도 · 염소 측정 사슬, 관계 탐지, 재생(K-water 실데이터) |
 | 필드버스 | 가상 CAN 버스 · 센서/액추에이터 ECU · CAN-IDS · 메시지 인증 · 안전 로직 · ECU 업데이트 거부 | `fieldbus/` | 프레임 수준 시뮬레이션. 게이트웨이는 RTU 에뮬레이터에 붙는다(`attach_field`), 경보는 카탈로그 · Wazuh 룰로 이어진다 |
 | 안전 판단 C 구현 | C 안전 라이브러리 · Python/C 동등성 검증 | `embedded-security/` | 센서 가드 · 안전 인터락 · 프레임 검증 · SHA-256/HMAC. 공통 벡터 58개로 Python 기준 구현과 대조(일반 + 새니타이저 빌드), `rtu.ino` 에 `USE_ECU_CORE` 로 연결 |
@@ -128,7 +133,7 @@ flowchart LR
 | 서버 | nginx | `server/nginx.conf` | 레이트 리밋 · 차단 목록 |
 | 메시징 | MQTT 브리지 · 브로커 | `smartgrid/` | 정수장 센서 · 경보 발행, 인증 + ACL + TLS 포트별 정책 |
 | 관측 | Prometheus · Grafana | `monitoring/` | 사이드카 · 정수장 · MQTT · 서버 탐지 패널, 경보 룰 9개(정책에서 생성) |
-| 공급망 | SBOM · 서명 · 배포 게이트 · 설치 전 차단 | `supply-chain/` | 의존성 해시 고정, CycloneDX SBOM(PURL 검사), cosign 서명, 취약점 게이트, 알려진 악성 패키지 대조(`pre-block`), OpenVEX 내보내기, grype↔Trivy 교차검증, 기준선 대비 재검증 (12-10) |
+| 공급망 | SBOM · 서명 · 배포 게이트 · 설치 전 차단 | `supply-chain/` | 의존성 해시 고정, CycloneDX SBOM(PURL 검사), cosign 서명, 취약점 게이트, 알려진 악성 패키지 대조(`pre-block`), OpenVEX 내보내기, grype↔Trivy 교차검증, 기준선 대비 재검증 (12-10), 설치 해시 고정 누락 제거 · PyPI 소스 감사 매일(`pypi_audit.py`, 12-12) |
 
 ## 3. 데이터 흐름
 
@@ -164,6 +169,7 @@ flowchart LR
 | 게이트웨이 · 허니팟 | 첫 쓰기 거부, 스캔 선제 차단 | 출발지를 계속 바꾸는 공격(IP 기준) |
 | 서버 탐지 · 대응 | 느린 무차별 대입, 쓰기 시도, 관계 깨짐 | 관계를 지키며 센서 둘을 같이 속이는 것 |
 | 장치 자체 방어 | 불가능한 수위 변화 래치, 모터 과열 인터록 | 천천히 일관되게 위조하는 것 |
+| PLC 프로그램 안 방어 | 수위 넘침(HH 인터록) · 범위 밖 설정값 · 모터 과열 · 센서 위조 래치 | 웹 화면 기본 계정(openplc/openplc)으로 프로그램 교체 · STOP — 알려진 취약점, 방화벽을 열면 닿음 |
 | 공급망 | 변조된 의존성 · 펌웨어 · 알려진 악성 패키지(설치 전) | 아직 안 닫은 전달 채널 · 새 악성 패키지 · 이름이 비슷한 패키지(typosquat) |
 
 ## 6. 설계 판단
@@ -176,4 +182,4 @@ flowchart LR
 
 ## 7. 한계
 
-한 PC 의 Docker 이고 방화벽은 nftables 컨테이너다(OPNsense 등 실장비 아님). 물리 모델은 단순하고 모든 값은 시뮬레이션이다. MicroPython 장치의 Wokwi → 서버 TLS 전송은 11-29 에 한 번 성공(3.15.1)했지만 11-30 에 재현되지 않았다(C++ 로 확인, 개발 문서 3.38). 근거: `docs/개발문서_초안.md` 3.26 · 3.30 · 3.32 · 3.34.
+한 PC 의 Docker 이고 방화벽은 nftables 컨테이너다(OPNsense 등 실장비 아님). 물리 모델은 단순하고 모든 값은 시뮬레이션이다. MicroPython 장치의 Wokwi → 서버 TLS 전송은 11-29 에 한 번 성공(3.15.1)했지만 11-30 에 재현되지 않았다(C++ 로 확인, 개발 문서 3.38). 현장 PLC 는 OpenPLC 런타임이지만 실제 정수장 PLC 가 아니고, 관제 서버에 보고하지 않아 방어를 서버 탐지가 아니라 PLC 가 한 행동으로 판정했다(설치 스크립트 의존성은 해시 고정이 아님). 근거: `docs/개발문서_초안.md` 3.26 · 3.30 · 3.32 · 3.34, `docs/보고서_2026-12-12_PLC_공급망.md`.
