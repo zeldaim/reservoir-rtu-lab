@@ -2,7 +2,7 @@
 #   api-bom       코드에서 API 목록을 만들어 커밋본과 비교(드리프트) · 인증 분류 없는 새 API 면 실패 · CycloneDX 1.6 스키마 검증
 #   supply-chain  서버 이미지 빌드 → SBOM(syft) → 취약점(grype) → 배포 게이트(supply-chain/gate.py: 수정 가능한 Critical/High 면 차단)
 #   third-party   k8s 배포의 외부 이미지(redis · postgres · nginx 파생본, network/k8s/microservices/images) 각각 같은 SBOM → 취약점 → 게이트
-#                 (예외는 supply-chain/waivers.json: 패키지 + 위치 + 이유 + 만료일). 결과는 SARIF 로 Security 탭에도 올린다(push · 주간만)
+#                 (예외는 supply-chain/waivers.json: 패키지 + 위치 + 이유 + 만료일). 결과는 SARIF 로 Security 탭에도 올린다(push · 매일 예약 실행만)
 #   pre-block     설치 전 차단: 잠금 파일의 고정 의존성을 OpenSSF malicious-packages 목록과 대조 (알려진 악성 이름이면 실패)
 #                 supply-chain 작업에는 PURL 검사(막음) · Trivy 교차검증 · 기준선과의 변화 비교(보고만)가, third-party 에는 VEX 내보내기가 더해졌다
 #   kernel        Falco 룰 검증 · 운영 호스트 커널(tools/kernel/target_kernel.txt)이 CISA KEV 커널 CVE 에 해당하는지 (경고만, 막지 않음)
@@ -15,7 +15,7 @@ on:
     branches: [main]
   pull_request:
   schedule:
-    - cron: "23 2 * * 1"          # 매주 월요일
+    - cron: "20 22 * * *"         # 매일 07:20 KST (08:00 일일 보고서 전)
   workflow_dispatch:
 
 permissions:
