@@ -643,6 +643,24 @@ const bullets = (s, items, o) => T(s, items.map((t, i) => ({ text: t, options: {
   ], { x: 0.5, y: 3.25, w: 9.0, h: 1.8, fontSize: 15, paraSpaceAfter: 8 });
 }
 
+// ---- 11b. 현장 PLC + 공급망 해시 고정 (2026-12-12) ----
+{
+  const s = slide("현장 PLC 를 더했다 + 공급망 해시 고정 (12-12)", "지금까지 '흉내'였던 PLC 자리에 실제 OpenPLC v3 런타임을 넣고, 같은 공격 재생기(attack.py)로 때려 7/7 을 측정했습니다. 공격 도구·대상은 모두 이 PC 안 도커 시험망입니다. 오른쪽은 설치 전 공급망 보강입니다.");
+  stat(s, 0.5, 1.3, 2.9, "7/7", "OpenPLC 공격·방어 측정 (testbed/scenarios/run_plc.py)", HEX.teal);
+  T(s, [
+    { text: "IEC 61131-3 구조화 텍스트(reservoir.st)가 OpenPLC 안에서 100ms 주기로 제어, 원격 I/O 는 탱크 물리", options: { bullet: true, breakLine: true } },
+    { text: "기존 공격 재생기 attack.py 로 넘침 명령 → HH 인터록이 190cm 에서 펌프 정지(탱크 꼭대기 200 못 감)", options: { bullet: true, breakLine: true } },
+    { text: "모터 과열·센서 위조는 수동 모드 명령보다 우선, Modbus 로 못 끔. 범위 밖 설정값은 되돌림", options: { bullet: true, breakLine: true } },
+    { text: "한계: 관제 서버 미연동, OpenPLC 웹은 기본 계정, 설치 스크립트 의존성은 해시 고정 아님", options: { bullet: true } },
+  ], { x: 3.7, y: 1.3, w: 5.8, h: 2.0, fontSize: 13, paraSpaceAfter: 7 });
+  card(s, 0.5, 3.5, 9.0, 1.55, "pypi-card");
+  T(s, "공급망: 해시 고정 누락 제거 + PyPI 소스 감사 매일", { x: 0.7, y: 3.6, w: 8.6, h: 0.4, fontSize: 15, bold: true, color: HEX.teal });
+  T(s, [
+    { text: "해시 없이 설치하던 CI·Dockerfile(cocotb · python-can · cyclonedx · zizmor · pymodbus)을 해시 고정 잠금으로, 모든 설치에 --only-binary(sdist 빌드=설치 코드 실행 차단)", options: { bullet: true, breakLine: true } },
+    { text: "pypi_audit.py: 휠을 실행 없이 검사 - RECORD 해시 · import 든 .pth · 휠↔공개 소스(sdist) 대조 · 발행 증명 변화. 매일 06:41 KST. 첫 실행 83개 차단 0 · sdist 같음 67/67", options: { bullet: true } },
+  ], { x: 0.7, y: 4.02, w: 8.6, h: 1.0, fontSize: 12, color: HEX.gray, paraSpaceAfter: 6 });
+}
+
 // ---- 12. 한계 ----
 {
   const s = slide("솔직한 한계", "채점자나 면접관이 먼저 물을 것을 먼저 말합니다.");
