@@ -21,4 +21,6 @@ for pair in "granite4:micro dense" "granite4:micro-h hybrid"; do
       echo "$(date +%T) $2 $S run$i $(wc -l < "logs_arch/$2/$S/run$i.jsonl") 요청"
     done
   done
+  # 다음 모델 전에 이 모델을 메모리에서 내린다 (기본 keep_alive 5분 동안 두 모델이 같이 올라가 있지 않게)
+  curl -s -m 60 "$OLLAMA/api/generate" -d "{\"model\": \"$1\", \"keep_alive\": 0}" >/dev/null
 done

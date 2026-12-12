@@ -36,6 +36,14 @@
 #define NET_IN_LOOP 0
 #endif
 
+// 시리얼 프레임 형식 (수업 10주차): 기본 8N1 = 데이터 8비트 · 패리티 없음 · 정지 1비트.
+// 1 이면 8E1(짝수 패리티) - 받는 쪽(PC 시리얼 모니터)도 8E1 이어야 글자가 깨지지 않는다(Arduino IDE 모니터는 8N1 고정이라 기본은 0).
+// 패리티는 1비트 · 3비트처럼 홀수 개 오류만 잡고 2비트 오류는 다른 글자로 조용히 받아들인다(tools/serial_frame.py 전수 시험).
+// 서버로 가는 사건의 무결성은 패리티가 아니라 HMAC 서명이 지킨다 (개발문서 제출본 3.6 · 3.11).
+#ifndef SERIAL_PARITY_EVEN
+#define SERIAL_PARITY_EVEN 0
+#endif
+
 // 1 이면 수위 · 모터 판단(제어 · 급변 · 위조 의심 래치 · 모터 인터락)을 embedded-security 의 C 센서 가드(sensor_guard.c)가 한다.
 // 이 판단은 MicroPython 제출본(firmware/rtu_py/logic.py)과 같은 규칙이고, Python 과 같은 답을 내는지 공통 벡터로 검증한다 (docs/개발문서_필드버스.md).
 // 0 이면 예전의 인라인 로직(아래 #else 쪽)을 그대로 쓴다 - 문제가 생기면 이 한 줄만 0 으로.
@@ -1075,7 +1083,11 @@ void consoleTask(void*) {
 
 // ── 시작 ─────────────────────────────────────────────
 void setup() {
-  Serial.begin(115200);
+#if SERIAL_PARITY_EVEN
+  Serial.begin(115200, SERIAL_8E1);
+#else
+  Serial.begin(115200);                    // = SERIAL_8N1 (ESP32 기본)
+#endif
   for (int i = 0; i < 4; i++) pinMode(BTN_PINS[i], INPUT_PULLUP);
   pinMode(PIN_BUZZER, OUTPUT);
   pinMode(PIN_TRIG, OUTPUT);
