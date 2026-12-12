@@ -1,10 +1,10 @@
 {
-  "measured_at": "2026-12-12 16:25:57",
+  "measured_at": "2026-12-13 08:40:04",
   "openplc_commit": "b5d41356dab4aeadca0dd7ca64ba542f870b595d",
   "attack_tool": "testbed/scenarios/attack.py",
   "passed": 7,
   "total": 7,
-  "seconds": 149,
+  "seconds": 154,
   "results": [
     {
       "step": "1",
@@ -12,7 +12,7 @@
       "tech": "PLC 제어 루프",
       "passed": true,
       "evidence": {
-        "samples": 35,
+        "samples": 34,
         "level_min": 54,
         "level_max": 169,
         "valve": [
@@ -48,7 +48,7 @@
           true
         ],
         "level_max": 190,
-        "hh_samples": 19,
+        "hh_samples": 17,
         "interlock_cuts_inflow": true
       }
     },
@@ -93,7 +93,7 @@
       "evidence": {
         "latched_samples": 5,
         "status": [
-          36,
+          4,
           4,
           4
         ],
