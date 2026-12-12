@@ -1,0 +1,4 @@
+# .github/workflows/hw.yml - hw 작업 (Yosys 합성 + cocotb RTL 시뮬레이션)
+pytest
+yowasp-yosys==0.71.0.0.post1285
+cocotb

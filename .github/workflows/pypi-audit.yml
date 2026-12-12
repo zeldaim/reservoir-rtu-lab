@@ -1,0 +1,45 @@
+# PyPI 의존성 소스 감사 - 매일. 잠금 파일 전부의 휠을 해시 고정 · 바이너리 전용으로 받아 실행하지 않고 검사한다 (supply-chain/pypi_audit.py).
+#   차단(실패): RECORD 불일치 · import 가 든 .pth · 휠의 .py 가 sdist 와 다름 · 기준선에 있던 발행 증명이 사라지거나 저장소가 바뀜
+#   보고만: 의심 패턴(오탐 많음) · 발행 증명 없음
+# 보고서는 작업 요약과 아티팩트(pypi-audit, 30일)로 남는다. 같은 버전이어도 PyPI 쪽(발행 증명 · sdist)이 바뀔 수 있어서 매일 돈다.
+name: pypi-audit
+
+on:
+  schedule:
+    - cron: "41 21 * * *"         # 매일 06:41 KST
+  push:
+    branches: [main]
+    paths: ["**/*.lock", "supply-chain/pypi_audit*", ".github/workflows/pypi-audit.yml"]
+  pull_request:
+    paths: ["**/*.lock", "supply-chain/pypi_audit*", ".github/workflows/pypi-audit.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: 감사 (표준 라이브러리 + pip download 만 씀, 아무것도 설치하지 않음)
+        run: |
+          rc=0
+          python supply-chain/pypi_audit.py --out out/pypi-audit > /dev/null || rc=$?
+          cat out/pypi-audit/pypi_audit.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pypi-audit
+          path: |
+            out/pypi-audit/pypi_audit.md
+            out/pypi-audit/pypi_audit.json
+          retention-days: 30
+          if-no-files-found: warn

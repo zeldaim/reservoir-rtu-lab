@@ -3,9 +3,9 @@
 name: hw
 on:
   push:
-    paths: ["hw/**", "fieldbus/**", ".github/workflows/hw.yml"]
+    paths: ["hw/**", "fieldbus/**", ".github/workflows/hw.yml", "ci/requirements/**"]
   pull_request:
-    paths: ["hw/**", "fieldbus/**", ".github/workflows/hw.yml"]
+    paths: ["hw/**", "fieldbus/**", ".github/workflows/hw.yml", "ci/requirements/**"]
 permissions:
   contents: read
 jobs:
@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: sudo apt-get update && sudo apt-get install -y iverilog
-      - run: pip install pytest yowasp-yosys cocotb
+      - run: 'pip install --require-hashes --only-binary=:all: -r ci/requirements/hw.lock'
       - run: python hw/can_ids/gen_vectors.py --check
       - run: python -m pytest hw/can_ids/test_hw.py -q
       - run: cd hw/can_ids && make
@@ -41,5 +41,5 @@ jobs:
           sudo ip link set vcan0 mtu 72
           sudo ip link set up vcan0
           ip -br link show vcan0
-      - run: pip install pytest python-can
+      - run: 'pip install --require-hashes --only-binary=:all: -r ci/requirements/socketcan.lock'
       - run: REQUIRE_VCAN=1 python -m pytest fieldbus/test_socketcan.py -q

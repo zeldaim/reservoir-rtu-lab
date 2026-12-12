@@ -1,0 +1,3 @@
+# .github/workflows/security.yml api-bom - requirements-dev.lock 위에 얹으므로 그 버전을 제약으로 쓴다
+-c ../../requirements-dev.lock
+cyclonedx-python-lib[json-validation]==11.14.0
