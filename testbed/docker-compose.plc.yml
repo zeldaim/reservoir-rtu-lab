@@ -1,0 +1,30 @@
+# PLC 구성 - 기본 compose 위에 얹는다. OT 망에 OpenPLC v3(IEC 61131-3 ST 프로그램)와 그 원격 I/O(탱크 물리)를 둔다.
+#   docker build -t otlab-openplc testbed/plc
+#   docker compose -f testbed/docker-compose.yml -f testbed/docker-compose.plc.yml up -d
+#   python testbed/scenarios/run_plc.py          (결과 docs/data/testbed_plc.json)
+# PLC 웹 화면(8080)은 호스트에 게시하지 않는다 - 시나리오에서 방화벽 노출을 켤 때만 공격망에서 닿는다.
+services:
+  router:
+    command: sh -c "ip route del default; nft -f /repo/testbed/router/rules_plc.nft && (python /repo/testbed/router/fw.py sync &) && exec python /repo/testbed/router/ids.py"
+
+  iosim:                                # 원격 I/O: 탱크 · 모터 · 유량계. 판단 없음. PLC 만 폴링한다 (같은 OT 망)
+    build: .
+    image: otlab-node
+    volumes: ["..:/repo:ro", "plc-fault:/fault"]
+    cap_add: [NET_ADMIN]
+    environment: {TIME_SCALE: "${TIME_SCALE:-3}", FAULT_FILE: /fault/name}
+    command: sh -c "ip route del default; exec python /repo/testbed/plc/iosim.py --port 502"
+    networks:
+      ot: {ipv4_address: 192.168.10.15}
+
+  plc:                                  # OpenPLC v3 런타임 - reservoir.st 를 RUN 모드로 시작, Modbus 서버 502 · 원격 I/O 마스터
+    image: otlab-openplc
+    cap_add: [NET_ADMIN]
+    environment: {OT_ROUTER: 192.168.10.254, IOSIM_IP: 192.168.10.15}
+    mem_limit: 512m
+    depends_on: [router, iosim]
+    networks:
+      ot: {ipv4_address: 192.168.10.14}
+
+volumes:
+  plc-fault:
