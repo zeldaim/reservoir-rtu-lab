@@ -710,13 +710,14 @@ const bullets = (s, items, o) => T(s, items.map((t, i) => ({ text: t, options: {
     { text: "서비스 신원: 저장소 구간도 인증서 이름으로, 인증서 자동 갱신 · 폐기", options: { bullet: true, breakLine: true } },
     { text: "실물 ESP32, 장치까지 Modbus, 실제 방화벽 장비", options: { bullet: true } },
   ], { x: 0.5, y: 1.3, w: 5.2, h: 3.6, fontSize: 14, paraSpaceAfter: 8 });
-  card(s, 6.0, 1.3, 3.5, 2.9, "links-card");
+  card(s, 6.0, 1.3, 3.5, 3.5, "links-card");
   T(s, "자료", { x: 6.2, y: 1.45, w: 3.1, h: 0.4, fontSize: 16, bold: true, color: HEX.teal });
   T(s, [
     { text: "소스: github.com/zeldaim/reservoir-rtu-lab", options: { breakLine: true } },
     { text: "개발 문서: docs/개발문서_초안.md (3.1~3.63, 부록 F 핵심 코드 48곳), docs/마이크로서비스_분리.md", options: { breakLine: true } },
+    { text: "보안 3원칙(기밀성 · 무결성 · 가용성) 보고서: docs/보안보고서_CIA.md (개발 문서 부록 D)", options: { breakLine: true, hyperlink: { url: "https://github.com/zeldaim/reservoir-rtu-lab/blob/main/docs/보안보고서_CIA.md", tooltip: "보안 3원칙 보고서" } } },
     { text: "생성형 AI: 사고 리포트, 룰 초안 제안, 점검 보고서, 개발 도구(Claude Code)", options: {} },
-  ], { x: 6.2, y: 1.95, w: 3.1, h: 2.6, fontSize: 12, color: HEX.gray, paraSpaceAfter: 8 });
+  ], { x: 6.2, y: 1.95, w: 3.1, h: 3.0, fontSize: 11, color: HEX.gray, paraSpaceAfter: 6 });
 }
 
 // ---- 마지막: 감사합니다 (PWM LED 매트릭스 디자인, 2026-12-10) ----
