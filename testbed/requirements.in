@@ -1,0 +1,2 @@
+# 이 폴더의 Dockerfile - 테스트베드 공용 이미지 (라우터 · RTU 에뮬레이터 · 원격 I/O · SCADA · 공격자)
+pymodbus==3.7.4

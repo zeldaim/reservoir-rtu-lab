@@ -251,3 +251,58 @@ def test_crosscheck_normalizes_names_versions_and_dedupes():
     ]}]})
     r = scanner_crosscheck.compare(grype, trivy)
     assert (len(r["both"]), len(r["only_grype"]), len(r["only_trivy"])) == (2, 0, 0)
+
+
+# ── PyPI 소스 감사 (pypi_audit.py) - 합성 휠로 판정만 본다 (네트워크 없음) ──
+import base64 as _b64
+import hashlib as _hl
+import zipfile as _zf
+
+import pypi_audit
+
+
+def _wheel(tmp_path, files: dict, record_override: dict | None = None, name="demo-1.0-py3-none-any.whl"):
+    rec = []
+    for n, d in files.items():
+        h = "sha256=" + _b64.urlsafe_b64encode(_hl.sha256(d).digest()).rstrip(b"=").decode()
+        rec.append(f"{n},{(record_override or {}).get(n, h)},{len(d)}")
+    rec.append("demo-1.0.dist-info/RECORD,,")
+    p = tmp_path / name
+    with _zf.ZipFile(p, "w") as z:
+        for n, d in files.items():
+            z.writestr(n, d)
+        z.writestr("demo-1.0.dist-info/RECORD", "\n".join(rec))
+    return p
+
+
+def test_audit_clean_wheel_has_no_findings(tmp_path):
+    r = pypi_audit.scan_wheel(_wheel(tmp_path, {"demo/__init__.py": b"x = 1\n"}))
+    assert r["record_bad"] == [] and r["pth"] == [] and r["patterns"] == []
+
+
+def test_audit_record_hash_mismatch_and_unlisted_file(tmp_path):
+    p = _wheel(tmp_path, {"demo/__init__.py": b"x = 1\n"}, {"demo/__init__.py": "sha256=AAAA"})
+    with _zf.ZipFile(p, "a") as z:
+        z.writestr("demo/extra.py", b"y = 2\n")                        # RECORD 에 없는 파일 (휠을 나중에 고친 흔적)
+    bad = pypi_audit.scan_wheel(p)["record_bad"]
+    assert any("해시 다름" in b for b in bad) and any("extra.py" in b for b in bad)
+
+
+def test_audit_pth_with_import_is_flagged(tmp_path):
+    r = pypi_audit.scan_wheel(_wheel(tmp_path, {"evil.pth": b"import os; os.system('id')\n", "ok.pth": b"some/path\n"}))
+    assert {p["file"]: p["import"] for p in r["pth"]} == {"evil.pth": True, "ok.pth": False}
+
+
+def test_audit_obfuscated_exec_and_exfil_patterns(tmp_path):
+    code = b"import base64\nexec(base64.b64decode('cHJpbnQoMSk='))\nu = 'https://discord.com/api/webhooks/1/x'\n"
+    rules = {p["rule"] for p in pypi_audit.scan_wheel(_wheel(tmp_path, {"demo/__init__.py": code}))["patterns"]}
+    assert {"exec_decode", "exfil_host"} <= rules
+
+
+def test_audit_version_file_ignores_only_commit_id_line():
+    a = b"__version__ = '1.0'\n__commit_id__ = commit_id = None\n"
+    b = b"__version__ = '1.0'\n__commit_id__ = commit_id = 'g316fbfaf2'\n"
+    c = b"__version__ = '1.0'\n__commit_id__ = commit_id = None\nimport os\n"
+    assert pypi_audit.digest("pkg/_version.py", a) == pypi_audit.digest("pkg/_version.py", b)
+    assert pypi_audit.digest("pkg/_version.py", a) != pypi_audit.digest("pkg/_version.py", c)
+    assert pypi_audit.digest("pkg/other.py", a) != pypi_audit.digest("pkg/other.py", b)    # 다른 파일은 그대로 비교

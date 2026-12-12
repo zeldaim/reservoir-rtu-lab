@@ -1,0 +1,3 @@
+# .github/workflows/hw.yml - socketcan 작업
+pytest
+python-can

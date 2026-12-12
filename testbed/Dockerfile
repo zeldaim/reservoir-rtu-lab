@@ -4,6 +4,7 @@ FROM python:3.12-slim
 RUN apt-get update \
  && apt-get install -y --no-install-recommends iproute2 nftables nmap iputils-ping procps \
  && rm -rf /var/lib/apt/lists/*
-RUN pip install --no-cache-dir pymodbus==3.7.4
+COPY requirements.lock /tmp/requirements.lock
+RUN pip install --no-cache-dir --require-hashes --only-binary=:all: -r /tmp/requirements.lock   # 해시 고정 (ci/requirements/compile.sh 로 다시 만든다)
 ENV PYTHONUNBUFFERED=1
 WORKDIR /repo

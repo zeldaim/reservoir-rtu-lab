@@ -12,7 +12,7 @@ RUN apt-get update \
 WORKDIR /srv
 COPY requirements.lock .
 # requirements.txt → pip-compile --generate-hashes → requirements.lock. 해시가 하나라도 다르면 설치가 실패한다
-RUN pip install --no-cache-dir --require-hashes -r requirements.lock
+RUN pip install --no-cache-dir --require-hashes --only-binary=:all: -r requirements.lock
 COPY app ./app
 # 시험(tests/)과 시험 도구(pytest · httpx)는 운영 이미지에 넣지 않는다 (requirements-test.txt, 문서 3.51)
 RUN useradd -m rtu && mkdir -p /data && chown rtu /data

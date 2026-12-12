@@ -37,8 +37,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - run: pip install --require-hashes -r requirements-dev.lock
-      - run: pip install "cyclonedx-python-lib[json-validation]==11.14.0"
+      - run: 'pip install --require-hashes --only-binary=:all: -r requirements-dev.lock'
+      - run: 'pip install --require-hashes --only-binary=:all: -r ci/requirements/cyclonedx.lock'
       - name: API-BOM 이 코드와 같은가 · 모든 API 에 인증 분류가 있는가
         run: python tools/apibom.py --check
       - name: OpenAPI 명세 드리프트
@@ -76,7 +76,7 @@ jobs:
         run: |
           rc=0
           python3 supply-chain/malicious_check.py --db .malicious-db/osv/malicious/pypi \
-            server/requirements.lock requirements-dev.lock > malicious.txt 2>&1 || rc=$?
+            server/requirements.lock requirements-dev.lock ci/requirements/*.lock testbed/requirements.lock > malicious.txt 2>&1 || rc=$?
           cat malicious.txt
           { echo '### 악성 패키지 사전 차단'; echo '```'; cat malicious.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$rc"          # 차단(1) · 데이터/입력 오류(2) 모두 실패로 남긴다
