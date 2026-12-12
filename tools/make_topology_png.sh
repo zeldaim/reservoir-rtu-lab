@@ -22,7 +22,4 @@ for _ in $(seq 1 60); do [ -s "docs/img/$NAME.png" ] && break; sleep 1; done
 sleep 1   # 쓰기가 끝나길 잠깐 더 기다린다
 [ -s "docs/img/$NAME.png" ] || { echo "PNG 를 만들지 못했다: $NAME" >&2; exit 1; }
 ls -l "docs/img/$NAME.png"
-if [ "$NAME" = topology ]; then      # 슬라이드용: ①~⑥ 구역만 (SVG y 0~935, 배율 1.5)
-  python -c "from PIL import Image; Image.open('docs/img/topology.png').crop((0, 0, 2250, 1403)).save('docs/img/topology_core.png')"
-  ls -l docs/img/topology_core.png
-fi
+# topology_core(슬라이드 4 · ①~⑥ + ⑭ PLC)는 gen_topology.py 가 따로 만든 SVG 다: tools/make_topology_png.sh topology_core 1860 935

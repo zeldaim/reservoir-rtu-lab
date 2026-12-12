@@ -62,7 +62,7 @@
 
 | 그림 | 내용 | 생성 |
 |---|---|---|
-| `topology.png` · `topology_core.png` | 전체 인프라 ①~⑫ · 슬라이드용 ①~⑥ | `tools/gen_topology.py` → `tools/make_topology_png.sh` |
+| `topology.png` · `topology_core.png` | 전체 인프라 ①~⑫ · 슬라이드용 ①~⑥ + ⑭ 현장 PLC (core 는 `bash tools/make_topology_png.sh topology_core 1860 935`) | `tools/gen_topology.py` → `tools/make_topology_png.sh` |
 | `topology_k8s.png` | 쿠버네티스 서비스 · 허용 경로 14개 | `tools/gen_topology_extra.py` (gen.py 표에서) |
 | `topology_device_tls.png` | 장치 → 서버 전송 경로 · 12-08 트러블슈팅 | 같음 |
 | `topology_testbed.png` | 도커 테스트베드 탐지 층 · 장애/공격 시나리오 · 측정표 | 같음 (`data/testbed_scenarios.json` 에서) |
