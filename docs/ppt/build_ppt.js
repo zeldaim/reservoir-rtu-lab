@@ -49,7 +49,30 @@ const stat = (s, x, y, w, big, label, color) => {
   T(s, big, { x: x + 0.15, y: y + 0.1, w: w - 0.3, h: 0.6, fontSize: 22, bold: true, color: color || HEX.teal, valign: "middle", fit: "shrink", objectName: "stat-number" });
   T(s, label, { x: x + 0.15, y: y + 0.78, w: w - 0.3, h: 0.85, fontSize: 12, color: HEX.gray, objectName: "stat-label" });
 };
-const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT" }); s.addText(title, { placeholder: "title" }); if (notes) s.addNotes(notes); return s; };
+// 시연 영상(제출판 docs/video/clips/RTU_시연_제출판.mp4, 9:54) 장면 - 시작 시각은 docs/video/edit/build_editions.py submit 의 조각 길이 합 (2026-12-13)
+// [장면, 내용, 시작, 관련 슬라이드 제목들]
+const VIDEO = [
+  ["1", "회로 · 부품", "0:04", ["장치: 회로 구성 (Wokwi 시뮬레이터)"]],
+  ["2~4", "정상 운전 · PIN 잠금 · 침입 · 수위 급변", "0:10", ["장치가 지키는 것을 측정했다"]],
+  ["5", "작업 분리 전 · 후 (제어 주기 2~4초 → 0.2초)", "1:41", ["코드 해설 ②: 한 코어에서 200ms 를 지키는 법", "장치가 지키는 것을 측정했다"]],
+  ["6", "Modbus 무인증 쓰기 → 자동 차단", "3:21", ["탐지에서 차단까지"]],
+  ["7", "보안 사이드카 (SCADA 화면)", "3:28", ["보안 사이드카", "SCADA 화면"]],
+  ["7b", "센서 위조 · 명령 주입 · 통신 단절 · 증거", "4:13", ["탐지에서 차단까지"]],
+  ["7c", "장치 → 서버 → 배수지 대시보드", "6:26", ["보안 대시보드 (Grafana, 코드로 구성)"]],
+  ["7d", "필드버스 버스오프 · 사칭 · 물질수지 · ECU 별 키", "8:18", ["필드버스 공격 3가지 더 + 공격 한 번에 돌리기 (12-13)"]],
+  ["8", "서버 탐지 · 사고 보고서", "8:48", ["서버: 인증과 API 보안"]],
+  ["9", "ML: 규칙이 못 잡는 자리", "8:55", ["공정 관계: 규칙이 못 잡는 이상", "AI 에이전트 · 이상행위 두 층"]],
+  ["9b", "생성형 AI 보고서 (2배속)", "9:09", ["생성형 AI 보고서: 쓰게 하고, 믿지는 않는다"]],
+  ["10", "정리 (토폴로지 · 요약)", "9:37", []],
+];
+const vtag = (s, title) => {
+  const hits = VIDEO.filter((v) => v[3].includes(title));
+  if (!hits.length) return;
+  const label = "▶ 영상 " + hits.map((v) => `장면 ${v[0]} (${v[2]})`).join(" · ");
+  const right = ["장치: 회로 구성 (Wokwi 시뮬레이터)", "SCADA 화면"].includes(title);     // 왼쪽 그림이 아래 끝까지 내려오는 슬라이드는 오른쪽 칸 아래에
+  s.addText(label, { x: right ? 6.9 : 0.5, y: right ? 4.95 : 5.27, w: right ? 2.6 : 6.5, h: 0.26, fontSize: 9.5, bold: true, color: HEX.teal, fontFace: "Malgun Gothic", margin: 0, valign: "middle", objectName: "video-tag" });
+};
+const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT" }); s.addText(title, { placeholder: "title" }); if (notes) s.addNotes(notes); vtag(s, title); return s; };
 
 // ---- 1. 표지 (디자인용 이미지) ----
 {
@@ -90,6 +113,18 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
   T(s, "초록: 인증·서명이 있는 구간", { x: 6.9, y: 1.4, w: 2.7, h: 0.5, fontSize: 14, color: HEX.teal, bold: true });
   T(s, "빨강 점선: 인증이 없는 구간 (Modbus, 스마트그리드 스택) = 공격 표면", { x: 6.9, y: 2.0, w: 2.7, h: 1.0, fontSize: 14, color: HEX.red });
   T(s, "이 대비가 프로젝트의 보안 주제", { x: 6.9, y: 3.3, w: 2.7, h: 0.8, fontSize: 14, color: HEX.gray });
+}
+
+// ---- 3b. 시연 영상 구성 (제출판 9:54, 2026-12-13) ----
+{
+  const s = slide("시연 영상 구성 (제출판 9:54)", "영상은 이 순서로 진행됩니다. 각 장면과 관련된 슬라이드 왼쪽 아래에 '영상 장면 번호 (시작 시각)' 표시를 달았습니다. 장면 7d 는 12-13 에 추가했고, 10분 안에 맞추려고 9b AI 보고서를 2배속으로 넣었습니다. 모든 장면은 시뮬레이터 · 도커 · 합성 사건입니다.");
+  const hd = (t) => ({ text: t, options: { bold: true, color: "FFFFFF", fill: { color: HEX.teal }, fontSize: 10, valign: "middle" } });
+  const c = (t, o) => ({ text: t, options: Object.assign({ fontSize: 9, valign: "middle" }, o || {}) });
+  const rows = VIDEO.map((v, i) => [v[2], v[0], v[1], v[3].join(" / ") || "한 화면 토폴로지"].map((t, j) =>
+    c(t, { bold: j < 2, color: j === 1 ? HEX.teal : HEX.ink, fill: { color: v[0] === "7d" ? "FFF4E0" : (i % 2 ? "FFFFFF" : HEX.pale) } })));
+  s.addTable([[hd("시작"), hd("장면"), hd("내용"), hd("관련 슬라이드")], ...rows],
+    { x: 0.5, y: 1.1, w: 9.0, colW: [0.55, 0.5, 3.2, 4.75], rowH: 0.28, border: { type: "solid", pt: 0.5, color: "D0D7DE" }, fontFace: "Malgun Gothic", margin: [0.01, 0.06, 0.01, 0.06] });
+  T(s, "영상: docs/video/clips/RTU_시연_제출판.mp4 · 모두 이 PC 안의 시뮬레이션 · 합성 사건 (실제 시설 아님)", { x: 0.5, y: 5.27, w: 8.5, h: 0.25, fontSize: 9, color: HEX.gray });
 }
 
 // ---- 4. 장치 (회로 그림 + 제품명 라벨) ----
