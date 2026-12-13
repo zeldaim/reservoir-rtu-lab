@@ -39,7 +39,7 @@
   "typing-extensions": "python/typing_extensions",
   "typing-inspection": "pydantic/typing-inspection",
   "tzdata": "python/tzdata",
-  "uvicorn": "encode/uvicorn"
+  "uvicorn": "Kludex/uvicorn"
  },
  "sdist_allow": [],
  "pattern_allow": []
