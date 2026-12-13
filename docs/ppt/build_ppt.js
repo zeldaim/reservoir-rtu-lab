@@ -255,7 +255,7 @@ const bullets = (s, items, o) => T(s, items.map((t, i) => ({ text: t, options: {
 }
 
 {
-  const s = slide("고찰: 파이썬 펌웨어에서 배운 것", "발표에서는 못 한 것까지 같이 말합니다. 12-10 영상의 장치→서버→대시보드 연동은 C++ 펌웨어로 촬영했고, MicroPython 판의 서버 전송은 11-29 에 Wokwi 에서 확인했지만 첫 TLS 연결에서 약 7초 정지가 있었습니다. 모든 동작은 Wokwi 시뮬레이터이고 실물 보드는 아닙니다. 개발 문서 3.63.6.");
+  const s = slide("고찰: 파이썬 펌웨어에서 배운 것", "12-10 영상의 장치→서버→대시보드 연동은 C++ 펌웨어로 촬영했고, MicroPython 판의 서버 전송은 11-29 에 Wokwi 에서 확인했지만 첫 TLS 연결에서 약 7초 정지가 있었습니다. 모든 동작은 Wokwi 시뮬레이터이고 실물 보드는 아닙니다. 개발 문서 3.63.6.");
   const tile = (x, y, title, body, color) => {
     card(s, x, y, 4.55, 1.8, "insight-card");
     T(s, title, { x: x + 0.2, y: y + 0.12, w: 4.15, h: 0.4, fontSize: 15, bold: true, color: color || HEX.teal });
@@ -264,7 +264,7 @@ const bullets = (s, items, o) => T(s, items.map((t, i) => ({ text: t, options: {
   tile(0.4, 1.15, "얻은 것: 시험 용이성", "로직과 하드웨어를 나눠 146개 시험이 장치 없이 돈다. 이식하면서 버그 2개를 찾았다 (15초 간격 PIN 경계, 사건 이름 잘림).");
   tile(5.05, 1.15, "치른 값: 양보 없는 구간", "첫 TLS 연결 약 7초 정지, DHT22 읽기 0.3초 정지. 우선순위가 없어서 안전은 \"양보 지점 설계\" + gap_max_ms 측정으로 지킨다.", HEX.amber);
   tile(0.4, 3.1, "시험의 함정", "시험이 잘린 길이 11 을 정답으로 고정해 버그가 통과했다. 시험이 코드를 베끼면 버그를 굳힌다 → 두 구현을 대조하는 시험으로 교체.", HEX.mid);
-  tile(5.05, 3.1, "못 한 것 (숨기지 않는다)", "서버 연동 영상(클립 J)은 C++ 로 촬영 · LCD/서보/부저 화면 미확인 · 실물 보드가 아닌 Wokwi 시뮬레이터 결과.", HEX.red);
+  tile(5.05, 3.1, "못 한 것", "서버 연동 영상(클립 J)은 C++ 로 촬영 · LCD/서보/부저 화면 미확인 · 실물 보드가 아닌 Wokwi 시뮬레이터 결과.", HEX.red);
 }
 
 // ---- 5. 장치 결과 ----
@@ -384,7 +384,7 @@ const bullets = (s, items, o) => T(s, items.map((t, i) => ({ text: t, options: {
     { text: "교차 확인: 이웃 2곳이 같이 움직이면 '공통 변화'로 낮춤(끄지 않음) → 최악 49.5% → 29%", options: { bullet: true } },
   ], { x: 6.2, y: 1.15, w: 3.4, h: 2.6, fontSize: 12, paraSpaceAfter: 6 });
   card(s, 0.4, 3.95, 9.2, 1.2, "caveat-card");
-  T(s, "한계 (숨기지 않는다)", { x: 0.55, y: 4.0, w: 3, h: 0.3, fontSize: 12, bold: true, color: HEX.red });
+  T(s, "한계", { x: 0.55, y: 4.0, w: 3, h: 0.3, fontSize: 12, bold: true, color: HEX.red });
   T(s, "주입한 위조이지 실제 공격이 아니다 · 시간 단위 · 9일 때 낮던 오탐은 평온한 구간에서만 맞았다 · 센서 분해능 가정에 크게 의존(9일 기준 가정 2배면 pH -0.3 탐지율 86% → 3%) · 센서 두 개를 같이 속이면 못 잡는다 · 이웃 = K-water 수계(대권역, 같은 취수원 아님) · 약품 투입량 없음", { x: 0.55, y: 4.3, w: 8.9, h: 0.8, fontSize: 12, color: HEX.gray });
 }
 
@@ -680,6 +680,27 @@ const bullets = (s, items, o) => T(s, items.map((t, i) => ({ text: t, options: {
   T(s, "모두 이 PC 의 도커 시험망 안이며 실제 설비가 아님. PLC 는 관제 서버에 보고하지 않아, 방어는 서버 탐지가 아니라 PLC 가 한 행동으로 판정함. (docs/data/testbed_plc.json)", { x: 0.5, y: 4.75, w: 9.0, h: 0.4, fontSize: 9, color: HEX.gray });
 }
 
+// ---- 11e. 필드버스 공격 확장 · ECU 별 키 · 공격 한 번에 돌리기 (2026-12-13, docs/data/attack_suite.json) ----
+{
+  const s = slide("필드버스 공격 3가지 더 + 공격 한 번에 돌리기 (12-13)", "가상 CAN 버스에 오류 격리 모델(TEC +8, 256 이면 버스오프)을 넣어 버스오프 공격을 재현했습니다. 버스오프 뒤 센서 자리를 사칭해 수위를 천천히 낮추면, 인증이 없을 때 안전 로직은 속지만 오류 집중(CAN_BUS_ERROR)과 물질수지(FIELD_MASS_BALANCE)가 잡습니다. 털린 센서 ECU 가 자기 키로 천천히 낮추는 경우는 인증으로는 못 막고 물질수지만 잡습니다. ECU 별 키로 바꾸면 털린 센서 ECU 가 밸브 명령은 못 만듭니다. 한계: 수위와 송수 유량을 물리에 맞게 함께 바꾸면 물질수지도 못 잡고, 게이트웨이 · 액추에이터는 확인용으로 다른 ECU 키를 가져 털리면 위조할 수 있습니다. 전부 시뮬레이션입니다.");
+  stat(s, 0.5, 1.15, 2.2, "51/51", "기대대로 (tools/attack_suite.py)", HEX.teal);
+  const hd = (t) => ({ text: t, options: { bold: true, color: "FFFFFF", fill: { color: HEX.teal }, fontSize: 10, valign: "middle" } });
+  const c = (t, o) => ({ text: t, options: Object.assign({ fontSize: 10, valign: "middle" }, o || {}) });
+  const rows = [
+    ["버스오프 (센서 ECU 를 버스에서 떨어뜨림)", "오류 집중 경보 + 센서 끊김", "안전 정지"],
+    ["버스오프 뒤 사칭 + 천천히 낮춤, 인증 없음", "오류 집중 + 물질수지", "탐지 (값은 들어감)"],
+    ["버스오프 뒤 사칭, ECU 별 키", "MAC 거부 → 센서 끊김", "차단 + 안전 정지"],
+    ["털린 센서 ECU 가 자기 키로 천천히 낮춤", "물질수지만", "탐지 (인증은 못 막음)"],
+    ["털린 센서 ECU 가 밸브 명령 위조", "공유키: 통함 / ECU 별 키: 거부", "ECU 별 키로 차단"],
+  ].map((r, i) => r.map((t, j) => c(t, { color: HEX.ink, fill: { color: i % 2 ? "FFFFFF" : HEX.pale } })));
+  s.addTable([[hd("공격 (시뮬레이션)"), hd("방어 · 탐지"), hd("결과")], ...rows],
+    { x: 2.95, y: 1.15, w: 6.55, colW: [3.0, 2.0, 1.55], rowH: 0.42, border: { type: "solid", pt: 0.5, color: "D0D7DE" }, fontFace: "Malgun Gothic", margin: [0.02, 0.07, 0.02, 0.07] });
+  T(s, [
+    { text: "공격 실행기 5곳(필드버스 · RTU · 사이드카 · 정수장 · PLC)을 tools/attack_suite.py 하나로: 시나리오 S1~S8 · ATT&CK 번호로 한 표, 필드버스 15개는 CI 에서 매번. 보안 스캔(SBOM · grype · Nuclei)은 매주 → 매일 07:20", options: { bullet: true, breakLine: true } },
+    { text: "한계: 수위 · 유량을 함께 맞춰 위조하면 물질수지도 못 봄 · 수신 ECU 는 확인용 키를 가짐(대칭키) · 오류 격리는 단순화 모델", options: { bullet: true } },
+  ], { x: 0.5, y: 3.95, w: 9.0, h: 1.0, fontSize: 11.5, color: HEX.gray, paraSpaceAfter: 5 });
+}
+
 // ---- 11d. 알림 전달: 탐지에서 Slack 까지 (2026-12-05 측정, 캡처는 진짜 채널) ----
 {
   const s = slide("탐지에서 사람의 Slack 까지", "탐지가 로그에만 남으면 아무도 못 봅니다. 탐지 로그 → Wazuh 매니저(우리 룰 39개) → ZenSOC 알림 봇 → Slack 웹훅 끝단을 측정했습니다. 봇은 별도 공개 레포 zeldaim/wazuh-slack-alertbot 의 것을 그대로 썼고, 컨테이너 3개(매니저 · 봇 · 가짜 웹훅)로 12-12 에 다시 돌려 같은 결과를 확인했습니다(룰이 12-05 의 25개에서 39개로 늘어 숫자 갱신). 진짜 Slack 채널 수신은 12-05 에 확인했습니다. 한계: 매니저 안 localfile 수집(에이전트 전송 아님), 봇의 엔트로피 ML 은 SSH 경보용이라 RTU 알럿에는 쓰지 않았습니다.");
@@ -693,7 +714,7 @@ const bullets = (s, items, o) => T(s, items.map((t, i) => ({ text: t, options: {
 
 // ---- 12. 한계 ----
 {
-  const s = slide("솔직한 한계", "채점자나 면접관이 먼저 물을 것을 먼저 말합니다.");
+  const s = slide("한계", "");
   const items = [
     ["시뮬레이터", "Wokwi와 한 PC 안의 측정이다. 실제 시설이 아니고 수치 기준은 시연용 가정값"],
     ["합성 데이터", "ML의 정상·공격이 합성이다. 현장 성능이 아니라 이 가정 안의 비교"],
