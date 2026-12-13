@@ -25,7 +25,7 @@ const C = pres.SchemeColor;
 const REPO = path.join(__dirname, "..", "img") + "/";      // docs/img (이 파일 기준 상대 경로)
 const PPT_IMG = path.join(__dirname, "img") + "/";           // docs/ppt/img: 표지 · 한 화면 토폴로지 (tools/gen_ppt_*.py 가 만든다)
 // 자동 시험 수: GitHub Actions tests 워크플로의 묶음별 합계 (run_all_tests.py --strict). 바뀌면 여기만 고친다
-const CI_TOTAL = 812, CI_RUN = "8d8884d";
+const CI_TOTAL = 812, CI_RUN = "b5e0b61";
 
 // ---- 레이아웃 ----
 pres.defineSlideMaster({
