@@ -1,6 +1,6 @@
-fastapi==0.165.0
-uvicorn==0.32.1
-pydantic==2.10.4
-anthropic==1.17.0
+fastapi==0.165.1
+uvicorn==0.55.0
+pydantic==2.14.4
+anthropic==2.17.0
 redis==8.2.0           # 공유 상태 · 메시지 버스 (STATE_URL) - 문서 3.47 약점 해소
 psycopg[binary]==3.3.9   # PostgreSQL 저장소 (DB_URL)
