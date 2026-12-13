@@ -27,3 +27,8 @@ docs/ppt/*.pdf
 hw/can_ids/build/
 hw/can_ids/sim_build/
 hw/can_ids/results.xml
+
+# 큰 바이너리는 GitHub Release (media-2026-12-13) 로 - docs/MEDIA.md. 다시 만드는 스크립트만 저장소에 둔다 (2026-12-13 이력 정리)
+*.mp4
+*.pptx
+*.pdf

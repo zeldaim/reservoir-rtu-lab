@@ -36,7 +36,7 @@ ESP32 원격감시 장치(Wokwi 시뮬레이터)와, 그 장치를 지키는 관
 개발 중 짐작이 틀렸거나 시험이 구멍을 찾아낸 순간을 순서대로 엮은 글: **[개발 서사 보고서](docs/STORY.md)**.
 숫자와 확인 방법, 한계는 한 표에 모았다: **[결과 요약](docs/RESULTS.md)**. 직접 돌려 보는 방법: **[재현 방법](docs/REPLICATE.md)**.
 구조와 신뢰 경계: **[Architecture](docs/ARCHITECTURE.md)** · 공격별 성공률 · 탐지율 · 차단 지연 · 오탐 · 우회: **[Security Validation Report](docs/VALIDATION_REPORT.md)** · 정상 → 공격 → 탐지 → 차단 → 안전 모드 → 복구 시연 순서: **[Demonstration](docs/DEMO.md)**.
-이번에 더한 것: 위협 모델과 시나리오 S1~S8 · 증거 표 **[시나리오 매트릭스](docs/시나리오_매트릭스.md)** · **[Python/C 동등성 검증 보고서](docs/검증_보고서_동등성.md)** · 필드버스 · 하드웨어 · C 라이브러리 · 공급망을 잇는 **[전체 시연 시나리오](docs/시연_시나리오.md)** · **[필드버스 개발문서](docs/개발문서_필드버스.md)**([PDF](docs/개발문서_필드버스.pdf)) · C 라이브러리 안내 **[embedded-security](embedded-security/README.md)**.
+이번에 더한 것: 위협 모델과 시나리오 S1~S8 · 증거 표 **[시나리오 매트릭스](docs/시나리오_매트릭스.md)** · **[Python/C 동등성 검증 보고서](docs/검증_보고서_동등성.md)** · 필드버스 · 하드웨어 · C 라이브러리 · 공급망을 잇는 **[전체 시연 시나리오](docs/시연_시나리오.md)** · **[필드버스 개발문서](docs/개발문서_필드버스.md)**([PDF](https://github.com/zeldaim/reservoir-rtu-lab/releases/download/media-2026-12-13/fieldbus-devdoc.pdf)) · C 라이브러리 안내 **[embedded-security](embedded-security/README.md)**.
 
 ```
 pip install -r requirements-dev.txt

@@ -20,7 +20,7 @@
 |---|---|
 | [개발문서_색인.md](archive/개발문서_색인.md) | **여기서 시작.** 논문식 초록 · 목적별 읽는 길 · 분야별 색인 · 절별 요약 · 키워드 역색인. 원본의 해당 절로 링크 (`python tools/make_doc_index.py` 로 재생성) |
 | [개발문서_초안.md](archive/개발문서_초안.md) | **원본(줄이지 않음).** 3.1 ~ 3.63 절마다 목표 · 설계 · 구현 · 시험 · 한계. 최근: 3.56 마이크로서비스, 3.57 테스트베드 물리 · 탐지 · 런북, 3.58 2차 고도화(S1~S6 · 증거 · 반복 측정 · 실제 Wazuh), 3.62 공급망 보강 5가지(PURL · VEX · 교차검증 · 설치 전 차단 · 재검증) |
-| [개발문서_필드버스.md](개발문서_필드버스.md) | 필드버스(CAN) · 하드웨어 IDS · C 안전 라이브러리 ([PDF](개발문서_필드버스.pdf)) |
+| [개발문서_필드버스.md](개발문서_필드버스.md) | 필드버스(CAN) · 하드웨어 IDS · C 안전 라이브러리 ([PDF](https://github.com/zeldaim/reservoir-rtu-lab/releases/download/media-2026-12-13/fieldbus-devdoc.pdf)) |
 | [마이크로서비스_분리.md](마이크로서비스_분리.md) | 서버 9개 서비스 · NetworkPolicy · mTLS · Terraform |
 | [망분리_적용_보고서.md](망분리_적용_보고서.md) | 망분리 개념 적용 (OPNsense 실측 포함) |
 | [PLAN_fieldbus.md](archive/PLAN_fieldbus.md) | 필드버스 계획 (작업 전 계획서 - 결과는 필드버스 개발문서) |
@@ -36,6 +36,7 @@
 | [data/measure_summary.md](data/measure_summary.md) | 5회 반복 측정: 탐지율 · 오탐 · 탐지/대응/복구 시간 |
 | [검증_보고서_동등성.md](검증_보고서_동등성.md) | Python/C 동작 동등성 (공통 벡터 83개, 12-13 갱신 §8) |
 | [보안보고서_CIA.md](보안보고서_CIA.md) | **보안 3원칙(기밀성 · 무결성 · 가용성)** 기준 시스템 보안 보고서. 통제 · 근거 · 남은 위험 (개발문서 제출본 부록 D 에도 수록) |
+| [MEDIA.md](MEDIA.md) | 영상 · PPT · PDF 받는 곳 (GitHub Release `media-2026-12-13`) |
 | [제출_보고서.md](제출_보고서.md) | **제출 보고서** - 1쪽 요약(결과 숫자 · 한계) · 본문(위협 모델 · 설계 · 평가의 순환성 · 실패 사례 · 증거 등급) · 부록 |
 | [검증보고서_대응_2026-12-13.md](검증보고서_대응_2026-12-13.md) | **외부 비판적 검증 보고서 대응** - 지적마다 맞음/틀림 · 조치 · 증거, 자동 뮤테이션 결과 |
 | [작업기록_2026-12-13.md](archive/작업기록_2026-12-13.md) | 12-13 하루 작업 기록 (커밋 · 결과 · 하지 않은 것과 이유) |
@@ -54,7 +55,7 @@
 | [REPLICATE.md](REPLICATE.md) | 재현 방법 |
 | [개발문서_제출본.md](개발문서_제출본.md) | **제출용 개발 문서** (장치 중심 요약, 약 3.7만 자). 확장 실험은 한 표로, 근거는 원본 절 번호로 |
 | [제출_체크리스트.md](제출_체크리스트.md) | 기말 대체 과제 제출 체크리스트 |
-| [ppt/](ppt/) | 발표 자료 (`build_ppt.js` 로 생성한 `rtu-portfolio.pptx`, PDF 는 git 에 안 넣음) · 표지 · 한 화면 토폴로지 그림은 `ppt/img/` (`tools/gen_ppt_cover.py` · `gen_ppt_topology.py`) |
+| [ppt/](ppt/) | 발표 자료 (`build_ppt.js` 로 생성. 만든 [PPT](https://github.com/zeldaim/reservoir-rtu-lab/releases/download/media-2026-12-13/rtu-portfolio.pptx) · [PDF](https://github.com/zeldaim/reservoir-rtu-lab/releases/download/media-2026-12-13/rtu-portfolio.pdf) 는 Release 에 - [MEDIA.md](MEDIA.md)) · 표지 · 한 화면 토폴로지 그림은 `ppt/img/` (`tools/gen_ppt_cover.py` · `gen_ppt_topology.py`) |
 
 ## 작업 기록
 
