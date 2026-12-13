@@ -49,6 +49,7 @@ if S:   # 7c J: 'SLOW_BRUTEFORCE 탐지' 구간(47.75~77.75초)만 2배속
     parts += [("vid", J, 0, 47.75, 1), ("vid", J, 47.75, 77.75, 2), ("vid", J, 77.75, 127.10, 1)]
 else:
     parts += [("vid", J, 0, 127.10, 1)]
+parts += [("vid", CL / "7d_필드버스_공격확장.mp4", 0, 30.0, 1)]             # 7d 필드버스 버스오프 · 사칭 · 물질수지 · ECU 별 키 (2026-12-13)
 parts += [("img", CAP / "cmd_E8.png", 7 if S else 10)]                       # 8 서버 탐지
 
 missing = []
@@ -67,7 +68,7 @@ if not S:
 parts += [
     ("img", ST / "H1_process_ml.png", 7 if S else 10),                      # 9 ML
     ("img", ST / "H2_agent_ml.png", 7 if S else 10),
-    ("vid", CL / "I_AI보고서.mp4", 0, 54.93, 1),                              # 9b
+    ("vid", CL / "I_AI보고서.mp4", 0, 54.93, 2 if S else 1),                  # 9b (제출판은 7d 를 넣으려고 2배속, 12-13)
     ("img", ST / "G1_topology.png", 6 if S else 10),                        # 10 정리
     ("img", ST / "G2_summary.png", 8 if S else 12),
     ("card", "f9.txt", 4 if S else 5),
