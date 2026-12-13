@@ -509,6 +509,180 @@
   ]
  },
  {
+  "name": "frame_tofu_restart_replay_KNOWN_LIMIT",
+  "module": "frame",
+  "description": "알려진 한계(기본 TOFU): 수신기가 재시작하면 녹음해 둔 예전 유효 프레임 하나가 통과한다",
+  "commands": [
+   "F rx 73656c66746573742d6b65792d313662",
+   "F verify 256 6f6c6400053d33e5e5"
+  ],
+  "expect": [
+   "VERIFY ok payload=6f6c64"
+  ]
+ },
+ {
+  "name": "frame_tofu_long_gap_rejects_forever_KNOWN_LIMIT",
+  "module": "frame",
+  "description": "알려진 한계(기본 TOFU): 송신기가 1000 넘게 앞서 나가면(긴 단절) 정상 프레임이 계속 replay",
+  "commands": [
+   "F rx 73656c66746573742d6b65792d313662",
+   "F verify 256 010001e6f89f96",
+   "F verify 256 0207d174d6ed5c",
+   "F verify 256 0307d2c5fb4f04",
+   "F verify 256 0407d375639c9c",
+   "F verify 256 0507d42e0b6b04"
+  ],
+  "expect": [
+   "VERIFY ok payload=01",
+   "VERIFY replay",
+   "VERIFY replay",
+   "VERIFY replay",
+   "VERIFY replay"
+  ]
+ },
+ {
+  "name": "frame_sync_blocks_restart_replay",
+  "module": "frame",
+  "description": "동기화 모드: 동기화 전 프레임은 unsynced, challenge 전 답은 nochallenge, 송신기 답으로 맞춘 뒤 예전 녹음 프레임은 replay, 새 프레임은 ok",
+  "commands": [
+   "F rx 73656c66746573742d6b65792d313662",
+   "F rxsync 1 3",
+   "F tx 73656c66746573742d6b65792d313662",
+   "F txset 256 40",
+   "F verify 256 6f6c6400053d33e5e5",
+   "F sync 256 002811563e6d",
+   "F challenge 0102030405060708",
+   "F syncresp 256 0102030405060708",
+   "F sync 256 002811563e6d",
+   "F verify 256 6f6c6400053d33e5e5",
+   "F verify 256 6e657700294e98c7f1",
+   "F verify 256 6e657700294e98c7f1"
+  ],
+  "expect": [
+   "VERIFY unsynced",
+   "SYNC nochallenge",
+   "SYNCRESP 002811563e6d",
+   "SYNC ok",
+   "VERIFY replay",
+   "VERIFY ok payload=6e6577",
+   "VERIFY replay"
+  ]
+ },
+ {
+  "name": "frame_sync_rejects_forged_or_stale_answer",
+  "module": "frame",
+  "description": "동기화 답 위조(MAC 1비트) · 예전 nonce 에 대한 답 · 다른 ID 로 옮긴 답은 mac, 이미 맞춘 ID 에 온 답은 synced 로 무시(되돌리기 방지)",
+  "commands": [
+   "F rx 73656c66746573742d6b65792d313662",
+   "F rxsync 1 3",
+   "F challenge 1112131415161718",
+   "F sync 256 002811563e6c",
+   "F sync 256 0007ec2cc661",
+   "F sync 272 0028260bf597",
+   "F sync 256 0102",
+   "F sync 256 0028260bf597",
+   "F sync 256 0003310bfa88",
+   "F verify 256 78000472854069",
+   "F verify 256 790029f3309f43",
+   "F challenge 0102",
+   "F sync 4096 0028260bf597"
+  ],
+  "expect": [
+   "SYNC mac",
+   "SYNC mac",
+   "SYNC mac",
+   "SYNC mac",
+   "SYNC ok",
+   "SYNC synced",
+   "VERIFY replay",
+   "VERIFY ok payload=79",
+   "ERR -1",
+   "SYNC err -3"
+  ]
+ },
+ {
+  "name": "frame_sync_recovers_after_long_gap",
+  "module": "frame",
+  "description": "동기화 모드: 긴 단절 뒤 MAC 이 맞는 replay 가 3번 이어지면 resync, 새 challenge 로 다시 맞추면 정상 프레임을 받는다",
+  "commands": [
+   "F rx 73656c66746573742d6b65792d313662",
+   "F rxsync 1 3",
+   "F challenge 0102030405060708",
+   "F sync 256 000096f5cebe",
+   "F verify 256 010001e6f89f96",
+   "F verify 256 020bb9f798ee7e",
+   "F verify 256 030bba3c5a4dc4",
+   "F verify 256 040bbbaf1232be",
+   "F verify 256 050bbc62039ffe",
+   "F challenge 1112131415161718",
+   "F sync 256 0bbcb16bac53",
+   "F verify 256 060bbd7dfdc761"
+  ],
+  "expect": [
+   "SYNC ok",
+   "VERIFY ok payload=01",
+   "VERIFY replay",
+   "VERIFY replay",
+   "VERIFY resync",
+   "VERIFY unsynced",
+   "SYNC ok",
+   "VERIFY ok payload=06"
+  ]
+ },
+ {
+  "name": "frame_id_2048_is_out_of_range",
+  "module": "frame",
+  "description": "11비트 밖 첫 ID(2048)는 모든 명령에서 오류 - 정확한 경계 (자동 뮤테이션이 찾은 빈자리)",
+  "commands": [
+   "F rx 73656c66746573742d6b65792d313662",
+   "F tx 73656c66746573742d6b65792d313662",
+   "F sign 2048 aa 1",
+   "F txsign 2048 aa",
+   "F macok 2048 61626364656600013ae8b739",
+   "F verify 2048 61626364656600013ae8b739",
+   "F syncresp 2048 0102030405060708",
+   "F challenge 0102030405060708",
+   "F sync 2048 000102030405",
+   "F sign 2047 aa 1",
+   "F syncresp 2047 0102030405060708",
+   "F macok 2048 6161000170a18ce8"
+  ],
+  "expect": [
+   "ERR -3",
+   "ERR -3",
+   "MACOK 0",
+   "VERIFY err -3",
+   "ERR -3",
+   "SYNC err -3",
+   "SIGN aa00017910e0e7",
+   "SYNCRESP 0000a4d411cb",
+   "MACOK 0"
+  ]
+ },
+ {
+  "name": "frame_sync_bad_settings",
+  "module": "frame",
+  "description": "잘못된 설정: resync_after 0 · 256, nonce 길이 7 · 9 는 오류(-1), ID 4096 동기화 답 요청은 -3",
+  "commands": [
+   "F rx 73656c66746573742d6b65792d313662",
+   "F tx 73656c66746573742d6b65792d313662",
+   "F rxsync 1 0",
+   "F rxsync 1 256",
+   "F challenge 01020304050607",
+   "F challenge 010203040506070809",
+   "F syncresp 256 01020304050607",
+   "F syncresp 4096 0102030405060708"
+  ],
+  "expect": [
+   "ERR -1",
+   "ERR -1",
+   "ERR -1",
+   "ERR -1",
+   "ERR -1",
+   "ERR -3"
+  ]
+ },
+ {
   "name": "frame_fuzz_seed_2",
   "module": "frame",
   "description": "무작위 서명 · 변조 · 재전송 순서 (시드 2, 키 80바이트)",

@@ -148,10 +148,10 @@ def sensor_spoof():
     steps(v, 0, [150, 50])
     out.append(v.done())
 
-    v = guard_vec("guard_jump_window_summary", "급변이 계속되면 첫 건만 바로 기록하고 이후는 10초 묶음 한 줄로 요약")
+    v = guard_vec("guard_jump_window_summary", "급변이 계속되면 첫 건만 바로 기록하고 이후는 10초 묶음 한 줄로 요약 (12-13: 1초 기준값이라 진폭 50cm 로)")
     t = 0
     for i in range(0, 60):
-        t = steps(v, t, [100 if i % 2 == 0 else 70], dt=200)
+        t = steps(v, t, [100 if i % 2 == 0 else 50], dt=200)
     out.append(v.done())
 
     for name, motor, desc in (("guard_motor_out_of_range_high", 200.0, "모터 온도 200C(범위 밖) = 위조 의심"), ("guard_motor_out_of_range_low", -40.0, "모터 온도 -40C(범위 밖) = 위조 의심")):
@@ -188,6 +188,32 @@ def sensor_spoof():
 
     v = guard_vec("guard_sensor_latch_disabled", "방어를 끄면(sensor_latch=0) 같은 급변 · 범위 밖에도 래치하지 않는다", sensor_latch=0)
     steps(v, 0, [(190, 30.0), (10, 200.0), (10, 30.0)])
+    out.append(v.done())
+
+    # 12-13 외부 검증 2-1 · 2-3: 급변 기준을 ecu_safety 와 같은 '1초 기준값' 방식으로, 수위 센서 무응답 때의 안전 상태를 명시
+    v = guard_vec("guard_noise_7cm_no_jump_log", "초음파가 0.2초마다 ±7cm 튐: 1초 기준값과 비교해 7cm/s 라 LEVEL_JUMP 없음 (예전 방식은 35cm/s 로 기록)")
+    steps(v, 0, [100, 107, 100, 93, 100, 107, 100, 93, 100, 107, 100, 93, 100, 107, 100, 93])
+    out.append(v.done())
+
+    v = guard_vec("guard_rate_window_0_is_old_behaviour", "jump_rate_window_ms=0 이면 예전처럼 직전 샘플과 비교 - 같은 7cm 노이즈가 LEVEL_JUMP", jump_rate_window_ms=0)
+    steps(v, 0, [100, 107, 100, 93, 100, 107, 100, 93])
+    out.append(v.done())
+
+    v = guard_vec("guard_instant_jump_25cm_not_flagged_KNOWN_LIMIT", "알려진 한계(대가): 1초 안의 30cm 미만 순간 변화는 급변으로 안 본다. 35cm 순간 변화는 바로 기록")
+    t = steps(v, 0, [100] * 6)
+    t = steps(v, t, [125] * 6)                       # 25cm 순간 점프 -> 기록 없음
+    steps(v, t, [160] * 3)                           # 35cm 순간 점프 -> LEVEL_JUMP
+    out.append(v.done())
+
+    v = guard_vec("guard_no_echo_keeps_interlock_and_motor_check", "수위 센서 무응답 중에도 모터 과열 인터락과 모터 범위 위조 검사는 돈다, 펌프는 꺼짐")
+    t = steps(v, 0, [170, 170])                      # 수위 30cm -> 펌프 켬
+    t = steps(v, t, [(-1, 30.0), (-1, 75.0), (-1, 75.0), (-1, 55.0)])      # 무응답 중 과열 -> INTERLOCK, 식으면 해제
+    steps(v, t, [(-1, 200.0), (170, 30.0)])         # 무응답 중 모터 범위 밖 -> 위조 의심 래치
+    out.append(v.done())
+
+    v = guard_vec("guard_no_echo_holds_valve_state", "수위가 높아 밸브가 열린 뒤 센서 무응답: 밸브 명령은 열림 유지, 펌프 끔. 돌아온 값이 150cm 다르면 위조 의심 래치, 그 뒤 무응답이면 닫힘 유지")
+    t = steps(v, 0, [20, 20, -1, -1])                # 수위 180 -> 밸브 열림, 무응답 동안 유지
+    steps(v, t, [170, 170, -1, -1])                 # 수위 30 -> 밸브 닫힘 · 펌프 켬, 무응답 -> 밸브 닫힘 유지 · 펌프 끔
     out.append(v.done())
 
     v = safety_vec("safety_forged_level_jump_is_invalid", "수위 1.3m 가 0.1초에 변함(불가능) -> SENSOR_INVALID, 래치 아님, 다음 정상 값에서 복구")
@@ -309,6 +335,64 @@ def overflow():
     steps(v, 0, [60, 55, 50, 45, 40, 30, 20, 10, 5, 5])
     out.append(v.done())
 
+    # 12-13 자동 뮤테이션(embedded-security/tools/auto_mutants.py)이 찾은 빈자리: 정확한 경계값을 아무 벡터도 밟지 않았다
+    v = guard_vec("guard_level_hh_exact_190_forces_pump_off", "정확히 190cm(HH)에서 펌프 강제 정지 (>=). HIGH 를 195 로 올려 제어가 먼저 끄지 않게", level_high=195)
+    steps(v, 0, [170] + [170 - 5 * k for k in range(1, 33)])          # 수위 30 -> 190 을 초당 25cm 로 (급변 아님), 190 에서 멈춤
+    steps(v, 6600, [10, 10, 11])
+    out.append(v.done())
+
+    v = guard_vec("guard_motor_range_exact_edges", "모터 정확히 150C · -30C 는 범위 안 (위조 의심 아님), 150.5 · -30.5 는 범위 밖")
+    steps(v, 0, [(100, 150.0)])
+    v.add("G new", "G init")
+    steps(v, 0, [(100, -30.0)])
+    v.add("G new", "G init")
+    steps(v, 0, [(100, 150.5)])
+    v.add("G new", "G init")
+    steps(v, 0, [(100, -30.5)])
+    out.append(v.done())
+
+    v = V("guard_config_bounds", "guard", "설정 검사 경계: 중앙값 창 1~9 만, 탱크 깊이 1 이상, 변화율 창 0 이상")
+    for k, val in (("level_median_n", 9), ("level_median_n", 10), ("level_median_n", 0), ("level_median_n", 1), ("tank_cm", 0), ("tank_cm", 1),
+                   ("jump_rate_window_ms", -1), ("jump_rate_window_ms", 0)):
+        v.add("G new", f"G set {k} {val}", "G init")
+    out.append(v.done())
+
+    v = guard_vec("guard_median_9_full_buffer", "중앙값 창 9 를 꽉 채우고 계속 밀어냄 (버퍼 경계 - 새니타이저 빌드에서 넘침이 없어야 한다)", level_median_n=9)
+    steps(v, 0, [100 + (k * 7) % 13 for k in range(30)])
+    out.append(v.done())
+
+    v = safety_vec("safety_range_edges_are_valid", "수위 0.0 · 압력 0.0 은 범위 안(무효 아님). 수위 6.0 은 범위 안이지만 HH 위험, 압력 10.0 은 범위 안이라 과압 래치, 전류 40.0 은 범위 안이라 과전류 래치")
+    healthy(v, 0, lv=0.0, pr=0.0)
+    v.add("S eval 0", "S new")
+    healthy(v, 0, lv=6.0)
+    v.add("S eval 0", "S trips", "S new")
+    healthy(v, 0, pr=10.0)
+    v.add("S eval 0", "S trips", "S new")
+    healthy(v, 0, am=40.0)
+    v.add("S eval 0", "S trips")
+    out.append(v.done())
+
+    v = safety_vec("safety_rate_exactly_at_max_is_valid", "변화율이 정확히 상한(0.0625 m/s, 2진수로 정확한 값)이면 무효 아님 (>), 조금 넘으면 무효")
+    v.add("S set level_rate_max_m_s 0.0625")
+    healthy(v, 0, lv=1.0)
+    healthy(v, 1000, lv=1.0625)
+    v.add("S eval 1000")
+    healthy(v, 2000, lv=1.1875)
+    v.add("S eval 2000")
+    out.append(v.done())
+
+    v = safety_vec("safety_stale_exact_boundary", "프레임이 한 번도 안 왔을 때 끊김 판정은 stale_ms 를 '넘어야' (정확히 1000ms 는 아직 아님)")
+    v.add("S cmd 0", "S eval 1000", "S eval 1001")
+    out.append(v.done())
+
+    v = safety_vec("safety_reset_allowed_at_exact_current_max", "과전류 래치 뒤 전류가 정확히 14.3A(상한, 위험 아님)로 돌아오면 리셋 허용")
+    healthy(v, 0)
+    healthy(v, 100, am=20.0)
+    v.add("S eval 100")
+    healthy(v, 200, am=14.3)
+    v.add("S eval 200", "S reset", "S trips")
+    out.append(v.done())
+
     v = guard_vec("guard_motor_overheat_forces_pump_off", "모터 과열 70C: 수위가 낮아 펌프를 켜야 해도 강제 정지, 식으면 다시 켠다")
     steps(v, 0, [((190, m)) for m in (30, 30, 70, 72, 65, 60, 59, 30)])
     out.append(v.done())
@@ -374,6 +458,64 @@ def malformed_frame():
         kh = key.hex() or "-"
         fr = ecu_secoc.sign(key, 0x123, b"zz", 9)
         v.add(f"F rx {kh}", f"F sign 291 7a7a 9", f"F verify 291 {fr.hex()}", f"F verify 291 {fr.hex()}")
+    out.append(v.done())
+
+    # 12-13 외부 검증 2-5: 카운터 동기화 (challenge-response). 기본(TOFU)의 두 약점과 동기화 모드의 동작을 같이 고정한다.
+    N1, N2 = "0102030405060708", "1112131415161718"
+    old = ecu_secoc.sign(KEY, 0x100, b"old", 5)                       # 공격자가 예전에 녹음한 유효 프레임 (카운터 5)
+
+    v = V("frame_tofu_restart_replay_KNOWN_LIMIT", "frame", "알려진 한계(기본 TOFU): 수신기가 재시작하면 녹음해 둔 예전 유효 프레임 하나가 통과한다")
+    v.add(f"F rx {KEYHEX}", f"F verify 256 {old.hex()}")
+    out.append(v.done())
+
+    tx = ecu_secoc.Sender(KEY)
+    frames = [tx.sign(0x100, b"\x01")]
+    tx.ctr[0x100] = 2000
+    frames += [tx.sign(0x100, bytes([k])) for k in (2, 3, 4, 5)]
+    v = V("frame_tofu_long_gap_rejects_forever_KNOWN_LIMIT", "frame", "알려진 한계(기본 TOFU): 송신기가 1000 넘게 앞서 나가면(긴 단절) 정상 프레임이 계속 replay")
+    v.add(f"F rx {KEYHEX}", *[f"F verify 256 {fr.hex()}" for fr in frames])
+    out.append(v.done())
+
+    resp = ecu_secoc.sync_response(KEY, 0x100, 40, bytes.fromhex(N1))
+    nxt = ecu_secoc.sign(KEY, 0x100, b"new", 41)
+    v = V("frame_sync_blocks_restart_replay", "frame", "동기화 모드: 동기화 전 프레임은 unsynced, challenge 전 답은 nochallenge, 송신기 답으로 맞춘 뒤 예전 녹음 프레임은 replay, 새 프레임은 ok")
+    v.add(f"F rx {KEYHEX}", "F rxsync 1 3", f"F tx {KEYHEX}", "F txset 256 40",
+          f"F verify 256 {old.hex()}", f"F sync 256 {resp.hex()}", f"F challenge {N1}", f"F syncresp 256 {N1}",
+          f"F sync 256 {resp.hex()}", f"F verify 256 {old.hex()}", f"F verify 256 {nxt.hex()}", f"F verify 256 {nxt.hex()}")
+    out.append(v.done())
+
+    resp_bad = bytearray(resp); resp_bad[-1] ^= 1
+    v = V("frame_sync_rejects_forged_or_stale_answer", "frame", "동기화 답 위조(MAC 1비트) · 예전 nonce 에 대한 답 · 다른 ID 로 옮긴 답은 mac, 이미 맞춘 ID 에 온 답은 synced 로 무시(되돌리기 방지)")
+    stale = ecu_secoc.sync_response(KEY, 0x100, 7, bytes.fromhex(N1))
+    fresh = ecu_secoc.sync_response(KEY, 0x100, 40, bytes.fromhex(N2))
+    later = ecu_secoc.sync_response(KEY, 0x100, 3, bytes.fromhex(N2))
+    v.add(f"F rx {KEYHEX}", "F rxsync 1 3", f"F challenge {N2}",
+          f"F sync 256 {bytes(resp_bad).hex()}", f"F sync 256 {stale.hex()}", f"F sync 272 {fresh.hex()}", "F sync 256 0102",
+          f"F sync 256 {fresh.hex()}", f"F sync 256 {later.hex()}", f"F verify 256 {ecu_secoc.sign(KEY, 0x100, b'x', 4).hex()}",
+          f"F verify 256 {ecu_secoc.sign(KEY, 0x100, b'y', 41).hex()}", f"F challenge 0102", f"F sync 4096 {fresh.hex()}")
+    out.append(v.done())
+
+    v = V("frame_sync_recovers_after_long_gap", "frame", "동기화 모드: 긴 단절 뒤 MAC 이 맞는 replay 가 3번 이어지면 resync, 새 challenge 로 다시 맞추면 정상 프레임을 받는다")
+    tx = ecu_secoc.Sender(KEY)
+    first = tx.sign(0x100, b"\x01")
+    tx.ctr[0x100] = 3000
+    gap = [tx.sign(0x100, bytes([k])) for k in (2, 3, 4, 5)]
+    resp2 = tx.sync_response(0x100, bytes.fromhex(N2))
+    after = tx.sign(0x100, b"\x06")
+    v.add(f"F rx {KEYHEX}", "F rxsync 1 3", f"F challenge {N1}", f"F sync 256 {ecu_secoc.sync_response(KEY, 0x100, 0, bytes.fromhex(N1)).hex()}",
+          f"F verify 256 {first.hex()}", *[f"F verify 256 {fr.hex()}" for fr in gap],
+          f"F challenge {N2}", f"F sync 256 {resp2.hex()}", f"F verify 256 {after.hex()}")
+    out.append(v.done())
+
+    v = V("frame_id_2048_is_out_of_range", "frame", "11비트 밖 첫 ID(2048)는 모든 명령에서 오류 - 정확한 경계 (자동 뮤테이션이 찾은 빈자리)")
+    v.add(f"F rx {KEYHEX}", f"F tx {KEYHEX}", "F sign 2048 aa 1", "F txsign 2048 aa", f"F macok 2048 {good.hex()}", f"F verify 2048 {good.hex()}",
+          f"F syncresp 2048 {N1}", f"F challenge {N1}", "F sync 2048 000102030405", "F sign 2047 aa 1", f"F syncresp 2047 {N1}",
+          f"F macok 2048 {ecu_secoc.sign(KEY, 2048, b'aa', 1).hex()}")         # ID 2048 로 계산한 진짜 MAC 이어도 범위 밖이면 0
+    out.append(v.done())
+
+    v = V("frame_sync_bad_settings", "frame", "잘못된 설정: resync_after 0 · 256, nonce 길이 7 · 9 는 오류(-1), ID 4096 동기화 답 요청은 -3")
+    v.add(f"F rx {KEYHEX}", f"F tx {KEYHEX}", "F rxsync 1 0", "F rxsync 1 256", "F challenge 01020304050607", "F challenge 010203040506070809",
+          "F syncresp 256 01020304050607", f"F syncresp 4096 {N1}")
     out.append(v.done())
     return out
 

@@ -138,6 +138,14 @@ int main(void) {
     CHECK(ecu_reasons_to_string(0x7Fu, buf, 10) == ECU_ERR_BUF);         /* 버퍼가 작으면 잘린 채 쓰지 않고 오류 */
     CHECK(ecu_reasons_to_string(1u, NULL, 10) == ECU_ERR_ARG);
     CHECK(ecu_reasons_to_string(1u, buf, 0) == ECU_ERR_ARG);
+    /* 12-13 정확한 버퍼 경계 - 자동 뮤테이션이 찾은 빈자리 (NUL 자리까지 딱 맞으면 성공, 1 작으면 오류) */
+    CHECK(ecu_reasons_to_string(0, buf, 1) == ECU_ERR_BUF);
+    CHECK(ecu_reasons_to_string(0, buf, 2) == ECU_OK && strcmp(buf, "-") == 0);
+    CHECK(ecu_reasons_to_string(ECU_R_ESTOP, buf, 5) == ECU_ERR_BUF);
+    CHECK(ecu_reasons_to_string(ECU_R_ESTOP, buf, 6) == ECU_OK && strcmp(buf, "ESTOP") == 0);
+    CHECK(ecu_reasons_to_string(ECU_R_ESTOP | ECU_R_LEVEL_HH, buf, 14) == ECU_ERR_BUF);
+    CHECK(ecu_reasons_to_string(ECU_R_ESTOP | ECU_R_LEVEL_HH, buf, 15) == ECU_OK && strcmp(buf, "ESTOP,LEVEL_HH") == 0);
+    CHECK(ecu_reasons_to_string(1u << ECU_R_COUNT, buf, sizeof buf) == ECU_OK && buf[0] == '\0');   /* 모르는 비트는 무시 (이름 표 밖을 읽지 않는다) */
 
     TEST_DONE("test_ecu_safety");
 }

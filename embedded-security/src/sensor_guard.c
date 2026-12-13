@@ -11,6 +11,7 @@ void sg_config_default(sg_config_t *c) {
     c->level_hh = 190;
     c->jump_cm_per_s = 30;
     c->jump_window_ms = 10000;
+    c->jump_rate_window_ms = 1000;
     c->jump_latch_cm = 100;
     c->sensor_latch = 1;
     c->level_freeze_ms = 0;
@@ -28,6 +29,7 @@ int sg_init(sg_t *g, const sg_config_t *c, sg_event_fn ev, void *ev_ctx) {
     if (c) g->c = *c; else sg_config_default(&g->c);
     if (g->c.level_median_n < 1 || g->c.level_median_n > SG_MEDIAN_MAX) return ECU_ERR_ARG;
     if (g->c.tank_cm <= 0) return ECU_ERR_ARG;
+    if (g->c.jump_rate_window_ms < 0) return ECU_ERR_ARG;
     g->ev = ev;
     g->ev_ctx = ev_ctx;
     g->last_level = -1;
@@ -82,6 +84,33 @@ static double median_of(const double *buf, int n) {
     return t[n / 2];
 }
 
+/* 모터 온도 위조 검사와 과열 인터락. 수위 센서가 죽어도 계속 돈다 (Python: Process._motor) */
+static void motor_update(sg_t *g, double motor_c) {
+    const sg_config_t *c = &g->c;
+    char d[SG_DETAIL_MAX];
+    if (c->sensor_latch) {
+        if (motor_c < c->motor_min_c || motor_c > c->motor_max_c) {
+            snprintf(d, sizeof d, "motor %.0fC out of range", motor_c);
+            set_suspect(g, SG_SUSPECT_MOTOR, d);
+        } else if (g->interlock && g->motor_last_has && g->motor_last - motor_c >= c->motor_drop_c) {
+            snprintf(d, sizeof d, "motor %.0f->%.0fC impossible", g->motor_last, motor_c);
+            set_suspect(g, SG_SUSPECT_MOTOR, d);
+        }
+    }
+    g->motor_last_has = 1;
+    g->motor_last = motor_c;
+
+    if (!g->interlock && motor_c >= c->motor_hot_c) {
+        g->interlock = 1;
+        snprintf(d, sizeof d, "motor %.0fC pump forced off", motor_c);
+        emit(g, "INTERLOCK", d);
+    } else if (g->interlock && motor_c <= c->motor_reset_c) {
+        g->interlock = 0;
+        snprintf(d, sizeof d, "motor %.0fC pump allowed", motor_c);
+        emit(g, "INTERLOCK", d);
+    }
+}
+
 void sg_step(sg_t *g, int64_t now_ms, double dist_cm, double motor_c) {
     const sg_config_t *c = &g->c;
     char d[SG_DETAIL_MAX];
@@ -91,6 +120,8 @@ void sg_step(sg_t *g, int64_t now_ms, double dist_cm, double motor_c) {
     if (dist_cm < 0 || !isfinite(dist_cm)) {             /* 센서 무응답. NaN · 무한대도 무응답으로 본다 (Python 은 int(nan) 에서 예외로 죽는다) */
         if (!g->sensor_err) emit(g, "SENSOR_ERR", "level sensor no echo");
         g->sensor_err = 1;
+        motor_update(g, motor_c);                        /* 모터 검사 · 인터락은 수위와 상관없이 계속 (12-13) */
+        g->valve_cmd = g->valve_open;                    /* 밸브는 마지막 상태 유지 - 유입이 멈추니 넘치지 않고, 모른 채 열면 탱크를 비울 수 있다 */
         g->pump_cmd = 0;                                 /* 수위를 모르면 펌프를 끈다 (넘침 방지) */
         return;
     }
@@ -113,7 +144,9 @@ void sg_step(sg_t *g, int64_t now_ms, double dist_cm, double motor_c) {
     /* 수위 변화 속도 */
     if (g->last_level >= 0 && now_ms > g->last_level_at) {
         int64_t dt = now_ms - g->last_level_at;
-        int64_t rate = ((int64_t)iabs(level - g->last_level) * 1000) / dt;     /* 양수끼리라 // 와 같다 */
+        int64_t rate;
+        if (dt < c->jump_rate_window_ms) dt = c->jump_rate_window_ms;                 /* 짧은 간격도 창으로 나눈다 (Python: max(dt, win)) */
+        rate = ((int64_t)iabs(level - g->last_level) * 1000) / dt;             /* 양수끼리라 // 와 같다 */
         if (rate > c->jump_cm_per_s) {
             if (c->sensor_latch && iabs(level - g->last_level) >= c->jump_latch_cm) {
                 snprintf(d, sizeof d, "level %d->%dcm impossible", g->last_level, level);
@@ -139,8 +172,10 @@ void sg_step(sg_t *g, int64_t now_ms, double dist_cm, double motor_c) {
         }
         g->jump_active = 0;
     }
-    g->last_level = level;
-    g->last_level_at = now_ms;
+    if (g->last_level < 0 || now_ms < g->last_level_at || now_ms - g->last_level_at >= c->jump_rate_window_ms) {
+        g->last_level = level;                           /* 기준값은 창이 지났을 때만 바꾼다 */
+        g->last_level_at = now_ms;
+    }
 
     /* 수위 고정 (펌프만 켜져 물이 들어오는데 수위가 안 오른다) */
     if (c->level_freeze_ms && g->pump_on && !g->valve_open && !g->interlock) {
@@ -169,29 +204,8 @@ void sg_step(sg_t *g, int64_t now_ms, double dist_cm, double motor_c) {
         emit(g, "CONTROL", d);
     }
 
-    /* 모터 온도 센서 위조 · 고장 */
-    if (c->sensor_latch) {
-        if (motor_c < c->motor_min_c || motor_c > c->motor_max_c) {
-            snprintf(d, sizeof d, "motor %.0fC out of range", motor_c);
-            set_suspect(g, SG_SUSPECT_MOTOR, d);
-        } else if (g->interlock && g->motor_last_has && g->motor_last - motor_c >= c->motor_drop_c) {
-            snprintf(d, sizeof d, "motor %.0f->%.0fC impossible", g->motor_last, motor_c);
-            set_suspect(g, SG_SUSPECT_MOTOR, d);
-        }
-    }
-    g->motor_last_has = 1;
-    g->motor_last = motor_c;
-
-    /* 인터락 */
-    if (!g->interlock && motor_c >= c->motor_hot_c) {
-        g->interlock = 1;
-        snprintf(d, sizeof d, "motor %.0fC pump forced off", motor_c);
-        emit(g, "INTERLOCK", d);
-    } else if (g->interlock && motor_c <= c->motor_reset_c) {
-        g->interlock = 0;
-        snprintf(d, sizeof d, "motor %.0fC pump allowed", motor_c);
-        emit(g, "INTERLOCK", d);
-    }
+    /* 모터 온도 센서 위조 · 고장 + 인터락 */
+    motor_update(g, motor_c);
 
     g->valve_cmd = g->valve_open;
     forced_off = g->interlock || g->suspect != SG_SUSPECT_NONE || level >= c->level_hh;

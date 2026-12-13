@@ -6,8 +6,9 @@
   S new | S set <필드> <값> | S feed <t_ms> <수위|-> <압력|-> <전류|-> | S cmd <t_ms> | S estop | S release | S reset | S eval <t_ms> | S trips
   F rx <키hex> | F tx <키hex> | F sign <id> <payload hex|-> <카운터> | F txsign <id> <payload hex|-> | F txset <id> <카운터>
   F macok <id> <프레임hex|-> | F verify <id> <프레임hex|->
+  F rxsync <0|1> <n> | F challenge <nonce hex> | F syncresp <id> <nonce hex> | F sync <id> <답 hex|->   (카운터 동기화, 12-13)
   G new | G set <필드> <값> | G init | G step <t_ms> <거리cm> <모터C> | G ack
-출력: EV <종류> <상세> (보고된 사건) · EVAL · RESET · TRIPS · SIGN · TXSIGN · MACOK · VERIFY · INIT · STEP · ACK · ERR <코드>
+출력: EV <종류> <상세> (보고된 사건) · EVAL · RESET · TRIPS · SIGN · TXSIGN · MACOK · VERIFY · SYNCRESP · SYNC · INIT · STEP · ACK · ERR <코드>
 
 C 와 일부러 같게 맞춘 입력 방어(Python 구현 자체에는 없는 것, 어댑터가 같은 규칙으로 흉내 낸다):
   프레임: 11비트 밖 ID -> err -3, 64바이트 초과 -> err -2, 서명 페이로드 58바이트 초과 -> err -2
@@ -33,7 +34,7 @@ import ecu_secoc  # noqa: E402
 import logic  # noqa: E402
 
 LOGGED = {"SENSOR_ERR", "LEVEL_JUMP", "SENSOR_SUSPECT", "SUSPECT_CLR", "CONTROL", "INTERLOCK"}
-INT_FIELDS = {"tank_cm", "level_high", "level_low", "level_hh", "jump_cm_per_s", "jump_window_ms", "jump_latch_cm", "sensor_latch", "level_freeze_ms", "level_median_n"}
+INT_FIELDS = {"tank_cm", "level_high", "level_low", "level_hh", "jump_cm_per_s", "jump_window_ms", "jump_rate_window_ms", "jump_latch_cm", "sensor_latch", "level_freeze_ms", "level_median_n"}
 FLOAT_FIELDS = {"motor_min_c", "motor_max_c", "motor_drop_c", "motor_hot_c", "motor_reset_c"}
 SAFETY_INT = {"stale_ms", "watchdog_ms", "level_rate_window_ms"}
 SAFETY_FLOAT = {"level_hh_m", "pressure_max_bar", "current_max_a", "level_rate_max_m_s"}
@@ -209,6 +210,39 @@ class RefRunner:
             else:
                 payload, why = self.rx.verify(cid, data)
                 o.append("VERIFY ok payload=" + _hex(payload) if why == "ok" else "VERIFY " + why)
+        elif cmd == "rxsync":
+            n = int(t[3])
+            if self.rx is None or n < 1 or n > 255:
+                o.append("ERR -1")
+                return
+            self.rx.require_sync, self.rx.resync_after = bool(int(t[2])), n
+        elif cmd == "challenge":
+            nonce = _unhex(t[2])
+            if nonce is None or self.rx is None:
+                o.append("ERR hex")
+            elif len(nonce) != ecu_secoc.NONCE_LEN:
+                o.append("ERR -1")
+            else:
+                self.rx.challenge(nonce)
+        elif cmd == "syncresp":
+            nonce = _unhex(t[3])
+            if nonce is None or self.tx is None:
+                o.append("ERR hex")
+                return
+            cid = int(t[2])
+            if cid > MAX_ID:
+                o.append("ERR -3")
+            elif len(nonce) != ecu_secoc.NONCE_LEN:
+                o.append("ERR -1")
+            else:
+                o.append("SYNCRESP " + _hex(self.tx.sync_response(cid, nonce)))
+        elif cmd == "sync":
+            resp = _unhex(t[3])
+            if resp is None or self.rx is None:
+                o.append("ERR hex")
+                return
+            cid = int(t[2])
+            o.append("SYNC err -3" if cid > MAX_ID else "SYNC " + self.rx.sync(cid, resp))
         else:
             o.append("ERR cmd")
 
@@ -227,7 +261,7 @@ class RefRunner:
         elif t[1] == "init":
             n = self.g_over.get("level_median_n", 1)
             tank = self.g_over.get("tank_cm", 200)
-            if n < 1 or n > 9 or tank <= 0:
+            if n < 1 or n > 9 or tank <= 0 or self.g_over.get("jump_rate_window_ms", 0) < 0:
                 self.proc = None
                 o.append("INIT err")
                 return

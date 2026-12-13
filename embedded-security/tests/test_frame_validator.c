@@ -97,6 +97,49 @@ int main(void) {
     fv_sender_init(tx, KEY, 16);
     CHECK(fv_sender_sign(tx, 0x100, big, 59, f, sizeof f, &fl) == ECU_ERR_TOO_LONG && tx->ctr[0x100] == 0);
 
+    /* 12-13 카운터 동기화 API 와 인자 검사 경계 - 자동 뮤테이션(tools/auto_mutants.py)이 찾은 빈자리 (실행기는 이 경계에 닿지 않는다) */
+    {
+        static const uint8_t N8[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+        uint8_t r[16];
+        size_t rl = 0;
+        fv_receiver_init(rx, KEY, 16);
+        fv_sender_init(tx, KEY, 16);
+        CHECK(rx->require_sync == 0 && rx->resync_after == 3);                                  /* 기본: TOFU, 재동기화 3번 */
+        CHECK(fv_receiver_set_sync(NULL, 1, 3) == ECU_ERR_ARG);
+        CHECK(fv_receiver_set_sync(rx, 1, 0) == ECU_ERR_ARG);
+        CHECK(fv_receiver_set_sync(rx, 1, 256) == ECU_ERR_ARG);
+        CHECK(fv_receiver_set_sync(rx, 1, 1) == ECU_OK && rx->resync_after == 1);
+        CHECK(fv_receiver_set_sync(rx, 1, 255) == ECU_OK && rx->resync_after == 255 && rx->require_sync == 1);
+        CHECK(fv_receiver_sync(rx, 0x100, N8, 6) == FV_NO_CHALLENGE);
+        CHECK(fv_receiver_challenge(NULL, N8, 8) == ECU_ERR_ARG);
+        CHECK(fv_receiver_challenge(rx, NULL, 8) == ECU_ERR_ARG);
+        CHECK(fv_receiver_challenge(rx, N8, 7) == ECU_ERR_ARG && rx->have_nonce == 0);
+        CHECK(fv_sync_response(NULL, 16, 0x100, 1, N8, 8, r, sizeof r, &rl) == ECU_ERR_ARG);
+        CHECK(fv_sync_response(KEY, 16, 0x100, 1, NULL, 8, r, sizeof r, &rl) == ECU_ERR_ARG);
+        CHECK(fv_sync_response(KEY, 16, 0x100, 1, N8, 7, r, sizeof r, &rl) == ECU_ERR_ARG);
+        CHECK(fv_sync_response(KEY, 16, 0x100, 1, N8, 8, NULL, sizeof r, &rl) == ECU_ERR_ARG);
+        CHECK(fv_sync_response(KEY, 16, 0x100, 1, N8, 8, r, sizeof r, NULL) == ECU_ERR_ARG);
+        CHECK(fv_sync_response(KEY, 16, 0x800, 1, N8, 8, r, sizeof r, &rl) == ECU_ERR_BAD_ID);
+        CHECK(fv_sync_response(KEY, 16, 0x7FF, 1, N8, 8, r, sizeof r, &rl) == ECU_OK && rl == 6);
+        CHECK(fv_sync_response(KEY, 16, 0x100, 1, N8, 8, r, 5, &rl) == ECU_ERR_BUF);
+        CHECK(fv_sync_response(KEY, 16, 0x100, 1, N8, 8, r, 6, &rl) == ECU_OK && rl == 6);
+        CHECK(fv_sender_sync_response(NULL, 0x100, N8, 8, r, sizeof r, &rl) == ECU_ERR_ARG);
+        CHECK(fv_sender_sync_response(tx, 0x800, N8, 8, r, sizeof r, &rl) == ECU_ERR_BAD_ID);
+        CHECK(fv_receiver_challenge(rx, N8, 8) == ECU_OK);
+        CHECK(fv_receiver_sync(NULL, 0x100, r, 6) == ECU_ERR_ARG);
+        CHECK(fv_receiver_sync(rx, 0x100, NULL, 6) == ECU_ERR_ARG);
+        CHECK(fv_receiver_sync(rx, 0x800, r, 6) == ECU_ERR_BAD_ID);
+        CHECK(fv_sender_sync_response(tx, 0x100, N8, 8, r, sizeof r, &rl) == ECU_OK);
+        CHECK(fv_receiver_sync(rx, 0x100, r, rl) == FV_OK);
+        CHECK(fv_receiver_sync(rx, 0x100, r, rl) == FV_ALREADY_SYNCED);
+        CHECK(fv_sign(KEY, 16, 0x100, NULL, 3, 1, f, sizeof f, &fl) == ECU_ERR_ARG);                 /* 길이가 있는데 페이로드 없음 */
+        CHECK(fv_sign(NULL, 16, 0x100, (const uint8_t *)"a", 1, 1, f, sizeof f, &fl) == ECU_ERR_ARG);
+        CHECK(fv_sign(KEY, 16, 0x100, (const uint8_t *)"a", 1, 1, NULL, sizeof f, &fl) == ECU_ERR_ARG);
+        CHECK(fv_sign(KEY, 16, 0x100, (const uint8_t *)"a", 1, 1, f, sizeof f, NULL) == ECU_ERR_ARG);
+        CHECK(fv_mac_ok(KEY, 16, 0x100, NULL, 6) == 0);
+        CHECK(fv_mac_ok(NULL, 16, 0x100, f, 6) == 0);
+    }
+
     free(rx); free(rx2); free(tx);
     TEST_DONE("test_frame_validator");
 }

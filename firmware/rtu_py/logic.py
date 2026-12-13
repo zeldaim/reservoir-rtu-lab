@@ -300,6 +300,28 @@ class Process:
             self.motor_last = None
             self.last_line = ""
 
+    def _motor(self, motor_c, now):
+        """모터 온도 위조 검사와 과열 인터록. 수위 센서가 죽어도 계속 돈다."""
+        c, fx = self.c, self.fx
+        # 모터 온도 센서 위조 · 고장: 범위 밖이거나, 인터록 중에 물리적으로 불가능하게 빨리 식었다 -> 인터록을 풀어 주지 않는다
+        # 한계: 처음부터 범위 안의 낮은 값을 보내는 위조는 여기서 못 본다 (급냉 검사는 인터록 중에만 의미가 있다)
+        if c.SENSOR_LATCH:
+            if motor_c < c.MOTOR_MIN_C or motor_c > c.MOTOR_MAX_C:
+                self._set_suspect("motor", "motor %.0fC out of range" % motor_c, now)
+            elif self.interlock and self.motor_last is not None and self.motor_last - motor_c >= c.MOTOR_DROP_C:
+                self._set_suspect("motor", "motor %.0f->%.0fC impossible" % (self.motor_last, motor_c), now)
+        self.motor_last = motor_c
+
+        # 인터록: 모터가 뜨거우면 제어 판단과 상관없이 펌프를 끈다 (식을 때까지)
+        self.motor_now = motor_c
+        if not self.interlock and motor_c >= c.MOTOR_HOT_C:
+            self.interlock = True
+            fx.log("INTERLOCK", "motor %.0fC pump forced off" % motor_c)
+            fx.sound(1500, 400, 3)
+        elif self.interlock and motor_c <= c.MOTOR_RESET_C:
+            self.interlock = False
+            fx.log("INTERLOCK", "motor %.0fC pump allowed" % motor_c)
+
     def step(self, dist_cm, motor_c, now):
         """dist_cm: 초음파 거리(echo 없음이면 음수), motor_c: 모터 온도."""
         c, fx = self.c, self.fx
@@ -309,7 +331,12 @@ class Process:
                 fx.line(1, "LEVEL SENSOR ERR")
                 self.last_line = ""                          # 회복하면 2줄을 다시 쓰게
             self.sensor_err = True
-            fx.pump(False)                                   # 안전 쪽으로: 수위를 모르면 펌프를 끈다 (넘침 방지)
+            # 수위를 모를 때의 안전 상태 (12-13, 외부 검증 2-3): 펌프는 끈다 - 유입이 멈추니 밸브가 어느 쪽이든 넘치지 않는다.
+            # 밸브는 마지막 상태를 그대로 유지한다고 '명시적으로' 다시 시킨다 - 수위를 모른 채 열면 탱크를 비울 수 있고, 닫아도 유입이 없어 넘치지 않는다.
+            # 모터 위조 검사 · 과열 인터록은 수위와 상관없으므로 계속 돈다 (예전에는 여기서 바로 돌아가 건너뛰었다).
+            self._motor(motor_c, now)
+            fx.valve(self.valve_open)
+            fx.pump(False)
             return
 
         self.sensor_err = False
@@ -324,8 +351,11 @@ class Process:
         # 변화 속도 - 물리적으로 불가능하게 빠르면 센서 조작이나 누수를 의심한다.
         # 슬라이더를 끌면 몇 초에 급변이 수십 건 나와 전송 큐가 찼던 경험이 있어서, 첫 급변만 바로 기록하고
         # 이후 JUMP_WINDOW_MS 동안은 세기만 하다가 한 줄로 묶는다.
+        # 기준값(last_level)은 JUMP_RATE_WINDOW_MS 이상 지났을 때만 바꾸고, 간격이 그보다 짧아도 그 시간으로 나눈다 (12-13):
+        # 200ms 마다 직전 값과 비교하면 7cm 노이즈가 35cm/s 로 부풀었다. 큰 순간 점프(래치 100cm)는 그대로 바로 걸린다.
+        win = getattr(c, "JUMP_RATE_WINDOW_MS", 0)
         if self.last_level >= 0 and now > self.last_level_at:
-            rate = abs(level - self.last_level) * 1000 // (now - self.last_level_at)
+            rate = abs(level - self.last_level) * 1000 // max(now - self.last_level_at, win)
             if rate > c.JUMP_CM_PER_S:
                 if c.SENSOR_LATCH and abs(level - self.last_level) >= c.JUMP_LATCH_CM:
                     self._set_suspect("level", "level %d->%dcm impossible" % (self.last_level, level), now)
@@ -339,7 +369,8 @@ class Process:
             if self.jump_count > 0:
                 fx.log("LEVEL_JUMP", "+%d in 10s max %dcm/s" % (self.jump_count, self.jump_max))
             self.jump_start = None
-        self.last_level, self.last_level_at = level, now
+        if self.last_level < 0 or now < self.last_level_at or now - self.last_level_at >= win:
+            self.last_level, self.last_level_at = level, now
 
         # 수위 고정(재생 공격 · 센서 고착): 펌프만 켜져 물이 들어오는데 수위가 안 오르면 의심
         if c.LEVEL_FREEZE_MS and self.pump_on and not self.valve_open and not self.interlock:
@@ -365,23 +396,7 @@ class Process:
             fx.log("LEVEL_TEL", "L%d valve %s pump %s" % (level, "open" if self.valve_open else "shut",
                                                           "on" if self.pump_on else "off"))
 
-        # 모터 온도 센서 위조 · 고장: 범위 밖이거나, 인터록 중에 물리적으로 불가능하게 빨리 식었다 -> 인터록을 풀어 주지 않는다
-        if c.SENSOR_LATCH:
-            if motor_c < c.MOTOR_MIN_C or motor_c > c.MOTOR_MAX_C:
-                self._set_suspect("motor", "motor %.0fC out of range" % motor_c, now)
-            elif self.interlock and self.motor_last is not None and self.motor_last - motor_c >= c.MOTOR_DROP_C:
-                self._set_suspect("motor", "motor %.0f->%.0fC impossible" % (self.motor_last, motor_c), now)
-        self.motor_last = motor_c
-
-        # 인터록: 모터가 뜨거우면 제어 판단과 상관없이 펌프를 끈다 (식을 때까지)
-        self.motor_now = motor_c
-        if not self.interlock and motor_c >= c.MOTOR_HOT_C:
-            self.interlock = True
-            fx.log("INTERLOCK", "motor %.0fC pump forced off" % motor_c)
-            fx.sound(1500, 400, 3)
-        elif self.interlock and motor_c <= c.MOTOR_RESET_C:
-            self.interlock = False
-            fx.log("INTERLOCK", "motor %.0fC pump allowed" % motor_c)
+        self._motor(motor_c, now)
 
         fx.valve(self.valve_open)
         forced_off = self.interlock or self.suspect is not None or level >= c.LEVEL_HH

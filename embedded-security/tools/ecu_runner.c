@@ -140,7 +140,34 @@ static void cmd_frame(char **t, int n) {
         if (rc == FV_OK) { printf("VERIFY ok payload="); print_hex(pl, pn); printf("\n"); }
         else if (rc == FV_MAC) printf("VERIFY mac\n");
         else if (rc == FV_REPLAY) printf("VERIFY replay\n");
+        else if (rc == FV_UNSYNCED) printf("VERIFY unsynced\n");
+        else if (rc == FV_RESYNC) printf("VERIFY resync\n");
         else printf("VERIFY err %d\n", rc);
+    } else if (n >= 4 && strcmp(t[1], "rxsync") == 0) {
+        long nn = strtol(t[3], NULL, 10);
+        if (!rx_ready || nn < 1 || nn > 255 || fv_receiver_set_sync(&rx, atoi(t[2]), (unsigned)nn) != ECU_OK) printf("ERR -1\n");
+    } else if (n >= 3 && strcmp(t[1], "challenge") == 0) {
+        len = unhex(t[2], buf, sizeof buf);
+        if (len < 0 || !rx_ready) { printf("ERR hex\n"); return; }
+        rc = fv_receiver_challenge(&rx, buf, (size_t)len);
+        if (rc != ECU_OK) printf("ERR %d\n", rc);
+    } else if (n >= 4 && strcmp(t[1], "syncresp") == 0) {
+        unsigned long id = strtoul(t[2], NULL, 10);
+        len = unhex(t[3], buf, sizeof buf);
+        if (len < 0 || !tx_ready) { printf("ERR hex\n"); return; }
+        if (id >= FV_ID_COUNT) { printf("ERR %d\n", ECU_ERR_BAD_ID); return; }
+        rc = fv_sender_sync_response(&tx, (uint16_t)id, buf, (size_t)len, out, sizeof out, &outlen);
+        if (rc != ECU_OK) printf("ERR %d\n", rc); else { printf("SYNCRESP "); print_hex(out, outlen); printf("\n"); }
+    } else if (n >= 4 && strcmp(t[1], "sync") == 0) {
+        unsigned long id = strtoul(t[2], NULL, 10);
+        len = unhex(t[3], buf, sizeof buf);
+        if (len < 0 || !rx_ready) { printf("ERR hex\n"); return; }
+        rc = fv_receiver_sync(&rx, (uint16_t)(id > 0xFFFFu ? 0xFFFFu : id), buf, (size_t)len);
+        if (rc == FV_OK) printf("SYNC ok\n");
+        else if (rc == FV_MAC) printf("SYNC mac\n");
+        else if (rc == FV_NO_CHALLENGE) printf("SYNC nochallenge\n");
+        else if (rc == FV_ALREADY_SYNCED) printf("SYNC synced\n");
+        else printf("SYNC err %d\n", rc);
     } else {
         printf("ERR cmd\n");
     }
@@ -154,6 +181,7 @@ static void gset(const char *name, const char *val) {
     else if (!strcmp(name, "level_hh")) gcfg.level_hh = (int)v;
     else if (!strcmp(name, "jump_cm_per_s")) gcfg.jump_cm_per_s = (int)v;
     else if (!strcmp(name, "jump_window_ms")) gcfg.jump_window_ms = (int64_t)v;
+    else if (!strcmp(name, "jump_rate_window_ms")) gcfg.jump_rate_window_ms = (int64_t)v;
     else if (!strcmp(name, "jump_latch_cm")) gcfg.jump_latch_cm = (int)v;
     else if (!strcmp(name, "sensor_latch")) gcfg.sensor_latch = (int)v;
     else if (!strcmp(name, "level_freeze_ms")) gcfg.level_freeze_ms = (int64_t)v;

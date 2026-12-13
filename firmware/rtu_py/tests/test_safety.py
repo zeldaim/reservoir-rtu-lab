@@ -179,9 +179,10 @@ def test_known_limit_slow_consistent_forgery_is_not_detected_locally():
 
 
 def test_ordinary_fast_change_is_logged_but_does_not_latch():
-    """작은 급변(예: 슬라이더를 약간 움직임, 61cm/s 로 12cm)은 기존대로 LEVEL_JUMP 기록만 - 오탐으로 펌프를 막지 않는다."""
+    """작은 급변(예: 슬라이더를 약간 움직임, 0.2초에 40cm - 1초 기준 40cm/s)은 LEVEL_JUMP 기록만 - 오탐으로 펌프를 막지 않는다.
+    12-13 부터 변화율은 1초 기준값과 비교한다: 예전 예시(0.2초에 12cm = 61cm/s)는 이제 12cm/s 라 기록되지 않는다 (아래 노이즈 시험)."""
     fx = Rec(); p = logic.Process(fx, make_cfg())
-    drive(p, [(101, 25.0), (89, 25.0)])
+    drive(p, [(101, 25.0), (61, 25.0)])
     assert "LEVEL_JUMP" in fx.types() and p.suspect is None and "SENSOR_SUSPECT" not in fx.types()
 
 
@@ -271,3 +272,25 @@ def test_pin_at_the_panel_clears_the_latch_in_the_full_device():
     run(rtu, scn, 0.1)
     assert seen["latched_pump"] is False and seen["suspect"]
     assert seen["after_pin"] is None and "SUSPECT_CLR" in types(rtu)
+
+
+def test_ultrasonic_noise_does_not_log_level_jump():
+    """12-13 (외부 검증 2-1): 0.2초마다 ±7cm 튀는 초음파 노이즈. 예전 방식(직전 샘플)은 35cm/s 로 LEVEL_JUMP 를 냈다.
+    1초 기준값과 비교하면 7cm/s 라 기록이 없다. JUMP_RATE_WINDOW_MS = 0 이면 예전 동작으로 돌아간다."""
+    noise = [(100 + d, 25.0) for d in (0, 7, 0, -7) * 4]
+    fx = Rec(); p = logic.Process(fx, make_cfg())
+    drive(p, noise)
+    assert "LEVEL_JUMP" not in fx.types()
+    fx_old = Rec(); p_old = logic.Process(fx_old, make_cfg(JUMP_RATE_WINDOW_MS=0))
+    drive(p_old, noise)
+    assert "LEVEL_JUMP" in fx_old.types()
+
+
+def test_level_sensor_loss_keeps_interlock_and_holds_valve():
+    """12-13 (외부 검증 2-3): 수위 센서 무응답 중에도 모터 과열 인터록이 걸리고, 밸브는 마지막 상태로 다시 명령, 펌프는 꺼진다."""
+    fx = Rec(); p = logic.Process(fx, make_cfg())
+    drive(p, [(20, 25.0), (20, 25.0)])                     # 수위 180 -> 밸브 열림
+    assert p.valve_open
+    drive(p, [(-1, 75.0)])                                 # 무응답 + 과열
+    assert p.interlock and "INTERLOCK" in fx.types() and "SENSOR_ERR" in fx.types()
+    assert fx.valve_state is True and fx.pump_state is False

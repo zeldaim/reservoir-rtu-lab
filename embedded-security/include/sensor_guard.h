@@ -6,6 +6,10 @@
  * 이 모듈에 없는 것: 펌프 보호 가드(최소 가동 · 건식 운전 등, 기본 꺼짐), HH/LL 경보 이벤트(ALARM), LCD · 소리.
  *   강제 정지 판단에 필요한 HH(넘침) 조건은 포함한다.
  * 한계: 위조 값이 물리적으로 그럴듯하게(천천히) 바뀌면 급변 검사를 통과한다 - 이 모듈은 입력의 신뢰도까지만 안전하다.
+ *   변화율은 jump_rate_window_ms(기본 1초) 이상 떨어진 기준값과 비교하므로 1초 안의 30cm 미만 변화는 급변으로 보지 않는다.
+ *   모터 급냉 위조 검사는 인터락 중에만 의미가 있다 - 처음부터 범위 안의 낮은 온도를 보내는 위조는 못 본다.
+ *   수위 고정(재생) 검사는 기본 꺼짐(level_freeze_ms = 0) - Wokwi 에서는 사람이 슬라이더를 고정하므로 켜면 오탐.
+ * 수위 센서 무응답일 때 (12-13): 펌프 끔, 밸브는 마지막 상태 유지(명시적으로 valve_cmd 갱신), 모터 위조 검사 · 인터락은 계속.
  */
 #ifndef SENSOR_GUARD_H
 #define SENSOR_GUARD_H
@@ -28,6 +32,7 @@ typedef struct {
     int level_hh;
     int jump_cm_per_s;
     int64_t jump_window_ms;
+    int64_t jump_rate_window_ms; /* 변화율 기준값 간격 · 최소 분모 (12-13). 0 = 직전 샘플과 비교 (예전 방식) */
     int jump_latch_cm;
     int sensor_latch;
     int64_t level_freeze_ms;     /* 0 = 끔 */
