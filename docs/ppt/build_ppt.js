@@ -49,7 +49,7 @@ const stat = (s, x, y, w, big, label, color) => {
   T(s, big, { x: x + 0.15, y: y + 0.1, w: w - 0.3, h: 0.6, fontSize: 22, bold: true, color: color || HEX.teal, valign: "middle", fit: "shrink", objectName: "stat-number" });
   T(s, label, { x: x + 0.15, y: y + 0.78, w: w - 0.3, h: 0.85, fontSize: 12, color: HEX.gray, objectName: "stat-label" });
 };
-// 시연 영상(제출판 docs/video/clips/RTU_시연_제출판.mp4, 9:54) 장면 - 시작 시각은 docs/video/edit/build_editions.py submit 의 조각 길이 합 (2026-12-13)
+// 시연 영상(제출판 docs/video/clips/RTU_시연_제출판.mp4, 9:58) 장면 - 시작 시각은 docs/video/edit/build_editions.py submit 의 조각 길이 합 (2026-12-13)
 // [장면, 내용, 시작, 관련 슬라이드 제목들]
 const VIDEO = [
   ["1", "회로 · 부품", "0:04", ["장치: 회로 구성 (Wokwi 시뮬레이터)"]],
@@ -59,11 +59,11 @@ const VIDEO = [
   ["7", "보안 사이드카 (SCADA 화면)", "3:28", ["보안 사이드카", "SCADA 화면"]],
   ["7b", "센서 위조 · 명령 주입 · 통신 단절 · 증거", "4:13", ["탐지에서 차단까지"]],
   ["7c", "장치 → 서버 → 배수지 대시보드", "6:26", ["보안 대시보드 (Grafana, 코드로 구성)"]],
-  ["7d", "필드버스 버스오프 · 사칭 · 물질수지 · ECU 별 키", "8:18", ["필드버스 공격 3가지 더 + 공격 한 번에 돌리기 (12-13)"]],
-  ["8", "서버 탐지 · 사고 보고서", "8:48", ["서버: 인증과 API 보안"]],
-  ["9", "ML: 규칙이 못 잡는 자리", "8:55", ["공정 관계: 규칙이 못 잡는 이상", "AI 에이전트 · 이상행위 두 층"]],
-  ["9b", "생성형 AI 보고서 (2배속)", "9:09", ["생성형 AI 보고서: 쓰게 하고, 믿지는 않는다"]],
-  ["10", "정리 (토폴로지 · 요약)", "9:37", []],
+  ["7d", "필드버스 실시간 관제 화면: 버스오프 · 사칭 · 털린 센서 · 명령 위조", "8:18", ["필드버스 공격 3가지 더 + 공격 한 번에 돌리기 (12-13)"]],
+  ["8", "서버 탐지 · 사고 보고서", "8:52", ["서버: 인증과 API 보안"]],
+  ["9", "ML: 규칙이 못 잡는 자리", "8:59", ["공정 관계: 규칙이 못 잡는 이상", "AI 에이전트 · 이상행위 두 층"]],
+  ["9b", "생성형 AI 보고서 (2배속)", "9:13", ["생성형 AI 보고서: 쓰게 하고, 믿지는 않는다"]],
+  ["10", "정리 (토폴로지 · 요약)", "9:41", []],
 ];
 const vtag = (s, title) => {
   const hits = VIDEO.filter((v) => v[3].includes(title));
@@ -115,9 +115,9 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
   T(s, "이 대비가 프로젝트의 보안 주제", { x: 6.9, y: 3.3, w: 2.7, h: 0.8, fontSize: 14, color: HEX.gray });
 }
 
-// ---- 3b. 시연 영상 구성 (제출판 9:54, 2026-12-13) ----
+// ---- 3b. 시연 영상 구성 (제출판 9:58, 2026-12-13) ----
 {
-  const s = slide("시연 영상 구성 (제출판 9:54)", "영상은 이 순서로 진행됩니다. 각 장면과 관련된 슬라이드 왼쪽 아래에 '영상 장면 번호 (시작 시각)' 표시를 달았습니다. 장면 7d 는 12-13 에 추가했고, 10분 안에 맞추려고 9b AI 보고서를 2배속으로 넣었습니다. 모든 장면은 시뮬레이터 · 도커 · 합성 사건입니다.");
+  const s = slide("시연 영상 구성 (제출판 9:58)", "영상은 이 순서로 진행됩니다. 각 장면과 관련된 슬라이드 왼쪽 아래에 '영상 장면 번호 (시작 시각)' 표시를 달았습니다. 장면 7d 는 12-13 에 추가한 필드버스 실시간 관제 화면(fieldbus/live)이고, 10분 안에 맞추려고 9b AI 보고서를 2배속으로 넣었습니다. 모든 장면은 시뮬레이터 · 도커 · 합성 사건입니다.");
   const hd = (t) => ({ text: t, options: { bold: true, color: "FFFFFF", fill: { color: HEX.teal }, fontSize: 10, valign: "middle" } });
   const c = (t, o) => ({ text: t, options: Object.assign({ fontSize: 9, valign: "middle" }, o || {}) });
   const rows = VIDEO.map((v, i) => [v[2], v[0], v[1], v[3].join(" / ") || "한 화면 토폴로지"].map((t, j) =>
