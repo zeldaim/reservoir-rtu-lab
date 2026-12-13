@@ -25,8 +25,8 @@ MUTANTS = [
          short="모터 과열 경계 >= -> >", why="모터 70도 인터락이 늦게 걸림 (>= 를 > 로)", equivalent=None),
     # --- 2차 추가 (비교 연산자 외 결함: 하한 · 정수 wrap · 시각 · 초기 상태 · 해제 조건) ---
     dict(rel="src/ecu_safety.c", old="amps > l->current_max_a && l->current_range[0] <= amps &&", new="amps > l->current_max_a &&",
-         short="전류 하한 제거", why="전류 유효 하한 제거 (음수 전류 허용)",
-         equivalent="하한이 없어도 amps > current_max_a 가 먼저라 음수 전류는 어차피 트립하지 않는다"),
+         short="전류 하한 제거", why="전류 유효 하한 제거 (범위 밖 음수 전류로 과전류 래치). 기본 상한 14.3A 에서는 드러나지 않아 12-13 까지 동등으로 분류했으나, 상한을 0 아래로 둔 벡터 safety_current_range_lower_edge_is_valid 로 잡힌다",
+         equivalent=None),
     dict(rel="src/frame_validator.c", old="uint16_t d = (uint16_t)(ctr - rx->last[can_id]);", new="int d = (int)ctr - (int)rx->last[can_id];",
          short="카운터 16비트 wrap", why="카운터 16비트 wrap 처리 오류 (65535 -> 0 을 재전송으로 오판)", equivalent=None),
     dict(rel="src/sensor_guard.c", old="g->last_level >= 0 && now_ms > g->last_level_at", new="g->last_level >= 0 && now_ms >= g->last_level_at",

@@ -372,6 +372,14 @@ def overflow():
     v.add("S eval 0", "S trips")
     out.append(v.done())
 
+    v = safety_vec("safety_current_range_lower_edge_is_valid", "전류 범위 하한(0.0A) 경계: 과전류 상한을 0 아래(-1A)로 낮추면 정확히 0.0A 는 범위 안이라 과전류 래치, -0.5A 는 범위 밖이라 래치 안 함 (기본 상한 14.3A 에서는 이 경계가 드러나지 않아 따로 고정)")
+    v.add("S set current_max_a -1")
+    healthy(v, 0, am=-0.5)
+    v.add("S eval 0", "S trips", "S new", "S set current_max_a -1")
+    healthy(v, 0, am=0.0)
+    v.add("S eval 0", "S trips")
+    out.append(v.done())
+
     v = safety_vec("safety_rate_exactly_at_max_is_valid", "변화율이 정확히 상한(0.0625 m/s, 2진수로 정확한 값)이면 무효 아님 (>), 조금 넘으면 무효")
     v.add("S set level_rate_max_m_s 0.0625")
     healthy(v, 0, lv=1.0)

@@ -106,8 +106,8 @@ flowchart LR
   subgraph CC["C (embedded-security/, 호스트에서 시험)"]
     CL["sensor_guard · ecu_safety<br>frame_validator · sha256_hmac"]
   end
-  VEC["공통 벡터 82개<br>(정상 · 위조 · 넘침 · 깨진 프레임 · 무작위)"]
-  CMP["출력 글자 단위 비교<br>+ 새니타이저 + 고장 낸 C 10/10 · 자동 뮤테이션 90.9%"]
+  VEC["공통 벡터 83개<br>(정상 · 위조 · 넘침 · 깨진 프레임 · 무작위)"]
+  CMP["출력 글자 단위 비교<br>+ 새니타이저 + 고장 낸 C 11/11 · 자동 뮤테이션 91.5%"]
   INO["rtu.ino (C++ 원형)<br>USE_ECU_CORE · 복사본"]
   VEC --> LG --> CMP
   VEC --> CL --> CMP
