@@ -66,6 +66,7 @@ static void cmd_safety(char **t, int n) {
         else if (!strcmp(t[2], "pressure_max_bar")) safety.lim.pressure_max_bar = v;
         else if (!strcmp(t[2], "current_max_a")) safety.lim.current_max_a = v;
         else if (!strcmp(t[2], "level_rate_max_m_s")) safety.lim.level_rate_max_m_s = v;
+        else if (!strcmp(t[2], "level_rate_window_ms")) safety.lim.level_rate_window_ms = (int64_t)v;
         else if (!strcmp(t[2], "stale_ms")) safety.lim.stale_ms = (int64_t)v;
         else if (!strcmp(t[2], "watchdog_ms")) safety.lim.watchdog_ms = (int64_t)v;
         else printf("ERR field\n");

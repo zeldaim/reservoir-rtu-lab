@@ -25,6 +25,7 @@ class Limits:
     pressure_range: tuple = (0.0, 10.0)
     current_range: tuple = (0.0, 40.0)
     level_rate_max_m_s: float = 0.05   # 실제 수위는 초당 0.001 m 정도 변한다
+    level_rate_window_ms: int = 1000   # 변화율 기준값과의 최소 간격 (1cm 해상도 x 100ms 프레임 오탐 방지)
     stale_ms: int = 1000
     watchdog_ms: int = 3000
 
@@ -91,10 +92,13 @@ class SafetyLogic:
         if level_m is not None:
             self._seen["level"] = now_ms
             bad = not (l.level_range[0] <= level_m <= l.level_range[1])
+            win = l.level_rate_window_ms
             if self._level is not None and now_ms > self._level[1]:
-                rate = abs(level_m - self._level[0]) / ((now_ms - self._level[1]) / 1000)
+                dt = now_ms - self._level[1]
+                rate = abs(level_m - self._level[0]) / (max(dt, win) / 1000)
                 bad = bad or rate > l.level_rate_max_m_s
-            self._level = (level_m, now_ms)
+            if self._level is None or now_ms < self._level[1] or now_ms - self._level[1] >= win:
+                self._level = (level_m, now_ms)
             self._invalid_level = bad
             self._hz["level"] = level_m
             if not bad and level_m >= l.level_hh_m:

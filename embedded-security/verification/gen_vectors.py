@@ -218,6 +218,33 @@ def sensor_spoof():
     v = safety_vec("safety_same_millisecond_frames", "같은 밀리초의 두 프레임은 변화율 검사를 건너뛴다 (0 으로 나누지 않는다)")
     v.add("S feed 500 3.6 - -", "S feed 500 3.7 - -", "S feed 500 5.9 - -", "S eval 500")
     out.append(v.done())
+    # 변화율 기준 window (2026-12-13): 1cm 해상도 x 100ms 프레임이면 1cm 바뀔 때마다 0.1 m/s 로 계산돼 오탐이 났다
+    v = safety_vec("safety_level_1cm_steps_no_false_trip", "수위가 2초마다 1cm 씩 오름(실제 0.005 m/s): 1초 window 로 보면 변화율 정상, 트립 없음")
+    for t in range(0, 6100, 100):
+        healthy(v, t, lv=3.6 + 0.01 * (t // 2000))
+    v.add("S eval 6000", "S trips")
+    out.append(v.done())
+
+    v = safety_vec("safety_level_jump_caught_at_once", "0.1초에 15cm 급변: window 로 나눠도 0.15 m/s > 0.05, 바로 SENSOR_INVALID")
+    for t in range(0, 1100, 100):
+        healthy(v, t)
+    healthy(v, 1100, lv=3.75)
+    v.add("S eval 1100")
+    out.append(v.done())
+
+    v = safety_vec("safety_level_fast_ramp_trips", "0.1초마다 0.8cm 씩(0.08 m/s) 계속 오름: 1초 기준값과 비교해 트립")
+    for k in range(0, 31):
+        healthy(v, k * 100, lv=3.6 + 0.008 * k)
+    v.add("S eval 3000", "S trips")
+    out.append(v.done())
+
+    v = safety_vec("safety_level_window_setting", "window 를 100ms 로 줄이면 예전처럼 1cm 한 번에 0.1 m/s 로 트립")
+    v.add("S set level_rate_window_ms 100")
+    for t in range(0, 2100, 100):
+        healthy(v, t, lv=3.6 + 0.01 * (t // 2000))
+    v.add("S eval 2000")
+    out.append(v.done())
+
     return out
 
 

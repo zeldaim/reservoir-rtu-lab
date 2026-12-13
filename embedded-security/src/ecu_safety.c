@@ -16,6 +16,7 @@ void ecu_limits_default(ecu_limits_t *lim) {
     lim->current_range[0] = 0.0;
     lim->current_range[1] = 40.0;
     lim->level_rate_max_m_s = 0.05;
+    lim->level_rate_window_ms = 1000;
     lim->stale_ms = 1000;
     lim->watchdog_ms = 3000;
 }
@@ -83,13 +84,17 @@ void ecu_safety_feed(ecu_safety_t *s, int64_t now_ms, int has_level, double leve
         s->seen_t[0] = now_ms;
         bad = !(l->level_range[0] <= level_m && level_m <= l->level_range[1]);
         if (s->has_level_prev && now_ms > s->level_prev_t) {
+            int64_t dt = now_ms - s->level_prev_t;
             double rate = (level_m - s->level_prev) < 0 ? -(level_m - s->level_prev) : (level_m - s->level_prev);
-            rate = rate / ((double)(now_ms - s->level_prev_t) / 1000.0);
+            if (dt < l->level_rate_window_ms) dt = l->level_rate_window_ms;      /* 짧은 간격은 window 로 나눈다 */
+            rate = rate / ((double)dt / 1000.0);
             bad = bad || (rate > l->level_rate_max_m_s);
         }
-        s->has_level_prev = 1;
-        s->level_prev = level_m;
-        s->level_prev_t = now_ms;
+        if (!s->has_level_prev || now_ms < s->level_prev_t || now_ms - s->level_prev_t >= l->level_rate_window_ms) {
+            s->has_level_prev = 1;
+            s->level_prev = level_m;
+            s->level_prev_t = now_ms;
+        }
         s->invalid_level = bad;
         s->hz_has[0] = 1;
         s->hz[0] = level_m;

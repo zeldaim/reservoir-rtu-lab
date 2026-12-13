@@ -26,6 +26,7 @@ typedef struct {
     double pressure_range[2];
     double current_range[2];
     double level_rate_max_m_s;
+    int64_t level_rate_window_ms;   /* 변화율 기준값과의 최소 간격 (1cm 해상도 x 100ms 프레임 오탐 방지) */
     int64_t stale_ms;
     int64_t watchdog_ms;
 } ecu_limits_t;

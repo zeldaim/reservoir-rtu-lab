@@ -20,6 +20,7 @@ class Limits:
         self.pressure_range = (0.0, 10.0)
         self.current_range = (0.0, 40.0)
         self.level_rate_max_m_s = 0.05   # 실제 수위는 초당 0.001 m 정도 변한다
+        self.level_rate_window_ms = 1000 # 변화율은 이 시간 이상 떨어진 기준값과 비교 (1cm 해상도 x 100ms 프레임 = 0.1 m/s 오탐 방지)
         self.stale_ms = 1000
         self.watchdog_ms = 3000
         for k in kw:
@@ -42,7 +43,7 @@ class SafetyLogic:
         self.latched = set()
         self.soft = set()
         self.estop_pressed = False
-        self._level = None                       # (값, 시각) 직전 수위
+        self._level = None                       # (값, 시각) 변화율 기준 수위 - window 이상 지나면 새 값으로
         self._seen = {"level": None, "power": None}
         self.last_cmd_ms = 0
         self.trips = 0
@@ -91,10 +92,13 @@ class SafetyLogic:
         if level_m is not None:
             self._seen["level"] = now_ms
             bad = not (lim.level_range[0] <= level_m <= lim.level_range[1])
+            win = lim.level_rate_window_ms
             if self._level is not None and now_ms > self._level[1]:
-                rate = abs(level_m - self._level[0]) / ((now_ms - self._level[1]) / 1000)
+                dt = now_ms - self._level[1]
+                rate = abs(level_m - self._level[0]) / (max(dt, win) / 1000)    # 짧은 간격은 window 로 나눈다: 큰 급변만 바로 잡힘
                 bad = bad or rate > lim.level_rate_max_m_s
-            self._level = (level_m, now_ms)
+            if self._level is None or now_ms < self._level[1] or now_ms - self._level[1] >= win:
+                self._level = (level_m, now_ms)
             self._invalid_level = bad
             self._hz["level"] = level_m
             if not bad and level_m >= lim.level_hh_m:

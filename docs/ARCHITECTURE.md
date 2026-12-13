@@ -106,7 +106,7 @@ flowchart LR
   subgraph CC["C (embedded-security/, 호스트에서 시험)"]
     CL["sensor_guard · ecu_safety<br>frame_validator · sha256_hmac"]
   end
-  VEC["공통 벡터 58개<br>(정상 · 위조 · 넘침 · 깨진 프레임 · 무작위)"]
+  VEC["공통 벡터 62개<br>(정상 · 위조 · 넘침 · 깨진 프레임 · 무작위)"]
   CMP["출력 글자 단위 비교<br>+ 새니타이저 + 고장 낸 C 7종 감지"]
   INO["rtu.ino (C++ 원형)<br>USE_ECU_CORE · 복사본"]
   VEC --> LG --> CMP
@@ -125,7 +125,7 @@ flowchart LR
 | 현장 PLC | OpenPLC v3 (IEC 61131-3 ST `reservoir.st`) · 원격 I/O `iosim` | `testbed/plc/`, `testbed/docker-compose.plc.yml` | 100ms 주기 수위 제어, HH 인터록, 모터 과열 · 센서 위조 우선, 설정값 입력 검증. OT 망 .14 / .15, 방화벽은 운전원 PC → 502 만 허용. 기존 공격 재생기로 7/7 측정(`docs/data/testbed_plc.json`, 12-12). 관제 서버와는 연동하지 않음 |
 | 정수장 | 정수장 에뮬레이터 · 센서 19개 | `plant/` | pH · 탁도 · 염소 측정 사슬, 관계 탐지, 재생(K-water 실데이터) |
 | 필드버스 | 가상 CAN 버스 · 센서/액추에이터 ECU · CAN-IDS · 메시지 인증 · 안전 로직 · ECU 업데이트 거부 | `fieldbus/` | 프레임 수준 시뮬레이션. 게이트웨이는 RTU 에뮬레이터에 붙는다(`attach_field`), 경보는 카탈로그 · Wazuh 룰로 이어진다 |
-| 안전 판단 C 구현 | C 안전 라이브러리 · Python/C 동등성 검증 | `embedded-security/` | 센서 가드 · 안전 인터락 · 프레임 검증 · SHA-256/HMAC. 공통 벡터 58개로 Python 기준 구현과 대조(일반 + 새니타이저 빌드), `rtu.ino` 에 `USE_ECU_CORE` 로 연결 |
+| 안전 판단 C 구현 | C 안전 라이브러리 · Python/C 동등성 검증 | `embedded-security/` | 센서 가드 · 안전 인터락 · 프레임 검증 · SHA-256/HMAC. 공통 벡터 62개로 Python 기준 구현과 대조(일반 + 새니타이저 빌드), `rtu.ino` 에 `USE_ECU_CORE` 로 연결 |
 | 현장 방어 | 보안 사이드카 (Modbus 프록시) | `modbus/sidecar.py`, `testbed/sidecar_policy.json` | RTU 앞에서 신원 · 역할 · 쓰기 주소 · 값 범위 · 분당 횟수 검사, `/metrics` |
 | 현장 방어 | 게이트웨이 · 허니팟 | `modbus/gateway.py` | 쓰기 기본 거부, 가짜 포트 접촉 시 선제 차단 |
 | 망 | 라우터 (nftables + IDS) | `testbed/router` | 기본 거부, 허용 통로 2개, 포트 스캔 · 쓰기 · IT→OT 이동 탐지, 서버 차단 목록을 방화벽에 반영 |

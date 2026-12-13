@@ -35,7 +35,7 @@ import logic  # noqa: E402
 LOGGED = {"SENSOR_ERR", "LEVEL_JUMP", "SENSOR_SUSPECT", "SUSPECT_CLR", "CONTROL", "INTERLOCK"}
 INT_FIELDS = {"tank_cm", "level_high", "level_low", "level_hh", "jump_cm_per_s", "jump_window_ms", "jump_latch_cm", "sensor_latch", "level_freeze_ms", "level_median_n"}
 FLOAT_FIELDS = {"motor_min_c", "motor_max_c", "motor_drop_c", "motor_hot_c", "motor_reset_c"}
-SAFETY_INT = {"stale_ms", "watchdog_ms"}
+SAFETY_INT = {"stale_ms", "watchdog_ms", "level_rate_window_ms"}
 SAFETY_FLOAT = {"level_hh_m", "pressure_max_bar", "current_max_a", "level_rate_max_m_s"}
 MAX_FRAME = 64
 MAX_ID = 0x7FF
