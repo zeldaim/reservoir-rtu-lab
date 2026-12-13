@@ -17,6 +17,8 @@ W, H = 1920, 1080
 edition = sys.argv[1] if len(sys.argv) > 1 else "submit"
 assert edition in ("submit", "full"), "submit 또는 full"
 OUT = CL / ("RTU_시연_제출판.mp4" if edition == "submit" else "RTU_시연_전체판.mp4")
+if len(sys.argv) > 2:       # 다른 곳에 쓰기 (원래 파일을 재생기가 열고 있어 덮어쓸 수 없을 때)
+    OUT = Path(sys.argv[2])
 
 work = Path(tempfile.mkdtemp(prefix="rtu_edit_"))
 shutil.copy(r"C:\Windows\Fonts\malgunbd.ttf", work / "font.ttf")   # 맑은 고딕 굵게 (저장소에는 넣지 않는다)
@@ -55,7 +57,7 @@ else:
     parts += [("vid", J, 0, 127.10, 1)]
 parts += [("vid", CL / "7d_필드버스_공격확장.mp4", 1.0, 34.0, 1)]             # 7d 필드버스 버스오프 · 사칭 · 물질수지 · ECU 별 키 (2026-12-13)
 if not S:   # 전체판만: 7e 같은 공격을 Grafana 로 · 7f 리눅스 SocketCAN(vcan) + candump/cansend (2026-12-13, 제출판은 10분 제한으로 뺌)
-    parts += [("card", "f7e.txt", 4), ("vid", CL / "7e_필드버스_Grafana.mp4", 0, 19.1, 1), ("vid", CL / "7f_필드버스_vcan.mp4", 0.5, 31.5, 1)]
+    parts += [("card", "f7e.txt", 4), ("vid", CL / "7e_필드버스_Grafana.mp4", 0, 19.1, 1), ("vid", CL / "7f_필드버스_vcan_합친화면.mp4", 1.0, 35.4, 1)]
 parts += [("img", CAP / "cmd_E8.png", 7 if S else 10)]                       # 8 서버 탐지
 
 missing = []

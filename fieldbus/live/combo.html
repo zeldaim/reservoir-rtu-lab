@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>필드버스 - 터미널 공격 + 관제 화면</title>
+<style>
+body{margin:0;background:#0d1117;color:#e6edf3;font-family:"Malgun Gothic",sans-serif;height:100vh;overflow:hidden;display:flex}
+#left{width:1240px;height:100vh;overflow:hidden;position:relative;border-right:2px solid #30363d}
+#left iframe{width:1600px;height:1390px;border:0;transform:scale(.775);transform-origin:0 0}
+#right{flex:1;display:flex;flex-direction:column;min-width:0}
+#right h2{margin:0;padding:12px 16px;font-size:17px;border-bottom:1px solid #30363d}
+#right h2 span{color:#8b949e;font-weight:normal;font-size:14px}
+#term{flex:1;padding:12px 14px;font:15px/1.5 Consolas,"Cascadia Mono",monospace;white-space:pre-wrap;word-break:break-all;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+.cmd{color:#e6edf3}.cmd b{color:#3fb950}.out{color:#8b949e}.cap{color:#2ec4b6;font-weight:bold;margin-top:10px}.warn{color:#f2a33a}
+</style></head><body>
+<div id="left"><iframe src="/"></iframe></div>
+<div id="right"><h2>공격자 터미널 <span>(WSL Ubuntu · 같은 vcan0 버스)</span></h2><div id="term"></div></div>
+<script>
+const esc = (t) => t.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+async function poll() {
+  try {
+    const s = await (await fetch("/state?since=999999999")).json();
+    document.getElementById("term").innerHTML = s.term.map((l) =>
+      l.kind === "cmd" ? `<div class="cmd"><b>$ </b>${esc(l.text)}</div>` : `<div class="${l.kind}">${l.kind === "cap" ? "# " : ""}${esc(l.text)}</div>`).join("");
+  } catch (e) {}
+  setTimeout(poll, 200);
+}
+poll();
+</script></body></html>

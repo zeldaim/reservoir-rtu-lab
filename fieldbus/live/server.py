@@ -4,6 +4,9 @@
   python fieldbus/live/server.py [--port 8097] [--speed 1] [--metrics-port 9106]
   브라우저: http://127.0.0.1:8097/        (이 PC 에서만 열린다)
   --metrics-port: Prometheus 지표(/metrics)를 따로 내보낸다 → monitoring/ 의 Grafana "필드버스 실시간" 대시보드
+  --socketcan vcan0: (리눅스 · WSL) 가상 버스 대신 리눅스 CAN 소켓에 ECU 를 올린다. 밖에서 cansend · cangen 으로 넣은 프레임이
+                     화면에 빨간 '위조'로 지나간다. /combo.html 은 왼쪽 관제 화면 + 오른쪽 터미널(POST /term 으로 받은 줄)을 한 화면에.
+                     버스오프는 vcan 에 물리 계층이 없어 이 모드에서는 안 된다.
 
 화면: 정수지 수위(실제 vs 게이트웨이가 받은 값) · 펌프 · 밸브, CAN 버스 위를 지나가는 프레임(공격 프레임 빨강, 오류 프레임 주황),
       센서 ECU 의 송신 오류 카운터(TEC) → 버스오프, 경보(IDS · 안전 로직 · 물질수지), 수위 그래프.
@@ -40,8 +43,11 @@ NAMES = {codec.ID_LEVEL: "수위", codec.ID_POWER: "전력", codec.ID_CMD: "명�
 class Live:
     """구역 하나와 진행 중인 공격. tick() 은 시뮬레이션 50ms 한 걸음."""
 
-    def __init__(self, mode: str = "shared", warmup_s: float = 70.0):
+    def __init__(self, mode: str = "shared", warmup_s: float = 70.0, bus_factory=None, bus_label: str = "가상"):
         self.lock = threading.Lock()
+        self.bus_factory = bus_factory                   # None = 가상 버스, 아니면 SocketCanBus 를 만드는 함수
+        self.bus_label = bus_label
+        self.term: list[dict] = []                       # 합친 화면의 터미널 줄 (POST /term)
         self.caption = ""                                # 녹화용 설명 자막 (POST /caption)
         self.alert_counts: dict[str, int] = {}           # Prometheus 카운터 - 구역을 새로 만들어도 이어서 센다
         self.totals = {"bus_off": 0, "errors": 0, "gw_rejected": 0, "act_rejected": 0}
@@ -55,8 +61,12 @@ class Live:
             self._base = dict(self._totals_now())
         self.mode = mode or self.mode
         self._forger = None
+        old = getattr(self, "z", None)
+        if old is not None and hasattr(old.bus, "close"):
+            old.bus.close()
         key = None if self.mode == "none" else (keys.Keyring(attack.KEY) if self.mode == "per_ecu" else attack.KEY)
-        self.z = FieldZone(key=key, ids=True, safety=True, mass_balance=True, tel_every_ms=0)
+        bus = self.bus_factory() if self.bus_factory else None
+        self.z = FieldZone(key=key, ids=True, safety=True, mass_balance=True, tel_every_ms=0, bus=bus)
         self.events: list[dict] = []
         self.frames: list[dict] = []
         self.attack: str | None = None
@@ -137,7 +147,7 @@ class Live:
         return "\n".join(out) + "\n"
 
     def _tap(self, f: Frame) -> None:
-        who = "error" if f.error else ("attacker" if f.src == "attacker" or f.src == self._forger else f.src)
+        who = "error" if f.error else ("attacker" if f.src in ("attacker", "ext") or f.src == self._forger else f.src)
         self.frames.append({"id": f.can_id, "name": NAMES.get(f.can_id, hex(f.can_id)), "src": who, "t": f.t_ms})
         self.frames = self.frames[-400:]
 
@@ -207,7 +217,7 @@ class Live:
         fresh = z.now_ms - z.gateway.seen_at.get(codec.ID_LEVEL, -10**9) <= 2000
         resid = z.mass.residual(WINDOWS[0][0]) if z.mass else None
         return {
-            "t": round(z.now_ms / 1000, 1), "now_ms": z.now_ms, "mode": self.mode, "mode_label": self.mode_label(), "attack": self.attack,
+            "t": round(z.now_ms / 1000, 1), "now_ms": z.now_ms, "mode": self.mode, "bus": self.bus_label, "term": self.term[-40:], "mode_label": self.mode_label(), "attack": self.attack,
             "real_level": round(z.plant.clear_level, 3), "seen_level": seen if fresh else None,
             "pump_running": bool(z.plant.pump_a_run and not z.plant.pump_inhibit), "pump_allowed": r["pump_allowed"],
             "valve": z.actuator.valve, "reasons": r["reasons"],
@@ -233,8 +243,10 @@ def make_handler(live: Live):
             self.wfile.write(body)
 
         def do_GET(self):
-            if self.path in ("/", "/index.html"):
+            if self.path in ("/", "/index.html") or self.path.startswith("/?"):
                 self._send(200, (HERE / "index.html").read_bytes(), "text/html; charset=utf-8")
+            elif self.path == "/combo.html":
+                self._send(200, (HERE / "combo.html").read_bytes(), "text/html; charset=utf-8")
             elif self.path.startswith("/state"):
                 since = int(self.path.split("since=")[1]) if "since=" in self.path else 0
                 with live.lock:
@@ -253,6 +265,15 @@ def make_handler(live: Live):
                         live.reset(parts[1])
                     elif parts[0] == "reset":
                         live.reset()
+                    elif parts[0] == "term":
+                        n = int(self.headers.get("Content-Length", "0") or 0)
+                        raw = self.rfile.read(min(n, 2000)).decode("utf-8", "replace")
+                        kind, _, text = raw.partition("\t")
+                        if kind == "clear":
+                            live.term = []
+                        else:
+                            live.term.append({"kind": kind if kind in ("cmd", "out", "cap", "warn") else "out", "text": text[:300]})
+                            live.term = live.term[-200:]
                     elif parts[0] == "caption":
                         n = int(self.headers.get("Content-Length", "0") or 0)
                         live.caption = self.rfile.read(min(n, 400)).decode("utf-8", "replace")
@@ -270,9 +291,15 @@ def main(argv=None) -> int:
     ap.add_argument("--speed", type=float, default=1.0, help="시뮬레이션 배속 (1 = 실제 시간)")
     ap.add_argument("--mode", choices=MODES, default="shared")
     ap.add_argument("--metrics-port", type=int, default=0, help="Prometheus 지표 포트 (0 = 안 함, monitoring/prometheus.yml 은 9106)")
+    ap.add_argument("--socketcan", metavar="CHANNEL", help="리눅스 CAN 소켓 (예: vcan0) 에 ECU 를 올린다 - python-can 필요")
+    ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--warmup", type=float, default=70.0, help="시작 전에 미리 돌릴 시뮬레이션 초 (물질수지 창을 채운다)")
     a = ap.parse_args(argv)
-    live = Live(a.mode, a.warmup)
+    factory, label = None, "가상"
+    if a.socketcan:
+        from fieldbus.bus_socketcan import SocketCanBus
+        factory, label = (lambda: SocketCanBus(a.socketcan)), f"리눅스 {a.socketcan}"
+    live = Live(a.mode, a.warmup, factory, label)
 
     def loop():
         nxt = time.perf_counter()
@@ -299,8 +326,8 @@ def main(argv=None) -> int:
                 self.wfile.write(body)
         threading.Thread(target=ThreadingHTTPServer(("127.0.0.1", a.metrics_port), M).serve_forever, daemon=True).start()
         print(f"지표: http://127.0.0.1:{a.metrics_port}/metrics")
-    srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(live))
-    print(f"http://127.0.0.1:{a.port}/  (Ctrl+C 로 끝)")
+    srv = ThreadingHTTPServer((a.host, a.port), make_handler(live))
+    print(f"http://{a.host}:{a.port}/  (Ctrl+C 로 끝)", flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

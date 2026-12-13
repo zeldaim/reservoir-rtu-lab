@@ -105,3 +105,15 @@ def test_grafana_dashboard_uses_only_exported_metrics_and_is_current():
     assert "job_name: fieldbus-live" in prom and "host.docker.internal:9106" in prom
     r = subprocess.run([sys.executable, str(root / "tools" / "gen_fieldbus_dashboard.py"), "--check"], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout
+
+
+def test_external_frames_show_as_attacker_and_term_lines_are_kept():
+    from fieldbus import codec
+    from fieldbus.bus import Frame
+    live = server.Live("none", bus_label="리눅스 vcan0")
+    live.z.bus.send(Frame(codec.ID_LEVEL, codec.enc_level(2.5, 100.0, 3.0), live.z.now_ms, "ext"))   # SocketCanBus.poll 이 밖의 프레임에 붙이는 출처
+    live.term.append({"kind": "cmd", "text": "cansend vcan0 100#..."})
+    s = live.snapshot(0)
+    assert s["bus"] == "리눅스 vcan0" and s["term"][-1]["kind"] == "cmd"
+    assert any(f["src"] == "attacker" for f in s["frames"])
+    assert s["seen_level"] == pytest.approx(2.5, abs=0.01)

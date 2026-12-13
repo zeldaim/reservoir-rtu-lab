@@ -60,6 +60,8 @@ const VIDEO = [
   ["7b", "센서 위조 · 명령 주입 · 통신 단절 · 증거", "4:13", ["탐지에서 차단까지"]],
   ["7c", "장치 → 서버 → 배수지 대시보드", "6:26", ["보안 대시보드 (Grafana, 코드로 구성)"]],
   ["7d", "필드버스 실시간 관제 화면: 버스오프 · 사칭 · 털린 센서 · 명령 위조", "8:18", ["필드버스 공격 3가지 더 + 공격 한 번에 돌리기 (12-13)"]],
+  ["7e", "(전체판만) 같은 공격을 Grafana 대시보드로", "전체판 9:51", ["같은 공격, 세 가지 화면 (전체판 7e · 7f)"]],
+  ["7f", "(전체판만) 공격자 터미널 + 관제 화면, 같은 리눅스 vcan0", "전체판 10:14", ["같은 공격, 세 가지 화면 (전체판 7e · 7f)", "필드버스 공격 3가지 더 + 공격 한 번에 돌리기 (12-13)"]],
   ["8", "서버 탐지 · 사고 보고서", "8:52", ["서버: 인증과 API 보안"]],
   ["9", "ML: 규칙이 못 잡는 자리", "8:59", ["공정 관계: 규칙이 못 잡는 이상", "AI 에이전트 · 이상행위 두 층"]],
   ["9b", "생성형 AI 보고서 (2배속)", "9:13", ["생성형 AI 보고서: 쓰게 하고, 믿지는 않는다"]],
@@ -117,13 +119,13 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
 
 // ---- 3b. 시연 영상 구성 (제출판 9:58, 2026-12-13) ----
 {
-  const s = slide("시연 영상 구성 (제출판 9:58)", "영상은 이 순서로 진행됩니다. 각 장면과 관련된 슬라이드 왼쪽 아래에 '영상 장면 번호 (시작 시각)' 표시를 달았습니다. 장면 7d 는 12-13 에 추가한 필드버스 실시간 관제 화면(fieldbus/live)이고, 10분 안에 맞추려고 9b AI 보고서를 2배속으로 넣었습니다. 모든 장면은 시뮬레이터 · 도커 · 합성 사건입니다.");
+  const s = slide("시연 영상 구성 (제출판 9:58)", "영상은 이 순서로 진행됩니다. 7e · 7f 는 전체판(12분대)에만 있고 시각도 전체판 기준입니다. 각 장면과 관련된 슬라이드 왼쪽 아래에 '영상 장면 번호 (시작 시각)' 표시를 달았습니다. 장면 7d 는 12-13 에 추가한 필드버스 실시간 관제 화면(fieldbus/live)이고, 10분 안에 맞추려고 9b AI 보고서를 2배속으로 넣었습니다. 모든 장면은 시뮬레이터 · 도커 · 합성 사건입니다.");
   const hd = (t) => ({ text: t, options: { bold: true, color: "FFFFFF", fill: { color: HEX.teal }, fontSize: 10, valign: "middle" } });
   const c = (t, o) => ({ text: t, options: Object.assign({ fontSize: 9, valign: "middle" }, o || {}) });
   const rows = VIDEO.map((v, i) => [v[2], v[0], v[1], v[3].join(" / ") || "한 화면 토폴로지"].map((t, j) =>
     c(t, { bold: j < 2, color: j === 1 ? HEX.teal : HEX.ink, fill: { color: v[0] === "7d" ? "FFF4E0" : (i % 2 ? "FFFFFF" : HEX.pale) } })));
   s.addTable([[hd("시작"), hd("장면"), hd("내용"), hd("관련 슬라이드")], ...rows],
-    { x: 0.5, y: 1.1, w: 9.0, colW: [0.55, 0.5, 3.2, 4.75], rowH: 0.28, border: { type: "solid", pt: 0.5, color: "D0D7DE" }, fontFace: "Malgun Gothic", margin: [0.01, 0.06, 0.01, 0.06] });
+    { x: 0.5, y: 1.05, w: 9.0, colW: [0.95, 0.45, 3.1, 4.5], rowH: 0.27, border: { type: "solid", pt: 0.5, color: "D0D7DE" }, fontFace: "Malgun Gothic", margin: [0.01, 0.06, 0.01, 0.06] });
   T(s, "영상: docs/video/clips/RTU_시연_제출판.mp4 · 모두 이 PC 안의 시뮬레이션 · 합성 사건 (실제 시설 아님)", { x: 0.5, y: 5.27, w: 8.5, h: 0.25, fontSize: 9, color: HEX.gray });
 }
 
@@ -734,6 +736,20 @@ const bullets = (s, items, o) => T(s, items.map((t, i) => ({ text: t, options: {
     { text: "공격 실행기 5곳(필드버스 · RTU · 사이드카 · 정수장 · PLC)을 tools/attack_suite.py 하나로: 시나리오 S1~S8 · ATT&CK 번호로 한 표, 필드버스 15개는 CI 에서 매번. 보안 스캔(SBOM · grype · Nuclei)은 매주 → 매일 07:20", options: { bullet: true, breakLine: true } },
     { text: "한계: 수위 · 유량을 함께 맞춰 위조하면 물질수지도 못 봄 · 수신 ECU 는 확인용 키를 가짐(대칭키) · 오류 격리는 단순화 모델", options: { bullet: true } },
   ], { x: 0.5, y: 3.95, w: 9.0, h: 1.0, fontSize: 11.5, color: HEX.gray, paraSpaceAfter: 5 });
+}
+
+// ---- 11f. 같은 공격을 세 가지 화면으로 (전체판 7e · 7f, 2026-12-13) ----
+{
+  const s = slide("같은 공격, 세 가지 화면 (전체판 7e · 7f)", "7d 의 관제 화면에 이어, 같은 필드버스 공격을 관제실 대시보드(Grafana)와 리눅스 CAN 스택에서 보여 줍니다. 7f 는 왼쪽 관제 화면과 오른쪽 공격자 터미널이 같은 vcan0 버스에 붙어 있고 한 번에 녹화했습니다 - 따로 찍은 화면을 붙인 것이 아닙니다. vcan 은 물리 계층이 없어 버스오프는 7d 가상 버스에서만 보여 줍니다.");
+  s.addImage({ path: PPT_IMG + "video_7e_grafana.png", x: 0.5, y: 1.1, w: 4.4, h: 2.06, altText: "Grafana 필드버스 실시간 대시보드: 방어 모드 ECU 별 키, 센서 정상, 펌프 허용, MAC 거부 708, 버스오프 174, 수위 실제와 보고 값이 벌어지는 구간, 물질수지 잔차가 한계 아래로, 경보 종류별 막대, 센서 오류 카운터가 256 까지" });
+  s.addImage({ path: PPT_IMG + "video_7f_combo.png", x: 5.1, y: 1.1, w: 4.4, h: 2.475, altText: "왼쪽 관제 화면(리눅스 vcan0): 보고 수위 2.50 m 실제 3.60 m, 위조 프레임 빨강, 펌프 정지. 오른쪽 공격자 터미널: candump 출력과 cansend 로 수위 프레임 위조" });
+  T(s, "7e · Grafana: 수위 실제 vs 보고 · 물질수지 잔차 · 경보 종류별 · 센서 TEC", { x: 0.5, y: 3.2, w: 4.4, h: 0.3, fontSize: 10.5, bold: true, color: HEX.teal });
+  T(s, "7f · 공격자 터미널(오른쪽) → 관제 화면(왼쪽), 같은 vcan0", { x: 5.1, y: 3.6, w: 4.4, h: 0.3, fontSize: 10.5, bold: true, color: HEX.teal });
+  T(s, [
+    { text: "지표: fieldbus/live/server.py --metrics-port 9106 → Prometheus → Grafana (대시보드도 코드로 생성 · 시험)", options: { bullet: true, breakLine: true } },
+    { text: "리눅스 vcan0 + candump · cansend · cangen: 모르는 ID · 수위 위조 · 플러딩 → CAN-IDS, 인증 켜면 위조 거부", options: { bullet: true, breakLine: true } },
+    { text: "한계: vcan 은 물리 계층이 없어 버스오프는 여기서 못 함 · 5초 수집이라 그래프가 거침 · 모두 시뮬레이션", options: { bullet: true } },
+  ], { x: 0.5, y: 4.0, w: 9.0, h: 1.1, fontSize: 11.5, color: HEX.gray, paraSpaceAfter: 4 });
 }
 
 // ---- 11d. 알림 전달: 탐지에서 Slack 까지 (2026-12-05 측정, 캡처는 진짜 채널) ----
