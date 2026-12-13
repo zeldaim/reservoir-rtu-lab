@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """개발 문서 '부록 F. 핵심 코드 해설'을 실제 소스에서 그대로 뽑아 넣는다.
 
-  python tools/gen_code_appendix.py            # docs/개발문서_초안.md 의 표시 구간을 다시 쓴다
+  python tools/gen_code_appendix.py            # docs/archive/개발문서_초안.md 의 표시 구간을 다시 쓴다
   python tools/gen_code_appendix.py --check    # 문서의 발췌가 지금 코드와 같은지만 본다 (다르면 종료 코드 1)
   python tools/gen_code_appendix.py --dump     # 발췌만 화면에 (해설 작성용)
 
@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DOC = ROOT / "docs" / "개발문서_초안.md"
+DOC = ROOT / "docs" / "archive" / "개발문서_초안.md"
 NOTES = ROOT / "docs" / "code_notes.json"
 BEGIN, END = "<!-- 코드 부록: 자동 생성 시작 (tools/gen_code_appendix.py) -->", "<!-- 코드 부록: 자동 생성 끝 -->"
 LANG = {".py": "python", ".ino": "cpp", ".c": "c", ".h": "c", ".tf": "hcl", ".sh": "sh", ".json": "json", ".conf": "nginx"}

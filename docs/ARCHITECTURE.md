@@ -60,7 +60,7 @@ PC 한 대(Windows, RAM 16GB, RTX 5060) 안에 묶음 여섯 개(관제 서버 �
 
 ![장치 → 서버 전송 경로와 2026-12-08 트러블슈팅 다섯 지점](img/topology_device_tls.png)
 
-장치 → 서버 전송 경로(Wokwi → Cloudflare 빠른 터널 → cloudflared · nginx · FastAPI)와 2026-12-08 에 막힌 지점: `docs/트러블슈팅_2026-12-08.md`.
+장치 → 서버 전송 경로(Wokwi → Cloudflare 빠른 터널 → cloudflared · nginx · FastAPI)와 2026-12-08 에 막힌 지점: `docs/archive/트러블슈팅_2026-12-08.md`.
 
 ![도커 테스트베드: 세 망 · 라우터 패킷 센서 · 탱크 물리 · 장애/공격 시나리오 주입 지점과 측정표](img/topology_testbed.png)
 
@@ -182,4 +182,4 @@ flowchart LR
 
 ## 7. 한계
 
-한 PC 의 Docker 이고 방화벽은 nftables 컨테이너다(OPNsense 등 실장비 아님). 물리 모델은 단순하고 모든 값은 시뮬레이션이다. MicroPython 장치의 Wokwi → 서버 TLS 전송은 11-29 에 한 번 성공(3.15.1)했지만 11-30 에 재현되지 않았다(C++ 로 확인, 개발 문서 3.38). 현장 PLC 는 OpenPLC 런타임이지만 실제 정수장 PLC 가 아니고, 관제 서버에 보고하지 않아 방어를 서버 탐지가 아니라 PLC 가 한 행동으로 판정했다(설치 스크립트 의존성은 해시 고정이 아님). 근거: `docs/개발문서_초안.md` 3.26 · 3.30 · 3.32 · 3.34, `docs/보고서_2026-12-12_PLC_공급망.md`.
+한 PC 의 Docker 이고 방화벽은 nftables 컨테이너다(OPNsense 등 실장비 아님). 물리 모델은 단순하고 모든 값은 시뮬레이션이다. MicroPython 장치의 Wokwi → 서버 TLS 전송은 11-29 에 한 번 성공(3.15.1)했지만 11-30 에 재현되지 않았다(C++ 로 확인, 개발 문서 3.38). 현장 PLC 는 OpenPLC 런타임이지만 실제 정수장 PLC 가 아니고, 관제 서버에 보고하지 않아 방어를 서버 탐지가 아니라 PLC 가 한 행동으로 판정했다(설치 스크립트 의존성은 해시 고정이 아님). 근거: `docs/archive/개발문서_초안.md` 3.26 · 3.30 · 3.32 · 3.34, `docs/보고서_2026-12-12_PLC_공급망.md`.

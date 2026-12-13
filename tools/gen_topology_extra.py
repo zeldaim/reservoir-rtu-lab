@@ -4,7 +4,7 @@
   docs/img/topology_k8s.svg         쿠버네티스 마이크로서비스 (kind-rtu). 서비스 · 허용 경로는 network/k8s/microservices/gen.py 의
                                     SERVICES · FLOWS · MTLS_SERVERS 를 그대로 읽어 그린다 - 표가 바뀌면 그림도 바뀐다.
                                     표에 있는데 그림에 자리가 없는 서비스 · 경로가 생기면 멈춘다 (그림이 조용히 낡지 않게).
-  docs/img/topology_device_tls.svg  장치 → 서버 전송 경로와 2026-12-08 트러블슈팅 지점 (docs/트러블슈팅_2026-12-08.md).
+  docs/img/topology_device_tls.svg  장치 → 서버 전송 경로와 2026-12-08 트러블슈팅 지점 (docs/archive/트러블슈팅_2026-12-08.md).
   docs/img/topology_testbed.svg     도커 테스트베드의 탐지 층: 패킷 센서 · 탱크 물리 · 고장 주입 · 장애/공격 시나리오 S1~S6 · T · F1
                                     (docs/런북_장애_공격.md). 탐지 지연은 docs/data/testbed_scenarios.json 에서 읽는다.
 
@@ -214,7 +214,7 @@ def device_tls():
     s.marker(330, 230, 4)
     s.marker(330, 140, 5)
 
-    s.zone(20, 520, 1440, 300, "2026-12-08 트러블슈팅 — 번호는 위 그림의 위치 (자세히: docs/트러블슈팅_2026-12-08.md)")
+    s.zone(20, 520, 1440, 300, "2026-12-08 트러블슈팅 — 번호는 위 그림의 위치 (자세히: docs/archive/트러블슈팅_2026-12-08.md)")
     rows = [
         (1, "OSError -202", "장치의 SERVER_URL 이 11-30 터널 주소 → 이름 풀이(DNS) 실패. 이 PC 에서도 같은 이름이 안 풀림", "새 터널 주소로 rtu_secrets.py 교체"),
         (2, "주소에 접속이 안 됨", "주소만 열면 / = 404 (서버에 첫 화면 없음). /healthz = 200, 컨테이너 3개 정상", "/healthz 로 확인"),

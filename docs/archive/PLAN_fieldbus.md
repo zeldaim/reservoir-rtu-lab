@@ -128,7 +128,7 @@ flowchart LR
 
 ## 시작하는 법
 1. `git clone https://github.com/zeldaim/reservoir-rtu-lab.git && cd reservoir-rtu-lab && git checkout feat/fieldbus`
-2. 이 문서를 읽는다. Claude Code 를 그 폴더에서 열고 첫 말로 "docs/PLAN_fieldbus.md 읽고 1단계부터 시작해" 라고 한다.
+2. 이 문서를 읽는다. Claude Code 를 그 폴더에서 열고 첫 말로 "docs/archive/PLAN_fieldbus.md 읽고 1단계부터 시작해" 라고 한다.
 3. 새 세션에는 이전 대화 · 기억이 없다. 처음에 알려 줄 것: 직설적 평가를 원한다 · 커밋과 PR 에 Claude 표기를 넣지 않는다 · 호칭은 편한 대로.
 4. 단계 하나가 끝날 때마다: 시험 통과(`python tools/run_all_tests.py --strict`) -> 커밋 -> 푸시. 시험이 안 통과한 기능은 영상 · PPT · 문서에 넣지 않는다.
 

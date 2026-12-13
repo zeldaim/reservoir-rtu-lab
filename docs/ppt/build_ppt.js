@@ -662,7 +662,7 @@ const bullets = (s, items, o) => T(s, items.map((t, i) => ({ text: t, options: {
 
 // ---- 10c. 장치 → 서버 전송 트러블슈팅 (12-08) ----
 {
-  const s = slide("장치 → 서버 전송: 오늘 막힌 것 (12-08)", "MicroPython 장치에서 서버 전송을 다시 시도했습니다. 같은 펌웨어 코드가 PC 의 MicroPython(같은 mbedTLS 계열)에서는 터널에 서명 사건을 보내 200 을 받았지만, Wokwi ESP32 에서는 인증서 확인이 계속 실패했습니다. 원인은 확정하지 못했고(메모리 가설), 서버 전송 시연은 C++ 장치로 합니다. 자세한 것은 docs/트러블슈팅_2026-12-08.md.");
+  const s = slide("장치 → 서버 전송: 오늘 막힌 것 (12-08)", "MicroPython 장치에서 서버 전송을 다시 시도했습니다. 같은 펌웨어 코드가 PC 의 MicroPython(같은 mbedTLS 계열)에서는 터널에 서명 사건을 보내 200 을 받았지만, Wokwi ESP32 에서는 인증서 확인이 계속 실패했습니다. 원인은 확정하지 못했고(메모리 가설), 서버 전송 시연은 C++ 장치로 합니다. 자세한 것은 docs/archive/트러블슈팅_2026-12-08.md.");
   const h = 4.05, w = h * 1480 / 860;
   s.addImage({ path: REPO + "topology_device_tls.png", x: (10 - w) / 2, y: 1.1, w, h, altText: "장치에서 Cloudflare 터널을 거쳐 서버로 가는 경로와 12-08 트러블슈팅 다섯 지점" });
 }
@@ -797,7 +797,7 @@ const bullets = (s, items, o) => T(s, items.map((t, i) => ({ text: t, options: {
   T(s, "자료", { x: 6.2, y: 1.45, w: 3.1, h: 0.4, fontSize: 16, bold: true, color: HEX.teal });
   T(s, [
     { text: "소스: github.com/zeldaim/reservoir-rtu-lab", options: { breakLine: true } },
-    { text: "개발 문서: docs/개발문서_초안.md (3.1~3.63, 부록 F 핵심 코드 48곳), docs/마이크로서비스_분리.md", options: { breakLine: true } },
+    { text: "개발 문서: docs/archive/개발문서_초안.md (3.1~3.63, 부록 F 핵심 코드 48곳), docs/마이크로서비스_분리.md", options: { breakLine: true } },
     { text: "보안 3원칙(기밀성 · 무결성 · 가용성) 보고서: docs/보안보고서_CIA.md (개발 문서 부록 D)", options: { breakLine: true, hyperlink: { url: "https://github.com/zeldaim/reservoir-rtu-lab/blob/main/docs/보안보고서_CIA.md", tooltip: "보안 3원칙 보고서" } } },
     { text: "생성형 AI: 사고 리포트, 룰 초안 제안, 점검 보고서, 개발 도구(Claude Code)", options: {} },
   ], { x: 6.2, y: 1.95, w: 3.1, h: 3.0, fontSize: 11, color: HEX.gray, paraSpaceAfter: 6 });

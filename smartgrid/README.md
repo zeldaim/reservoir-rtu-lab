@@ -36,7 +36,7 @@ docker compose down -v
 - 이 약점들은 `reservoir-rtu-lab` 의 서버가 이미 다룬 것(서명 · 일련번호 · 사이트별 권한 · 허용 목록)과 대비해서 설명할 수 있다.
 
 ## RTU 브리지 (`bridge.py`)
-RTU 관제 서버의 수위 · 밸브 · 발전 · 양수 상태를 이 스택으로 보낸다. 서버 쪽 설명은 `docs/개발문서_초안.md` 3.14.
+RTU 관제 서버의 수위 · 밸브 · 발전 · 양수 상태를 이 스택으로 보낸다. 서버 쪽 설명은 `docs/archive/개발문서_초안.md` 3.14.
 ```
 OPERATOR_TOKEN=<RTU 서버 운전원 토큰> python smartgrid/bridge.py --once          # 한 번 보내고 끝
 OPERATOR_TOKEN=<...> python smartgrid/bridge.py --interval 5                      # 5초마다
@@ -47,7 +47,7 @@ OPERATOR_TOKEN=<...> python smartgrid/bridge.py --interval 5                    
 - 시험: `cd smartgrid && python -m pytest test_bridge.py test_plant_bridge.py`
 
 ## 정수장 데이터 MQTT 내보내기 · MQTT 보안 시연 (`plant_bridge.py` · `mqtt_security_demo.py`)
-정수장 센서 값과 탐지를 `plant/sensors` · `plant/alerts` 로 발행하고(`grid/data` 와 분리), 인증 + ACL 을 건 브로커 설정(`mosquitto_secure.conf` · `mosquitto_acl`)으로 위조 발행이 막히는 것을 구독자 쪽에서 확인한다. 설명과 한계는 `docs/개발문서_초안.md` 3.42.
+정수장 센서 값과 탐지를 `plant/sensors` · `plant/alerts` 로 발행하고(`grid/data` 와 분리), 인증 + ACL 을 건 브로커 설정(`mosquitto_secure.conf` · `mosquitto_acl`)으로 위조 발행이 막히는 것을 구독자 쪽에서 확인한다. 설명과 한계는 `docs/archive/개발문서_초안.md` 3.42.
 ```
 OPERATOR_TOKEN=<...> MQTT_USER=rtu_bridge MQTT_PASSWORD=<...> python smartgrid/plant_bridge.py --once --mqtt-port 1883
 python smartgrid/mqtt_security_demo.py        # Docker 필요: 인증 없는 브로커에서 뚫리고, 인증 + ACL 에서 막히는 것을 구독자가 받았는지로 확인

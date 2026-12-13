@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""docs/개발문서_초안.md 의 제목을 읽어 논문식 색인 docs/개발문서_색인.md 를 만든다.
+"""docs/archive/개발문서_초안.md 의 제목을 읽어 논문식 색인 docs/archive/개발문서_색인.md 를 만든다.
 
 원본은 건드리지 않는다(줄이지 않음). 절 제목 · 링크는 원본에서 자동으로 뽑고,
 절별 요약 · 분야 분류는 이 파일의 SECTIONS 에 사람이 쓴다.
@@ -13,8 +13,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "docs" / "개발문서_초안.md"
-OUT = ROOT / "docs" / "개발문서_색인.md"
+SRC = ROOT / "docs" / "archive" / "개발문서_초안.md"
+OUT = ROOT / "docs" / "archive" / "개발문서_색인.md"
 
 # 분야 코드 -> (이름, 한 줄 설명)
 TOPICS = {
@@ -243,7 +243,7 @@ def main(check_only=False):
     w("# 개발 문서 색인 - 무인 배수지 RTU 보안 관제")
     w("")
     w("> 원본 [개발문서_초안.md](개발문서_초안.md)(약 68만 자)는 **줄이지 않았다.** 이 문서는 원본 앞에 붙는 논문식 안내판이다: 초록 → 분야별 색인 → 절별 요약 → 키워드 역색인. 표의 절 번호를 누르면 원본의 그 절로 간다.")
-    w("> 제출용 요약본은 [개발문서_제출본.md](개발문서_제출본.md)(장치 중심). 이 파일은 `python tools/make_doc_index.py` 로 원본 제목에서 다시 만든다(요약은 스크립트에 있음).")
+    w("> 제출용 요약본은 [개발문서_제출본.md](../개발문서_제출본.md)(장치 중심). 이 파일은 `python tools/make_doc_index.py` 로 원본 제목에서 다시 만든다(요약은 스크립트에 있음).")
     w("")
     w("## 초록")
     w("")
