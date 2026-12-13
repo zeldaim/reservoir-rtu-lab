@@ -21,3 +21,7 @@ scrape_configs:
     # python server/tools/detections_exporter.py ... --metrics-port 9105 (서버가 만든 탐지 · 대응 기록, 운전원 토큰으로 읽기 전용)
     static_configs:
       - targets: ["host.docker.internal:9105"]
+  - job_name: fieldbus-live
+    # python fieldbus/live/server.py --metrics-port 9106 (가상 CAN 필드버스 실시간 관제 화면의 지표, 시뮬레이션)
+    static_configs:
+      - targets: ["host.docker.internal:9106"]

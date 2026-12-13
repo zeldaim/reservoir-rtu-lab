@@ -26,6 +26,10 @@ shutil.copy(r"C:\Windows\Fonts\malgunbd.ttf", work / "font.ttf")   # 맑은 고�
 (work / "f9.txt").write_text(
     "끝\n\n소스 · 개발 문서 · 시험 결과는 제출 자료에\n모든 장면은 이 PC 안의 시뮬레이션 · 합성 사건 (실제 시설 아님)", encoding="utf-8")
 
+(work / "f7e.txt").write_text(
+    "7e. 같은 필드버스 공격을 관제 대시보드(Grafana)로\n\n수위 실제 vs 보고 · 물질수지 잔차 · 경보 종류별 · 센서 오류 카운터(TEC)\n\n"
+    "지표: fieldbus/live/server.py --metrics-port 9106 → Prometheus (시뮬레이션)", encoding="utf-8")
+
 S = edition == "submit"
 # 종류: card(글자파일, 초) · img(경로, 초) · vid(경로, 시작, 끝, 배속). 배속은 화면 녹화(무음)에만 쓴다.
 CD = CL / "CD_작업분리_전후.mp4"
@@ -50,6 +54,8 @@ if S:   # 7c J: 'SLOW_BRUTEFORCE 탐지' 구간(47.75~77.75초)만 2배속
 else:
     parts += [("vid", J, 0, 127.10, 1)]
 parts += [("vid", CL / "7d_필드버스_공격확장.mp4", 1.0, 34.0, 1)]             # 7d 필드버스 버스오프 · 사칭 · 물질수지 · ECU 별 키 (2026-12-13)
+if not S:   # 전체판만: 7e 같은 공격을 Grafana 로 · 7f 리눅스 SocketCAN(vcan) + candump/cansend (2026-12-13, 제출판은 10분 제한으로 뺌)
+    parts += [("card", "f7e.txt", 4), ("vid", CL / "7e_필드버스_Grafana.mp4", 0, 19.1, 1), ("vid", CL / "7f_필드버스_vcan.mp4", 0.5, 31.5, 1)]
 parts += [("img", CAP / "cmd_E8.png", 7 if S else 10)]                       # 8 서버 탐지
 
 missing = []

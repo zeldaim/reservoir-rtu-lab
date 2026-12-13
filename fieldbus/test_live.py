@@ -62,3 +62,46 @@ def test_repeated_alerts_are_grouped():
 def test_unknown_attack_rejected():
     with pytest.raises(ValueError):
         server.Live("shared").start("nope")
+
+
+# ── Prometheus 지표 · Grafana 대시보드 (2026-12-13) ──
+def _metric_values(text):
+    vals = {}
+    for line in text.splitlines():
+        if line and not line.startswith("#"):
+            name, value = line.rsplit(" ", 1)
+            vals[name] = float(value)
+    return vals
+
+
+def test_metrics_reflect_busoff_and_counters_survive_mode_reset():
+    live = server.Live("shared")
+    base = _metric_values(live.metrics())
+    assert base["fieldbus_sensor_state"] == 0 and base["fieldbus_bus_off_total"] == 0 and base['fieldbus_defense_mode{mode="shared"}'] == 1
+    run(live, "busoff", 3)
+    m = _metric_values(live.metrics())
+    assert m["fieldbus_sensor_state"] == 2 and m["fieldbus_sensor_tec"] == 256 and m["fieldbus_bus_off_total"] >= 1
+    assert "fieldbus_level_reported_m" not in m                              # 보고가 끊기면 값을 내지 않는다 (그래프 선이 끊김)
+    assert m['fieldbus_alerts_total{type="CAN_BUS_ERROR"}'] >= 1
+    live.reset("per_ecu")
+    after = _metric_values(live.metrics())
+    assert after["fieldbus_bus_off_total"] == m["fieldbus_bus_off_total"]      # 카운터는 줄지 않는다
+    assert after['fieldbus_defense_mode{mode="per_ecu"}'] == 1
+
+
+def test_grafana_dashboard_uses_only_exported_metrics_and_is_current():
+    import json
+    import re
+    import subprocess
+    import sys
+    root = Path(__file__).resolve().parents[1]
+    live = server.Live("none")
+    run(live, "masquerade", 5)
+    exported = {re.match(r"[a-z_]+", line).group(0) for line in live.metrics().splitlines() if line and not line.startswith("#")}
+    dash = json.loads((root / "monitoring" / "grafana" / "dashboards" / "fieldbus-live.json").read_text(encoding="utf-8"))
+    used = {name for p in dash["panels"] for t in p["targets"] for name in re.findall(r"fieldbus_[a-z_]+", t["expr"])}
+    assert used and used <= exported, used - exported
+    prom = (root / "monitoring" / "prometheus.yml").read_text(encoding="utf-8")
+    assert "job_name: fieldbus-live" in prom and "host.docker.internal:9106" in prom
+    r = subprocess.run([sys.executable, str(root / "tools" / "gen_fieldbus_dashboard.py"), "--check"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout

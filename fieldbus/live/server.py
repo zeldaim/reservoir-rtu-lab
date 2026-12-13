@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """필드버스 실시간 관제 화면 - 실제 필드버스 코드(fieldbus/)를 실시간으로 돌리고, 공격 · 방어를 브라우저에서 눈으로 본다.
 
-  python fieldbus/live/server.py [--port 8097] [--speed 1]
+  python fieldbus/live/server.py [--port 8097] [--speed 1] [--metrics-port 9106]
   브라우저: http://127.0.0.1:8097/        (이 PC 에서만 열린다)
+  --metrics-port: Prometheus 지표(/metrics)를 따로 내보낸다 → monitoring/ 의 Grafana "필드버스 실시간" 대시보드
 
 화면: 정수지 수위(실제 vs 게이트웨이가 받은 값) · 펌프 · 밸브, CAN 버스 위를 지나가는 프레임(공격 프레임 빨강, 오류 프레임 주황),
       센서 ECU 의 송신 오류 카운터(TEC) → 버스오프, 경보(IDS · 안전 로직 · 물질수지), 수위 그래프.
@@ -42,11 +43,16 @@ class Live:
     def __init__(self, mode: str = "shared", warmup_s: float = 70.0):
         self.lock = threading.Lock()
         self.caption = ""                                # 녹화용 설명 자막 (POST /caption)
+        self.alert_counts: dict[str, int] = {}           # Prometheus 카운터 - 구역을 새로 만들어도 이어서 센다
+        self.totals = {"bus_off": 0, "errors": 0, "gw_rejected": 0, "act_rejected": 0}
+        self._base = dict(self.totals)
         self.warmup_s = warmup_s
         self.mode = mode
         self.reset(mode)
 
     def reset(self, mode: str | None = None) -> None:
+        if getattr(self, "z", None) is not None:          # 지난 구역의 누적값을 카운터 기준에 더해 둔다 (카운터가 줄지 않게)
+            self._base = dict(self._totals_now())
         self.mode = mode or self.mode
         self._forger = None
         key = None if self.mode == "none" else (keys.Keyring(attack.KEY) if self.mode == "per_ecu" else attack.KEY)
@@ -58,8 +64,13 @@ class Live:
         self.series: list[tuple] = []
         self.z.gateway.report = self._report
         self.z.bus.tap(self._tap)
+        self._warming = True
         for _ in range(int(self.warmup_s / STEP_S)):        # 정상 운전을 미리 돌려 물질수지 창 · 그래프를 채운다
             self.tick()
+        self._warming = False
+        z = self.z
+        self._warm_end = {"bus_off": sum(1 for n, _ in z.bus.bus_off_events if n == z.sensor.name), "errors": len(z.bus.errors),
+                          "gw_rejected": z.gateway.rejected, "act_rejected": z.actuator.rejected}
         self.events = []
         self.frames = []
         self._log("info", f"정상 운전 중 · 방어 모드: {self.mode_label()}")
@@ -81,7 +92,49 @@ class Live:
 
     def _report(self, etype: str, detail: str) -> None:
         if etype != "FIELD_TEL":
+            if not getattr(self, "_warming", False):
+                key = etype if etype != "SAFETY_TRIP" else "SAFETY_TRIP_" + detail.split(" ")[0]
+                self.alert_counts[key] = self.alert_counts.get(key, 0) + 1
             self._log("alert", f"{etype} {detail}")
+
+    def _totals_now(self) -> dict:
+        z, sens = self.z, self.z.sensor.name
+        now = {"bus_off": sum(1 for n, _ in z.bus.bus_off_events if n == sens), "errors": len(z.bus.errors),
+               "gw_rejected": z.gateway.rejected, "act_rejected": z.actuator.rejected}
+        if getattr(self, "_warming", False):
+            return dict(self._base)
+        return {k: self._base[k] + now[k] - self._warm_end.get(k, 0) for k in now}
+
+    def metrics(self) -> str:
+        """Prometheus 텍스트 형식. 값은 시뮬레이션이다."""
+        z = self.z
+        s = self.snapshot(z.now_ms)
+        out = [
+            "# HELP fieldbus_level_real_m 정수지 실제 수위 (공정 모델)", "# TYPE fieldbus_level_real_m gauge", f"fieldbus_level_real_m {s['real_level']}",
+            "# HELP fieldbus_level_reported_m 게이트웨이가 받은 수위 (보고가 2초 넘게 끊기면 없음)", "# TYPE fieldbus_level_reported_m gauge",
+        ]
+        if s["seen_level"] is not None:
+            out.append(f"fieldbus_level_reported_m {s['seen_level']}")
+        st = {"error_active": 0, "error_passive": 1, "bus_off": 2}[s["sensor_state"]]
+        t = self._totals_now()
+        out += [
+            "# TYPE fieldbus_pump_running gauge", f"fieldbus_pump_running {int(s['pump_running'])}",
+            "# TYPE fieldbus_pump_allowed gauge", f"fieldbus_pump_allowed {int(s['pump_allowed'])}",
+            "# HELP fieldbus_sensor_tec 센서 ECU 송신 오류 카운터 (256 = 버스오프)", "# TYPE fieldbus_sensor_tec gauge", f"fieldbus_sensor_tec {s['sensor_tec']}",
+            "# HELP fieldbus_sensor_state 0 정상 · 1 오류 수동 · 2 버스오프", "# TYPE fieldbus_sensor_state gauge", f"fieldbus_sensor_state {st}",
+            "# TYPE fieldbus_bus_off_total counter", f"fieldbus_bus_off_total {t['bus_off']}",
+            "# TYPE fieldbus_error_frames_total counter", f"fieldbus_error_frames_total {t['errors']}",
+            "# TYPE fieldbus_mac_rejected_total counter",
+            f'fieldbus_mac_rejected_total{{node="gateway"}} {t["gw_rejected"]}', f'fieldbus_mac_rejected_total{{node="actuator"}} {t["act_rejected"]}',
+            "# HELP fieldbus_mass_balance_residual_m 물질수지 잔차 (60초 창)", "# TYPE fieldbus_mass_balance_residual_m gauge",
+            f"fieldbus_mass_balance_residual_m {s['residual'] if s['residual'] is not None else 0}",
+            "# TYPE fieldbus_mass_balance_limit_m gauge", f"fieldbus_mass_balance_limit_m {s['mb_limit']}",
+            "# TYPE fieldbus_alerts_total counter",
+        ]
+        out += [f'fieldbus_alerts_total{{type="{k}"}} {v}' for k, v in sorted(self.alert_counts.items())]
+        out += ["# HELP fieldbus_defense_mode 지금 방어 모드", "# TYPE fieldbus_defense_mode gauge"]
+        out += [f'fieldbus_defense_mode{{mode="{m}"}} {int(m == self.mode)}' for m in MODES]
+        return "\n".join(out) + "\n"
 
     def _tap(self, f: Frame) -> None:
         who = "error" if f.error else ("attacker" if f.src == "attacker" or f.src == self._forger else f.src)
@@ -216,6 +269,7 @@ def main(argv=None) -> int:
     ap.add_argument("--port", type=int, default=8097)
     ap.add_argument("--speed", type=float, default=1.0, help="시뮬레이션 배속 (1 = 실제 시간)")
     ap.add_argument("--mode", choices=MODES, default="shared")
+    ap.add_argument("--metrics-port", type=int, default=0, help="Prometheus 지표 포트 (0 = 안 함, monitoring/prometheus.yml 은 9106)")
     ap.add_argument("--warmup", type=float, default=70.0, help="시작 전에 미리 돌릴 시뮬레이션 초 (물질수지 창을 채운다)")
     a = ap.parse_args(argv)
     live = Live(a.mode, a.warmup)
@@ -229,6 +283,22 @@ def main(argv=None) -> int:
             time.sleep(max(0.0, nxt - time.perf_counter()))
 
     threading.Thread(target=loop, daemon=True).start()
+    if a.metrics_port:
+        class M(BaseHTTPRequestHandler):
+            def log_message(self, *x):
+                pass
+
+            def do_GET(self):
+                if self.path != "/metrics":
+                    self.send_response(404); self.end_headers(); return
+                with live.lock:
+                    body = live.metrics().encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+                self.end_headers()
+                self.wfile.write(body)
+        threading.Thread(target=ThreadingHTTPServer(("127.0.0.1", a.metrics_port), M).serve_forever, daemon=True).start()
+        print(f"지표: http://127.0.0.1:{a.metrics_port}/metrics")
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(live))
     print(f"http://127.0.0.1:{a.port}/  (Ctrl+C 로 끝)")
     try:
