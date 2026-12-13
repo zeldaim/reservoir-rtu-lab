@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ADVISORIES = ROOT / "supply-chain" / "firmware" / "advisories.json"
 ECU_SBOM = ROOT / "supply-chain" / "firmware" / "fieldbus-ecu.sbom.cdx.json"
 ECU_VERSION = "1.0"
-ECU_FILES = ["bus.py", "codec.py", "secoc.py", "safety.py", "ecu_sensor.py", "ecu_actuator.py", "electrical.py"]      # fieldbus/ 안 (secoc · safety 는 공유 구현을 불러오는 껍데기)
+ECU_FILES = ["bus.py", "codec.py", "secoc.py", "safety.py", "ecu_sensor.py", "ecu_actuator.py", "electrical.py", "keys.py"]      # fieldbus/ 안 (secoc · safety 는 공유 구현을 불러오는 껍데기)
 ECU_SHARED = ["ecu_secoc.py", "ecu_safety.py", "sign.py"]       # firmware/rtu_py/ 안: PC 와 장치가 같이 쓰는 실제 구현 (sign.py = HMAC 제공)
 
 

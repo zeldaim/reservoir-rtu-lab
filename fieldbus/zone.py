@@ -19,7 +19,7 @@ STEP_MS = 50                         # 내부 걸음 (가장 빠른 발행 주�
 
 
 class FieldZone:
-    def __init__(self, report=None, tel_every_ms: int = 30000, seed: int = 1, key: bytes | None = None, ids: bool = False, safety: bool = False, power_check: bool = False, bus=None, realtime: bool = False):
+    def __init__(self, report=None, tel_every_ms: int = 30000, seed: int = 1, key=None, ids: bool = False, safety: bool = False, power_check: bool = False, bus=None, realtime: bool = False, mass_balance: bool = False):
         self.plant = Plant()
         self.bus = bus if bus is not None else VirtualBus()      # SocketCanBus(fieldbus/bus_socketcan.py) 를 넣으면 실제 CAN 소켓 위에서 돈다
         self.realtime = realtime                                 # True 면 시뮬레이션 시간을 실제 시간에 맞춘다 (밖에서 cansend 로 공격을 넣을 수 있게)
@@ -39,6 +39,10 @@ class FieldZone:
         if power_check:                                     # 전력 · 부하 이상 (E6): 게이트웨이 쪽 수동 검사
             from .power_check import PowerCheck
             self.power = PowerCheck(self.gateway, lambda: self.actuator.pump_allowed, lambda t, d: self.gateway.report(t, d))
+        self.mass = None
+        if mass_balance:                                    # 물질수지 (천천히 바꾼 수위 위조): 게이트웨이 쪽 수동 검사
+            from .mass_balance import MassBalance
+            self.mass = MassBalance(self.gateway, lambda t, d: self.gateway.report(t, d))
         self.now_ms = 0
 
     def tick(self, dt_s: float) -> None:

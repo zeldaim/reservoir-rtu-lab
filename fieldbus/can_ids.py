@@ -6,26 +6,29 @@
   CAN_FLOOD           1초에 허용량보다 많은 프레임 (서비스 거부)
   CAN_AUTH_FAIL       MAC 이 틀린 프레임 (위조)         - 키가 있을 때만
   CAN_REPLAY          MAC 은 맞는데 카운터가 새롭지 않은 프레임 (재전송) - 키가 있을 때만
+  CAN_BUS_ERROR       1초에 같은 ID 의 오류 프레임이 ERROR_BURST 개 이상 (버스오프 공격: 남의 프레임 비트를 깨서 그 ECU 를 버스에서 떨어뜨림)
 한계: 키가 없으면 값이 위조돼도 주기만 맞으면 못 잡는다 (주기 규칙은 '끼어든' 프레임만 본다). IDS 가 MAC 키를 가지므로 IDS 가 털리면 키가 샌다.
-프레임 수준 모델이라 실제 버스의 비트 타이밍 · 오류 프레임은 보지 않는다.
+프레임 수준 모델이라 실제 버스의 비트 타이밍은 보지 않는다. 오류 프레임은 bus.py 의 오류 격리 모델이 만든 것만 본다 (실제 버스의 잡음 오류율은 재 보지 않았다).
+키는 공유키(bytes) 또는 ECU 별 키(keys.Keyring) - ECU 별이면 ID 의 주인 키로 검증한다.
 알림은 종류마다 1초에 한 번만 낸다 (알림 폭주 방지) - 막힌 알림 수는 suppressed 에 센다.
 """
 from __future__ import annotations
 
 import json
 
-from . import codec, secoc
+from . import codec, keys, secoc
 from .bus import Frame, VirtualBus
 
 KNOWN = {codec.ID_LEVEL: 100, codec.ID_POWER: 200, codec.ID_ACT: 500, codec.ID_CMD: None}    # ID -> 기대 주기(ms), None = 비주기(명령)
 FLOOD_PER_S = 100                                  # 정상 약 17 프레임/s
 ALERT_EVERY_MS = 1000
 SILENT_FACTOR = 3.0
+ERROR_BURST = 8                                    # 정상 시뮬레이션의 오류 프레임은 0. 실제 버스는 잡음으로 드물게 난다 - 같은 ID 1초 8개면 TEC 64(오류 수동의 절반)
 FAST_FACTOR = 0.5
 
 
 class CanIds:
-    def __init__(self, bus: VirtualBus, key: bytes | None = None, report=None, log_path=None):
+    def __init__(self, bus: VirtualBus, key=None, report=None, log_path=None):
         self.key = key
         self.report = report or (lambda t, d: None)
         self.log_path = log_path
@@ -34,6 +37,7 @@ class CanIds:
         self.last_seen: dict[int, int] = {}
         self.counters: dict[int, int] = {}
         self.window: list[int] = []
+        self.err_window: dict[int, list[int]] = {}
         self._last_alert: dict[str, int] = {}
         bus.tap(self.on_frame)
 
@@ -51,14 +55,21 @@ class CanIds:
 
     def on_frame(self, f: Frame) -> None:
         now = f.t_ms
+        if f.error:                                   # 오류 프레임: 데이터가 없다 - 오류 집중만 본다
+            w = [t for t in self.err_window.get(f.can_id, []) if now - t < 1000] + [now]
+            self.err_window[f.can_id] = w
+            if len(w) >= ERROR_BURST:
+                self._alert("CAN_BUS_ERROR", f"id {f.can_id:#x} err {len(w)}/s", now)
+            return
         self.window = [t for t in self.window if now - t < 1000] + [now]
         if len(self.window) > FLOOD_PER_S:
             self._alert("CAN_FLOOD", f"{len(self.window)} frames/s", now)
         if f.can_id not in KNOWN:
             self._alert("CAN_ID_UNKNOWN", f"id {f.can_id:#x}", now)
             return
-        if self.key:
-            if not secoc.mac_ok(self.key, f.can_id, f.data):
+        k = keys.mac_key(self.key, f.can_id)
+        if k:
+            if not secoc.mac_ok(k, f.can_id, f.data):
                 self._alert("CAN_AUTH_FAIL", f"id {f.can_id:#x} bad mac", now)
                 return                                # 위조 프레임은 주기 기준을 더럽히지 않는다
             ctr = secoc.split(f.data)[1]

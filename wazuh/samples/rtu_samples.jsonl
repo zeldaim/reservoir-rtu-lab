@@ -37,3 +37,5 @@
 {"expect_rule": 100139, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "PROC_BALANCE", "detail": "sample"}}
 {"expect_rule": 100140, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "PROC_MODEL", "detail": "sample"}}
 {"expect_rule": 100141, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "MB_BAD", "detail": "sample"}}
+{"expect_rule": 100142, "log": {"ts": 1700000000.0, "source": "can-ids", "type": "CAN_BUS_ERROR", "detail": "sample"}}
+{"expect_rule": 100143, "log": {"ts": 1700000000.0, "source": "field-gw", "type": "FIELD_MASS_BALANCE", "detail": "sample"}}

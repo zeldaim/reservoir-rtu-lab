@@ -464,6 +464,24 @@
    "wazuh_level": 10,
    "description": "네트워크 센서: 형식이 잘못된 Modbus 요청 (프로토콜 번호 · MBAP 길이 · 표준 밖 함수 코드)",
    "attack_ics": "T0855"
+  },
+  {
+   "type": "CAN_BUS_ERROR",
+   "maps_to": null,
+   "source": "can-ids",
+   "emitted_in": "fieldbus/can_ids.py",
+   "attack_ics": "T0814",
+   "wazuh_level": 12,
+   "description": "필드버스: 같은 ID 의 오류 프레임 집중 (버스오프 공격 - 남의 프레임 비트를 깨서 그 ECU 를 버스에서 떨어뜨림)"
+  },
+  {
+   "type": "FIELD_MASS_BALANCE",
+   "maps_to": null,
+   "source": "field-gw",
+   "emitted_in": "fieldbus/mass_balance.py",
+   "attack_ics": "T0856",
+   "wazuh_level": 10,
+   "description": "필드 게이트웨이: 정수지 수위 변화가 유입 - 유출과 맞지 않음 (천천히 바꾼 수위 위조 의심)"
   }
  ]
 }

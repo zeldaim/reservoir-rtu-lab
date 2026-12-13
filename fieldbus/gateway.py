@@ -5,7 +5,7 @@
 """
 from __future__ import annotations
 
-from . import codec, secoc
+from . import codec, keys
 from .bus import Frame, VirtualBus
 
 TEL_EVERY_MS = 30000
@@ -15,12 +15,12 @@ STALE_MS = 2000                       # 이보다 오래된 값은 보고에 '-'
 class FieldGateway:
     name = "gateway"
 
-    def __init__(self, bus: VirtualBus, report=None, tel_every_ms: int = TEL_EVERY_MS, key: bytes | None = None, keepalive_ms: int = 0):
+    def __init__(self, bus: VirtualBus, report=None, tel_every_ms: int = TEL_EVERY_MS, key=None, keepalive_ms: int = 0):
         self.bus = bus
         self.keepalive_ms = keepalive_ms                 # >0 이면 이 주기로 '운전 허용' 명령을 보낸다 (액추에이터 와치독 갱신)
         self._next_keepalive = 0
-        self.rx = secoc.Receiver(key) if key else None
-        self.tx = secoc.Sender(key) if key else None
+        self.rx = keys.receiver(key, self.name)          # key = 공유키 bytes 또는 keys.Keyring (ECU 별 키)
+        self.tx = keys.sender(key, self.name)
         self.rejected = 0                                # 인증 실패로 버린 프레임 수
         self.observers = []                              # 값이 갱신될 때마다 observer(can_id, t_ms) 를 부른다 (수동 검사기용)
         self.report = report or (lambda etype, detail: None)

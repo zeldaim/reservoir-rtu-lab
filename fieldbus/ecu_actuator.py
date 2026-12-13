@@ -4,7 +4,7 @@
 """
 from __future__ import annotations
 
-from . import codec, secoc
+from . import codec, keys
 from .bus import Frame, VirtualBus
 
 PERIOD_MS = 500
@@ -13,13 +13,13 @@ PERIOD_MS = 500
 class ActuatorECU:
     name = "actuator_ecu"
 
-    def __init__(self, bus: VirtualBus, key: bytes | None = None, safety=None):
+    def __init__(self, bus: VirtualBus, key=None, safety=None):
         self.bus = bus
         self.safety = safety                              # SafetyLogic 또는 None(1~2단계 동작 그대로)
         self.pump_allowed = True
         self.valve_allowed = True
-        self.rx = secoc.Receiver(key) if key else None
-        self.tx = secoc.Sender(key) if key else None
+        self.rx = keys.receiver(key, self.name)           # key = 공유키 bytes 또는 keys.Keyring (ECU 별 키)
+        self.tx = keys.sender(key, self.name)
         self.rejected = 0
         self.valve = False
         self.pump = False

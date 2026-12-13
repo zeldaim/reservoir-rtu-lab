@@ -153,7 +153,7 @@ def test_catalog_has_every_can_ids_alert_with_attack_mapping_and_matching_wazuh_
     cat = json.loads((ROOT / "rules" / "catalog.json").read_text(encoding="utf-8"))
     src = (ROOT / "fieldbus" / "can_ids.py").read_text(encoding="utf-8")
     can = [s for s in cat["sensor_events"] if s.get("source") == "can-ids"]
-    assert {s["type"] for s in can} == {"CAN_ID_UNKNOWN", "CAN_PERIOD_ANOMALY", "CAN_FLOOD", "CAN_AUTH_FAIL", "CAN_REPLAY"}
+    assert {s["type"] for s in can} == {"CAN_ID_UNKNOWN", "CAN_PERIOD_ANOMALY", "CAN_FLOOD", "CAN_AUTH_FAIL", "CAN_REPLAY", "CAN_BUS_ERROR"}
     xml = ET.fromstring((ROOT / "wazuh" / "rules" / "rtu_rules.xml").read_text(encoding="utf-8"))
     for s in can:
         assert f'"{s["type"]}"' in src and s["attack_ics"].startswith("T0")

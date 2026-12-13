@@ -273,4 +273,18 @@
     <description>RTU 네트워크 센서: 네트워크 센서: 형식이 잘못된 Modbus 요청 (프로토콜 번호 · MBAP 길이 · 표준 밖 함수 코드) (MB_BAD) T0855</description>
     <group>rtu_sensor,</group>
   </rule>
+  <rule id="100142" level="12">
+    <decoded_as>json</decoded_as>
+    <field name="source" type="pcre2">(?-i)^can-ids$</field>
+    <field name="type" type="pcre2">(?-i)^CAN_BUS_ERROR$</field>
+    <description>필드버스: 같은 ID 의 오류 프레임 집중 (버스오프 공격 - 남의 프레임 비트를 깨서 그 ECU 를 버스에서 떨어뜨림) (CAN_BUS_ERROR) T0814</description>
+    <group>rtu_sensor,</group>
+  </rule>
+  <rule id="100143" level="10">
+    <decoded_as>json</decoded_as>
+    <field name="source" type="pcre2">(?-i)^field-gw$</field>
+    <field name="type" type="pcre2">(?-i)^FIELD_MASS_BALANCE$</field>
+    <description>필드 게이트웨이: 정수지 수위 변화가 유입 - 유출과 맞지 않음 (천천히 바꾼 수위 위조 의심) (FIELD_MASS_BALANCE) T0856</description>
+    <group>rtu_sensor,</group>
+  </rule>
 </group>

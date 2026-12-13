@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import random
 
-from . import codec, electrical, secoc
+from . import codec, electrical, keys
 from .bus import Frame, VirtualBus
 
 PERIOD_MS = {codec.ID_LEVEL: 100, codec.ID_POWER: 200}       # 정상 발행 주기 (IDS 의 주기 기준)
@@ -12,9 +12,9 @@ PERIOD_MS = {codec.ID_LEVEL: 100, codec.ID_POWER: 200}       # 정상 발행 주
 class SensorECU:
     name = "sensor_ecu"
 
-    def __init__(self, bus: VirtualBus, plant, seed: int = 1, key: bytes | None = None):
+    def __init__(self, bus: VirtualBus, plant, seed: int = 1, key=None):
         self.bus, self.plant = bus, plant
-        self.tx = secoc.Sender(key) if key else None          # 키가 있으면 모든 프레임에 카운터 + MAC 을 붙인다
+        self.tx = keys.sender(key, self.name)                 # 키가 있으면 모든 프레임에 카운터 + MAC 을 붙인다 (key = 공유키 bytes 또는 keys.Keyring)
         self.rng = random.Random(seed)
         self._next = {i: 0 for i in PERIOD_MS}
         bus.attach(self)

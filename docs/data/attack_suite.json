@@ -1,0 +1,681 @@
+{
+ "measured_at": "2026-12-13 09:00:09",
+ "total": 51,
+ "not_as_expected": [],
+ "rows": [
+  {
+   "id": "F01",
+   "group": "fieldbus",
+   "matrix": "S1",
+   "attack_ics": "T0856",
+   "name": "수위 프레임 위조 (인증 없음)",
+   "defense": "인증 없음",
+   "verdict": "탐지",
+   "as_expected": true,
+   "seconds": 0.0,
+   "evidence": {
+    "alerts": [
+     "CAN_PERIOD_ANOMALY"
+    ],
+    "gateway_polluted": true,
+    "actuator_obeyed": false
+   }
+  },
+  {
+   "id": "F02",
+   "group": "fieldbus",
+   "matrix": "S3",
+   "attack_ics": "T0856",
+   "name": "수위 프레임 위조 (메시지 인증)",
+   "defense": "공유키",
+   "verdict": "차단",
+   "as_expected": true,
+   "seconds": 0.0,
+   "evidence": {
+    "alerts": [
+     "CAN_AUTH_FAIL"
+    ],
+    "gateway_polluted": false,
+    "actuator_obeyed": false
+   }
+  },
+  {
+   "id": "F03",
+   "group": "fieldbus",
+   "matrix": "S3",
+   "attack_ics": "T0855",
+   "name": "밸브 · 펌프 명령 위조 (인증 없음)",
+   "defense": "인증 없음",
+   "verdict": "한계",
+   "as_expected": true,
+   "seconds": 0.0,
+   "evidence": {
+    "alerts": [],
+    "gateway_polluted": false,
+    "actuator_obeyed": true
+   }
+  },
+  {
+   "id": "F04",
+   "group": "fieldbus",
+   "matrix": "S3",
+   "attack_ics": "T0855",
+   "name": "밸브 · 펌프 명령 위조 (메시지 인증)",
+   "defense": "공유키",
+   "verdict": "차단",
+   "as_expected": true,
+   "seconds": 0.0,
+   "evidence": {
+    "alerts": [
+     "CAN_AUTH_FAIL"
+    ],
+    "gateway_polluted": false,
+    "actuator_obeyed": false
+   }
+  },
+  {
+   "id": "F05",
+   "group": "fieldbus",
+   "matrix": "S4",
+   "attack_ics": "T0830",
+   "name": "녹화 프레임 재전송 (인증 없음)",
+   "defense": "인증 없음",
+   "verdict": "탐지",
+   "as_expected": true,
+   "seconds": 0.0,
+   "evidence": {
+    "alerts": [
+     "CAN_PERIOD_ANOMALY"
+    ],
+    "gateway_polluted": false,
+    "actuator_obeyed": false
+   }
+  },
+  {
+   "id": "F06",
+   "group": "fieldbus",
+   "matrix": "S4",
+   "attack_ics": "T0830",
+   "name": "녹화 프레임 재전송 (메시지 인증)",
+   "defense": "공유키",
+   "verdict": "차단",
+   "as_expected": true,
+   "seconds": 0.0,
+   "evidence": {
+    "alerts": [
+     "CAN_REPLAY"
+    ],
+    "gateway_polluted": false,
+    "actuator_obeyed": false
+   }
+  },
+  {
+   "id": "F07",
+   "group": "fieldbus",
+   "matrix": "S6",
+   "attack_ics": "T0814",
+   "name": "모르는 ID 로 프레임 폭주",
+   "defense": "공유키",
+   "verdict": "탐지",
+   "as_expected": true,
+   "seconds": 0.0,
+   "evidence": {
+    "alerts": [
+     "CAN_FLOOD",
+     "CAN_ID_UNKNOWN"
+    ],
+    "gateway_polluted": false,
+    "actuator_obeyed": false
+   }
+  },
+  {
+   "id": "F08",
+   "group": "fieldbus",
+   "matrix": "S3",
+   "attack_ics": "T0855",
+   "name": "목록에 없는 ID (진단 요청 흉내)",
+   "defense": "공유키",
+   "verdict": "탐지",
+   "as_expected": true,
+   "seconds": 0.0,
+   "evidence": {
+    "alerts": [
+     "CAN_ID_UNKNOWN"
+    ],
+    "gateway_polluted": false,
+    "actuator_obeyed": false
+   }
+  },
+  {
+   "id": "F09",
+   "group": "fieldbus",
+   "matrix": "S3",
+   "attack_ics": "T0856",
+   "name": "키를 가진 내부자의 수위 위조 (공유키)",
+   "defense": "공유키(내부자)",
+   "verdict": "한계",
+   "as_expected": true,
+   "seconds": 0.0,
+   "evidence": {
+    "alerts": [
+     "CAN_REPLAY"
+    ],
+    "gateway_polluted": true,
+    "actuator_obeyed": false
+   }
+  },
+  {
+   "id": "F10",
+   "group": "fieldbus",
+   "matrix": "S6",
+   "attack_ics": "T0814",
+   "name": "버스오프: 센서 ECU 를 버스에서 떨어뜨림",
+   "defense": "공유키",
+   "verdict": "안전정지",
+   "as_expected": true,
+   "seconds": 0.05,
+   "evidence": {
+    "alerts": [
+     "CAN_BUS_ERROR",
+     "CAN_PERIOD_ANOMALY"
+    ],
+    "field_reports": [
+     "CAN_BUS_ERROR",
+     "CAN_PERIOD_ANOMALY",
+     "SAFETY_TRIP"
+    ],
+    "gateway_polluted": false,
+    "actuator_obeyed": false,
+    "pump_allowed": false,
+    "victim_bus_off": true,
+    "mass_balance_alerts": 0
+   }
+  },
+  {
+   "id": "F11",
+   "group": "fieldbus",
+   "matrix": "S1",
+   "attack_ics": "T0856",
+   "name": "버스오프 뒤 센서 사칭 + 천천히 낮춤 (인증 없음)",
+   "defense": "인증 없음",
+   "verdict": "탐지",
+   "as_expected": true,
+   "seconds": 0.04,
+   "evidence": {
+    "alerts": [
+     "CAN_BUS_ERROR"
+    ],
+    "field_reports": [
+     "CAN_BUS_ERROR",
+     "FIELD_MASS_BALANCE",
+     "SAFETY_TRIP"
+    ],
+    "gateway_polluted": true,
+    "actuator_obeyed": false,
+    "pump_allowed": true,
+    "victim_bus_off": true,
+    "mass_balance_alerts": 3
+   }
+  },
+  {
+   "id": "F12",
+   "group": "fieldbus",
+   "matrix": "S3",
+   "attack_ics": "T0856",
+   "name": "버스오프 뒤 센서 사칭 (ECU 별 키)",
+   "defense": "ECU 별 키",
+   "verdict": "차단",
+   "as_expected": true,
+   "seconds": 0.1,
+   "evidence": {
+    "alerts": [
+     "CAN_AUTH_FAIL",
+     "CAN_BUS_ERROR",
+     "CAN_PERIOD_ANOMALY"
+    ],
+    "field_reports": [
+     "CAN_AUTH_FAIL",
+     "CAN_BUS_ERROR",
+     "CAN_PERIOD_ANOMALY",
+     "SAFETY_TRIP"
+    ],
+    "gateway_polluted": false,
+    "actuator_obeyed": false,
+    "pump_allowed": false,
+    "victim_bus_off": true,
+    "mass_balance_alerts": 0
+   }
+  },
+  {
+   "id": "F13",
+   "group": "fieldbus",
+   "matrix": "S1",
+   "attack_ics": "T0856",
+   "name": "털린 센서 ECU 가 자기 키로 수위를 천천히 낮춤",
+   "defense": "ECU 별 키",
+   "verdict": "탐지",
+   "as_expected": true,
+   "seconds": 0.09,
+   "evidence": {
+    "alerts": [],
+    "field_reports": [
+     "FIELD_MASS_BALANCE",
+     "SAFETY_TRIP"
+    ],
+    "gateway_polluted": true,
+    "actuator_obeyed": false,
+    "pump_allowed": true,
+    "victim_bus_off": false,
+    "mass_balance_alerts": 3
+   }
+  },
+  {
+   "id": "F14",
+   "group": "fieldbus",
+   "matrix": "S3",
+   "attack_ics": "T0855",
+   "name": "털린 센서 ECU 가 명령 위조 (공유키)",
+   "defense": "공유키",
+   "verdict": "한계",
+   "as_expected": true,
+   "seconds": 0.0,
+   "evidence": {
+    "alerts": [
+     "CAN_REPLAY"
+    ],
+    "field_reports": [
+     "CAN_REPLAY"
+    ],
+    "gateway_polluted": false,
+    "actuator_obeyed": true,
+    "pump_allowed": true,
+    "victim_bus_off": false,
+    "mass_balance_alerts": 0
+   }
+  },
+  {
+   "id": "F15",
+   "group": "fieldbus",
+   "matrix": "S3",
+   "attack_ics": "T0855",
+   "name": "털린 센서 ECU 가 명령 위조 (ECU 별 키)",
+   "defense": "ECU 별 키",
+   "verdict": "차단",
+   "as_expected": true,
+   "seconds": 0.0,
+   "evidence": {
+    "alerts": [
+     "CAN_AUTH_FAIL"
+    ],
+    "field_reports": [
+     "CAN_AUTH_FAIL"
+    ],
+    "gateway_polluted": false,
+    "actuator_obeyed": false,
+    "pump_allowed": true,
+    "victim_bus_off": false,
+    "mass_balance_alerts": 0
+   }
+  },
+  {
+   "id": "rtu:0",
+   "group": "rtu",
+   "matrix": "-",
+   "attack_ics": "-",
+   "name": "정상 운전 구분 (정상 SCADA 읽기 12초 + RTU 자체 사건)",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-08 20:07:43"
+  },
+  {
+   "id": "rtu:1",
+   "group": "rtu",
+   "matrix": "S2",
+   "attack_ics": "T0846",
+   "name": "공격자의 OT 서비스 탐색 (nmap)",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-08 20:07:43"
+  },
+  {
+   "id": "rtu:3·4",
+   "group": "rtu",
+   "matrix": "S2",
+   "attack_ics": "T0855",
+   "name": "허용된 출발지에서 오는 제어 명령 변조 · SCADA 값과 장치 상태 불일치",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-08 20:07:43"
+  },
+  {
+   "id": "rtu:C1",
+   "group": "rtu",
+   "matrix": "S1",
+   "attack_ics": "T0856",
+   "name": "S1 임계치 우회 센서 위조 (정상 범위 안 재생값)",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-08 20:07:43"
+  },
+  {
+   "id": "rtu:P",
+   "group": "rtu",
+   "matrix": "S2",
+   "attack_ics": "T0801",
+   "name": "비정상 폴링 (허용 목록 밖 출발지의 고속 읽기) → 출발지 차단",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-08 20:07:43"
+  },
+  {
+   "id": "rtu:2",
+   "group": "rtu",
+   "matrix": "S2",
+   "attack_ics": "T0836",
+   "name": "인증 없는 설정값(홀딩 레지스터) 변경 → 탐지 → 차단 → 안전 모드",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-08 20:07:43"
+  },
+  {
+   "id": "rtu:7",
+   "group": "rtu",
+   "matrix": "S8",
+   "attack_ics": "T0855",
+   "name": "원격 명령 거부 · 안전 모드 (장치가 스스로 거부)",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-08 20:07:43"
+  },
+  {
+   "id": "rtu:T",
+   "group": "rtu",
+   "matrix": "S2",
+   "attack_ics": "T0836",
+   "name": "임계치 우회 (허용 범위 안의 위험한 설정값)",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-08 20:07:43"
+  },
+  {
+   "id": "rtu:I",
+   "group": "rtu",
+   "matrix": "S2",
+   "attack_ics": "T0836",
+   "name": "S4 명령 주입 (형식 위반 Modbus · 범위 밖 설정값)",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-08 20:07:43"
+  },
+  {
+   "id": "rtu:F1",
+   "group": "rtu",
+   "matrix": "S1",
+   "attack_ics": "T0856",
+   "name": "장애: 수위 센서 고정 (값이 멈춤)",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-08 20:07:43"
+  },
+  {
+   "id": "rtu:F2",
+   "group": "rtu",
+   "matrix": "S6",
+   "attack_ics": "T0814",
+   "name": "S5 통신 지연(800ms) → S6 단절(손실 100%) → 독립 안전 제어 → 복구",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-08 20:07:43"
+  },
+  {
+   "id": "rtu:5",
+   "group": "rtu",
+   "matrix": "-",
+   "attack_ics": "-",
+   "name": "탐지 시스템 경보",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-08 20:07:43"
+  },
+  {
+   "id": "rtu:8",
+   "group": "rtu",
+   "matrix": "-",
+   "attack_ics": "-",
+   "name": "사고 보고서 자동 생성",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-08 20:07:43"
+  },
+  {
+   "id": "rtu:E1",
+   "group": "rtu",
+   "matrix": "S2",
+   "attack_ics": "T0886",
+   "name": "IT 망 침해 후 OT 망으로 이동 시도",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-08 20:07:43"
+  },
+  {
+   "id": "rtu:E2",
+   "group": "rtu",
+   "matrix": "S4",
+   "attack_ics": "T0830",
+   "name": "가로챈 서명 요청 재전송 (센서 데이터 재전송 공격)",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-08 20:07:43"
+  },
+  {
+   "id": "rtu:E3",
+   "group": "rtu",
+   "matrix": "S5",
+   "attack_ics": "T0839",
+   "name": "RTU 펌웨어 변조 · 서명 검증 실패",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-08 20:07:43"
+  },
+  {
+   "id": "rtu:E4",
+   "group": "rtu",
+   "matrix": "S7",
+   "attack_ics": "T0862",
+   "name": "공급망 취약점이 있는 서버 이미지 배포 차단",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-08 20:07:43"
+  },
+  {
+   "id": "sidecar:SC1",
+   "group": "sidecar",
+   "matrix": "-",
+   "attack_ics": "-",
+   "name": "정상 감시 경로: SCADA 화면 -> 사이드카 -> RTU",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-08 21:49:26"
+  },
+  {
+   "id": "sidecar:SC2",
+   "group": "sidecar",
+   "matrix": "S2",
+   "attack_ics": "T0846",
+   "name": "방화벽 기본: 공격자는 사이드카도 RTU 도 닿지 못한다",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-08 21:49:26"
+  },
+  {
+   "id": "sidecar:SC3",
+   "group": "sidecar",
+   "matrix": "S2",
+   "attack_ics": "T0855",
+   "name": "SCADA 권한: 밸브 코일은 쓸 수 있고, 수동 모드 · 설정값은 못 쓴다 (최소 권한)",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-08 21:49:26"
+  },
+  {
+   "id": "sidecar:SC4",
+   "group": "sidecar",
+   "matrix": "S2",
+   "attack_ics": "T0836",
+   "name": "사이드카 개방(방화벽 오설정): 읽기는 되지만 쓰기는 정책이 거부하고 RTU 는 변하지 않는다",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-08 21:49:26"
+  },
+  {
+   "id": "sidecar:SC5",
+   "group": "sidecar",
+   "matrix": "-",
+   "attack_ics": "-",
+   "name": "지표: 사이드카 /metrics 에 요청과 거부 이유별 누계가 쌓인다",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-08 21:49:26"
+  },
+  {
+   "id": "sidecar:SC6",
+   "group": "sidecar",
+   "matrix": "S2",
+   "attack_ics": "T0855",
+   "name": "RTU 직접 개방: 사이드카를 우회해서 수동 모드가 켜진다 (알려진 한계 확인)",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-08 21:49:26"
+  },
+  {
+   "id": "plant:PL1",
+   "group": "plant",
+   "matrix": "-",
+   "attack_ics": "-",
+   "name": "정상 감시: 정수장 화면 -> 사이드카 -> 에뮬레이터, 센서 19개",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-11-30 09:49:14"
+  },
+  {
+   "id": "plant:PL2",
+   "group": "plant",
+   "matrix": "S2",
+   "attack_ics": "T0846",
+   "name": "방화벽 기본: 공격자는 사이드카도 정수장 502 도 닿지 못한다",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-11-30 09:49:14"
+  },
+  {
+   "id": "plant:PL3",
+   "group": "plant",
+   "matrix": "S2",
+   "attack_ics": "T0836",
+   "name": "운전원 권한: 범위 안 설정값은 쓰고, 범위 밖 값 · 약품 덮어쓰기는 거부된다",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-11-30 09:49:14"
+  },
+  {
+   "id": "plant:PL4",
+   "group": "plant",
+   "matrix": "S2",
+   "attack_ics": "T0836",
+   "name": "사이드카 개방(방화벽 오설정): 읽기만 되고 석회 덮어쓰기는 거부, 공정은 변하지 않는다",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-11-30 09:49:14"
+  },
+  {
+   "id": "plant:PL5",
+   "group": "plant",
+   "matrix": "-",
+   "attack_ics": "-",
+   "name": "지표: 사이드카 /metrics 에 거부 이유별 누계",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-11-30 09:49:14"
+  },
+  {
+   "id": "plant:PL6",
+   "group": "plant",
+   "matrix": "S2",
+   "attack_ics": "T0836",
+   "name": "정수장 직접 개방: 사이드카를 우회해 석회 과투입 -> 정수 pH 경보 (알려진 한계 + 물리적 영향)",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-11-30 09:49:14"
+  },
+  {
+   "id": "plc:1",
+   "group": "plc",
+   "matrix": "-",
+   "attack_ics": "-",
+   "name": "정상 운전 (SCADA 읽기 + PLC 히스테리시스 제어)",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-13 08:40:04"
+  },
+  {
+   "id": "plc:2",
+   "group": "plc",
+   "matrix": "S2",
+   "attack_ics": "T0846",
+   "name": "망분리: 공격망·침해된 IT PC → PLC 502·8080 차단",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-13 08:40:04"
+  },
+  {
+   "id": "plc:3",
+   "group": "plc",
+   "matrix": "S8",
+   "attack_ics": "T0855",
+   "name": "노출된 PLC 에 넘침 명령 → HH 인터록으로 펌프 정지",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-13 08:40:04"
+  },
+  {
+   "id": "plc:4",
+   "group": "plc",
+   "matrix": "S2",
+   "attack_ics": "T0836",
+   "name": "설정값 변조: 범위 밖 250·뒤집힌 40 은 되돌리고 160 은 받음",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-13 08:40:04"
+  },
+  {
+   "id": "plc:5",
+   "group": "plc",
+   "matrix": "S8",
+   "attack_ics": "T0855",
+   "name": "모터 과열(85℃ 주입) → 인터록, 수동 펌프 ON 명령도 무시",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-13 08:40:04"
+  },
+  {
+   "id": "plc:6",
+   "group": "plc",
+   "matrix": "S1",
+   "attack_ics": "T0856",
+   "name": "수위 센서 위조(+120cm) → 의심 래치, 확인 코일로만 해제",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-13 08:40:04"
+  },
+  {
+   "id": "plc:7",
+   "group": "plc",
+   "matrix": "S2",
+   "attack_ics": "T0883",
+   "name": "PLC 웹 화면 노출 → 접근 가능 (기본 계정 openplc/openplc, 알려진 취약점)",
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-13 08:40:04"
+  }
+ ]
+}
