@@ -13,7 +13,8 @@
 
 안전장치 (자동 대응이 오히려 사고를 만들지 않게):
   - TTL 이 있다 — 영구 차단 없음. 오탐으로 갇혀도 15분 뒤 풀린다.
-  - 차단하지 않을 출발지 목록 MODBUS_NEVER_BLOCK (쉼표 구분 IP, 예: 관제 PC). 목록에 있으면 차단 대신 기록만 남긴다.
+  - 차단하지 않을 출발지 목록 MODBUS_NEVER_BLOCK (쉼표 구분 IP 또는 대역, 예: 관제 PC 10.0.0.5, 운전원 · 게이트웨이 대역 10.0.1.0/24).
+    목록에 있으면 차단 대신 기록만 남긴다. 대역은 12-13 추가 (외부 검증 2-7: 출발지를 위조해 운전원 PC 를 차단시키는 서비스 거부 방지).
   - 사람이 풀 수 있다 (운전원 토큰).
   - 대응은 읽기를 막지 않는다 — 수위 · 밸브 상태 감시는 계속 된다.
 
@@ -21,6 +22,7 @@
 """
 from __future__ import annotations
 
+import ipaddress
 import os
 
 from . import recon
@@ -32,6 +34,25 @@ SENSOR_ISOLATE_KINDS = ("PROCESS_MODEL_MISMATCH",)   # 이 탐지로 걸린 안�
 
 def never_block() -> set[str]:
     return {ip.strip() for ip in os.environ.get("MODBUS_NEVER_BLOCK", "").split(",") if ip.strip()}
+
+
+def is_protected(target: str, protected: set[str]) -> bool:
+    """target 이 목록의 IP 와 같거나 목록의 대역(CIDR) 안에 있으면 True. 형식이 잘못된 항목 · 대상은 문자열 비교만 한다."""
+    if target in protected:
+        return True
+    try:
+        addr = ipaddress.ip_address(target)
+    except ValueError:
+        return False
+    for entry in protected:
+        if "/" not in entry:
+            continue
+        try:
+            if addr in ipaddress.ip_network(entry, strict=False):
+                return True
+        except ValueError:
+            continue
+    return False
 
 
 def plan(det: dict) -> list[dict]:
@@ -114,7 +135,7 @@ def apply(store, site_id: str, det: dict, now: float, protected: set[str] | None
     done = []
     for act in plan(det):
         if act["action"] == "BLOCK_SOURCE":
-            if act["target"] in protected or act["target"] in ("?", "unknown"):
+            if is_protected(act["target"], protected) or act["target"] in ("?", "unknown"):
                 act = {**act, "action": "BLOCK_SKIPPED", "detail": f"{act['target']} 는 차단하지 않는 출발지(목록 밖이거나 알 수 없음) → 기록만"}
             else:
                 store.add_block(site_id, act["target"], now + act["ttl"], det["kind"])

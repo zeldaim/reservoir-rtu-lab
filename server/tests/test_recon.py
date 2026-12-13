@@ -115,3 +115,17 @@ def test_honeypot_hit_blocks_source_and_sets_safe_mode_before_any_write():
     acts = plan({"kind": "HONEYPOT_HIT", "src_ip": "10.0.0.9", "count": 2})
     assert [a["action"] for a in acts] == ["BLOCK_SOURCE", "SAFE_MODE"]
     assert acts[0]["target"] == "10.0.0.9"
+
+
+def test_never_block_accepts_cidr_ranges():
+    """12-13 (외부 검증 2-7): 운전원 · 게이트웨이 대역을 통째로 보호한다. 형식이 잘못된 항목은 무시하고 나머지는 그대로 쓴다."""
+    prot = {"10.0.0.9", "10.0.1.0/24", "not-a-net/99", "fd00::/8"}
+    assert respond.is_protected("10.0.0.9", prot)
+    assert respond.is_protected("10.0.1.77", prot)
+    assert respond.is_protected("fd00::5", prot)
+    assert not respond.is_protected("10.0.2.1", prot)
+    assert not respond.is_protected("garbage", prot)
+    st = FakeStore()
+    det = {"kind": "MODBUS_UNAUTH_WRITE", "src_ip": "10.0.1.50", "count": 1}
+    acts = [a["action"] for a in respond.apply(st, "s", det, 0, protected=prot, probe=lambda ip, p: False)]
+    assert "BLOCK_SKIPPED" in acts and "BLOCK_SOURCE" not in acts
