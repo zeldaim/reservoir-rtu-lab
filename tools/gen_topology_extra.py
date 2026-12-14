@@ -175,7 +175,7 @@ def k8s():
     s.text(290, 840, "호출자 CN 확인(12-08): 같은 CA 인증서라도 허용 목록 밖 서비스면 연결 단계에서 끊김 — e2e ⑦ 에서 report · ingest 거부 기록 확인", 13)
     s.text(290, 865, "한계: 한 PC 의 kind 클러스터(운영 환경 아님) · 내부 CA 키는 deploy.py 를 돌린 PC 에 있음 · 저장소 구간은 CN 확인 없이 CA 검증만", 13)
     s.save(IMG / "topology_k8s.svg", "쿠버네티스 마이크로서비스 토폴로지 (kind-rtu)",
-           "원본: network/k8s/microservices/gen.py 의 SERVICES · FLOWS 에서 생성 (tools/gen_topology_extra.py). 문서: docs/마이크로서비스_분리.md · 개발 문서 3.56. 2026-12-08")
+           "원본: network/k8s/microservices/gen.py 의 SERVICES · FLOWS 에서 생성 (tools/gen_topology_extra.py). 설명: 구현 설명서 1.5 · 2.4. 2026-12-08")
 
 
 # ── 2. 장치 → 서버 전송 경로 + 12-08 트러블슈팅 지점 ──
@@ -184,7 +184,7 @@ def device_tls():
     s = Svg(W, H)
     s.zone(20, 70, 330, 430, "① Wokwi 시뮬레이터 (ESP32)")
     s.box(40, 110, 290, 150, "MicroPython 펌웨어", ["파이썬 힙 남은 약 90KB", "TLS(ESP-IDF 힙) 가장 큰 연속 32KB", "신뢰 인증서: 1개(WE1) — 12-08", "서버 전송: 11-29 만 성공", "12-08: 실패 (원인 미확정)"], "bad")
-    s.box(40, 290, 290, 110, "C++ 펌웨어 (rtu.ino)", ["같은 Wokwi · 서버 · 터널", "11-30 status=200 확인", "서버 전송 시연의 근거 (3.39)"])
+    s.box(40, 290, 290, 110, "C++ 펌웨어 (rtu.ino)", ["같은 Wokwi · 서버 · 터널", "11-30 status=200 확인", "서버 전송 시연의 근거"])
     s.box(40, 420, 290, 60, "Wokwi-GUEST 가상 Wi-Fi", ["인터넷으로만 나갈 수 있다"])
 
     s.zone(370, 70, 400, 430, "② 인터넷 — Cloudflare 빠른 터널")
@@ -214,7 +214,7 @@ def device_tls():
     s.marker(330, 230, 4)
     s.marker(330, 140, 5)
 
-    s.zone(20, 520, 1440, 300, "2026-12-08 트러블슈팅 — 번호는 위 그림의 위치 (자세히: docs/archive/트러블슈팅_2026-12-08.md)")
+    s.zone(20, 520, 1440, 300, "2026-12-08 트러블슈팅 — 번호는 위 그림의 위치 (자세히: 구현 설명서 7.2)")
     rows = [
         (1, "OSError -202", "장치의 SERVER_URL 이 11-30 터널 주소 → 이름 풀이(DNS) 실패. 이 PC 에서도 같은 이름이 안 풀림", "새 터널 주소로 rtu_secrets.py 교체"),
         (2, "주소에 접속이 안 됨", "주소만 열면 / = 404 (서버에 첫 화면 없음). /healthz = 200, 컨테이너 3개 정상", "/healthz 로 확인"),
@@ -260,7 +260,7 @@ def testbed():
     s.box(770, 222, 260, 190, "패킷 센서 ids.py", ["NET_SCAN · NET_LATERAL · MB_WRITE",
           "NET_POLL · MB_RATE · MB_BAD (형식)", "MB_RESP_SLOW · MB_NO_RESP (거래 번호)",
           "PROC_BALANCE 수위 ↔ 유량 적분",
-          "PROC_MODEL 펌프 · 밸브 → 예측 수위", "(유량계와 독립 · 시간 배율 ×3)", "→ events.json · modbus.pcap"])
+          "PROC_MODEL 펌프 · 밸브 → 예측 수위", "(유량계와 독립 · 시간 배율 ×3)", "→ events.json · modbus.pcap", "수신 버퍼 4MB · 보고는 별도 스레드 (12-14)"])
     s.box(770, 425, 260, 40, "tc netem (OT 쪽) - S5 · S6", [], "off")
 
     s.box(1090, 120, 350, 100, "RTU 에뮬레이터 .10.10", ["판단 로직 = 펌웨어 logic.py 그대로", "Modbus TCP :502 - 인증 없음", "TIME_SCALE 3 (공정 3배속)"])
@@ -315,7 +315,7 @@ def testbed():
            12.5, 600, C["bad"])
     s.text(40, 972, "한계: 물리 · 기준값은 가정 · 펌프와 밸브가 모두 멈춘 구간의 센서 고장은 못 잡음 · 지연은 한 방향만 · 위조는 RTU 안에서 모의 · 같은 PC 반복 측정", 12.5)
     s.save(IMG / "topology_testbed.svg", "도커 테스트베드 - 패킷 탐지 · 탱크 물리 · 장애/공격 시나리오",
-           "한 PC 안의 Docker 망 세 개 (otlab). 실제 설비 아님. 측정값은 docs/data/testbed_scenarios.json 에서 읽음. 2026-12-08")
+           "한 PC 안의 Docker 망 세 개 (otlab). 실제 설비 아님. 측정값은 docs/data/testbed_scenarios.json 에서 읽음. 2026-12-14")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 """제출용 소스코드 모음 - 임베디드 / 인프라 두 묶음으로, 시연 · 공격 재생 · 녹화 도구는 뺀다.
 
-사용: python tools/collect_submission_code.py <출력 폴더>
+사용: python tools/collect_submission_code.py 제출/소스코드
 git 에 올라간 파일만 복사한다 (비밀값 파일 · 결과물 · 캐시는 git 에 없으므로 자동으로 빠진다).
 """
 import fnmatch

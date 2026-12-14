@@ -1,0 +1,550 @@
+{
+ "title": "필드버스 실시간 (공격 · 방어)",
+ "uid": "fieldbus-live",
+ "schemaVersion": 39,
+ "version": 1,
+ "refresh": "5s",
+ "time": {
+  "from": "now-5m",
+  "to": "now"
+ },
+ "tags": [
+  "rtu",
+  "fieldbus"
+ ],
+ "description": "가상 CAN 필드버스 시뮬레이션(fieldbus/live/server.py --metrics-port 9106)의 지표. 실물 CAN 이 아니다. 생성: tools/gen_fieldbus_dashboard.py",
+ "panels": [
+  {
+   "id": 1,
+   "title": "방어 모드",
+   "type": "stat",
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "label_replace(label_replace(label_replace(fieldbus_defense_mode == 1, \"m\", \"인증 없음\", \"mode\", \"none\"), \"m\", \"공유키\", \"mode\", \"shared\"), \"m\", \"ECU 별 키\", \"mode\", \"per_ecu\")",
+     "instant": true,
+     "legendFormat": "{{m}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "blue"
+     },
+     "noValue": "-"
+    },
+    "overrides": []
+   },
+   "description": "지금 구역의 메시지 인증 방식 (인증 없음 · 공유키 · ECU 별 키)",
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "name",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   }
+  },
+  {
+   "id": 2,
+   "title": "센서 ECU",
+   "type": "stat",
+   "gridPos": {
+    "x": 4,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "fieldbus_sensor_state",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "0": {
+         "text": "정상",
+         "color": "green"
+        },
+        "1": {
+         "text": "오류 수동",
+         "color": "orange"
+        },
+        "2": {
+         "text": "BUS-OFF",
+         "color": "red"
+        }
+       }
+      }
+     ],
+     "noValue": "-"
+    },
+    "overrides": []
+   },
+   "description": "CAN 오류 제한: 송신 오류 카운터 128 이상 오류 수동, 256 이상 버스에서 떨어짐",
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none"
+   }
+  },
+  {
+   "id": 3,
+   "title": "펌프 (안전 로직)",
+   "type": "stat",
+   "gridPos": {
+    "x": 8,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "fieldbus_pump_allowed",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "0": {
+         "text": "차단",
+         "color": "red"
+        },
+        "1": {
+         "text": "허용",
+         "color": "green"
+        }
+       }
+      }
+     ],
+     "noValue": "-"
+    },
+    "overrides": []
+   },
+   "description": "액추에이터 ECU 안전 로직의 판정",
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none"
+   }
+  },
+  {
+   "id": 4,
+   "title": "물질수지 잔차 (60초)",
+   "type": "stat",
+   "gridPos": {
+    "x": 12,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "fieldbus_mass_balance_residual_m",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "lengthm",
+     "decimals": 3,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "green",
+        "value": -0.05
+       },
+       {
+        "color": "red",
+        "value": 0.05
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "description": "들어온 물 - 나간 물로 계산한 수위 변화와 보고된 수위 변화의 차이. 한계 ±0.05 m",
+   "options": {
+    "colorMode": "background",
+    "graphMode": "area"
+   }
+  },
+  {
+   "id": 5,
+   "title": "MAC 거부 (2분)",
+   "type": "stat",
+   "gridPos": {
+    "x": 16,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum(increase(fieldbus_mac_rejected_total[2m]))",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "decimals": 0,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "red",
+        "value": 1
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "description": "게이트웨이 · 액추에이터가 메시지 인증 실패로 버린 프레임 수",
+   "options": {
+    "colorMode": "background",
+    "graphMode": "area"
+   }
+  },
+  {
+   "id": 6,
+   "title": "버스오프 (2분)",
+   "type": "stat",
+   "gridPos": {
+    "x": 20,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "increase(fieldbus_bus_off_total[2m])",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "decimals": 0,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "red",
+        "value": 1
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "description": "센서 ECU 가 버스에서 떨어진 횟수",
+   "options": {
+    "colorMode": "background",
+    "graphMode": "area"
+   }
+  },
+  {
+   "id": 7,
+   "title": "수위: 실제 vs 게이트웨이가 받은 값",
+   "type": "timeseries",
+   "gridPos": {
+    "x": 0,
+    "y": 4,
+    "w": 12,
+    "h": 10
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "fieldbus_level_real_m",
+     "legendFormat": "실제 (공정 모델)"
+    },
+    {
+     "refId": "B",
+     "expr": "fieldbus_level_reported_m",
+     "legendFormat": "게이트웨이가 받은 값"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "lineWidth": 3,
+      "fillOpacity": 0,
+      "showPoints": "never"
+     },
+     "unit": "lengthm",
+     "decimals": 2
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "실제 (공정 모델)"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "blue"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "게이트웨이가 받은 값"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "red"
+        }
+       },
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          10,
+          6
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "description": "둘이 벌어지면 누군가 거짓 수위를 보내고 있다. 받은 값 선이 끊기면 센서 보고가 끊긴 것",
+   "options": {}
+  },
+  {
+   "id": 8,
+   "title": "물질수지 잔차와 한계",
+   "type": "timeseries",
+   "gridPos": {
+    "x": 12,
+    "y": 4,
+    "w": 12,
+    "h": 10
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "fieldbus_mass_balance_residual_m",
+     "legendFormat": "잔차"
+    },
+    {
+     "refId": "B",
+     "expr": "-fieldbus_mass_balance_limit_m",
+     "legendFormat": "한계"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "lineWidth": 3,
+      "fillOpacity": 0,
+      "showPoints": "never"
+     },
+     "unit": "lengthm",
+     "decimals": 2
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "한계"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "orange"
+        }
+       },
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          4,
+          4
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "description": "잔차가 한계 아래로 내려가면 FIELD_MASS_BALANCE 경보. 털린 센서가 자기 키로 서명해도 이건 속이기 어렵다",
+   "options": {}
+  },
+  {
+   "id": 9,
+   "title": "경보 (분당, 종류별)",
+   "type": "timeseries",
+   "gridPos": {
+    "x": 0,
+    "y": 14,
+    "w": 12,
+    "h": 9
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (type) (rate(fieldbus_alerts_total[1m])) * 60",
+     "legendFormat": "{{type}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 25,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "normal"
+      },
+      "drawStyle": "bars"
+     },
+     "unit": "short",
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "description": "CAN-IDS · 안전 로직 · 물질수지가 낸 경보",
+   "options": {}
+  },
+  {
+   "id": 10,
+   "title": "센서 ECU 송신 오류 카운터 (TEC)",
+   "type": "timeseries",
+   "gridPos": {
+    "x": 12,
+    "y": 14,
+    "w": 12,
+    "h": 9
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "fieldbus_sensor_tec",
+     "legendFormat": "TEC"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "lineWidth": 3,
+      "fillOpacity": 20,
+      "showPoints": "never",
+      "thresholdsStyle": {
+       "mode": "line"
+      }
+     },
+     "max": 260,
+     "min": 0,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 128
+       },
+       {
+        "color": "red",
+        "value": 256
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "description": "공격 장치가 센서 프레임을 깨면 8 씩 오른다. 256 = 버스오프",
+   "options": {}
+  }
+ ]
+}

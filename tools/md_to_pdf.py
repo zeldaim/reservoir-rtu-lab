@@ -1,6 +1,6 @@
 """마크다운 문서 -> 인쇄용 HTML -> PDF (Edge 헤드리스). 그림은 문서 기준 상대 경로를 그대로 쓴다.
 
-사용: python tools/md_to_pdf.py docs/구현설명서.md 출력.pdf
+사용: python tools/md_to_pdf.py 제출/구현설명서.md 출력.pdf
 """
 import subprocess
 import tempfile
@@ -23,13 +23,18 @@ tr { page-break-inside: avoid; }
 th { background: #0E7C86; color: #fff; padding: 4px 6px; text-align: left; }
 td { border: 1px solid #D0D7DE; padding: 4px 6px; vertical-align: top; }
 tr:nth-child(even) td { background: #F4F8F9; }
-code { font-family: Consolas, monospace; font-size: 8.8pt; background: #EEF2F4; padding: 0 3px; border-radius: 3px; }
+code { font-family: Consolas, 'Malgun Gothic', monospace; font-size: 9pt; color: #0B4F57; }   /* 파일 이름 등: 배경 상자 없이 글꼴 · 색만 */
 pre { background: #F1F4F6; border: 1px solid #D0D7DE; padding: 8px; font-size: 8.5pt; white-space: pre-wrap; page-break-inside: avoid; }
 pre code { background: none; padding: 0; }
 blockquote { margin: 8px 0; padding: 6px 12px; background: #EAF4F4; border-left: 4px solid #0E7C86; color: #33444F; }
 img { max-width: 100%; display: block; margin: 8px auto; }
 p em { color: #5B6670; font-size: 9pt; }
 hr { border: none; border-top: 1px solid #D0D7DE; margin: 18px 0; }
+.wide { page: wide; break-before: page; break-after: page; }
+@page wide { size: A4 landscape; margin: 8mm 10mm; }
+.wide img { width: 100%; max-height: 170mm; object-fit: contain; }
+.cap, p em { color: #5B6670; font-size: 9pt; }
+blockquote strong { color: #0B2A3B; }
 """
 html = src.with_suffix(".print.html")
 html.write_text(f'<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>{src.stem}</title><style>{css}</style></head><body>{body}</body></html>',

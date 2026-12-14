@@ -1,0 +1,41 @@
+{"expect_rule": 100100, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "SLOW_BRUTEFORCE", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100101, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "MODBUS_UNAUTH_WRITE", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100102, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "MODBUS_OFFHOURS", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100103, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "MODBUS_RECON", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100104, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "MODBUS_FLOOD", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100105, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "HONEYPOT_HIT", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100106, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "PORT_SCAN", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100107, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "LATERAL_MOVE", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100108, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "POWER_MISMATCH", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100109, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "PLANT_SENSOR_TAMPER", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100110, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "PLANT_RELATION_BREAK", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100111, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "PLANT_BASELINE_DEVIATION", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100112, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "DEVICE_AUTH_REJECT", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100113, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "BOLA_LEAK", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100114, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "CROSS_SITE_DENIED", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100115, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "SHADOW_API_PROBE", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100116, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "MODBUS_UNKNOWN_POLLER", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100117, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "COMM_DEGRADED", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100118, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "PROCESS_MASS_BALANCE", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100119, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "MODBUS_SETPOINT_RISK", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100120, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "PROCESS_MODEL_MISMATCH", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100121, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "MODBUS_INJECTION", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100122, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "RTU_COMM_LOSS", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100126, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "NET_SCAN", "detail": "sample"}}
+{"expect_rule": 100127, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "NET_LATERAL", "detail": "sample"}}
+{"expect_rule": 100128, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "MB_WRITE", "detail": "sample"}}
+{"expect_rule": 100129, "log": {"ts": 1700000000.0, "source": "can-ids", "type": "CAN_ID_UNKNOWN", "detail": "sample"}}
+{"expect_rule": 100130, "log": {"ts": 1700000000.0, "source": "can-ids", "type": "CAN_PERIOD_ANOMALY", "detail": "sample"}}
+{"expect_rule": 100131, "log": {"ts": 1700000000.0, "source": "can-ids", "type": "CAN_FLOOD", "detail": "sample"}}
+{"expect_rule": 100132, "log": {"ts": 1700000000.0, "source": "can-ids", "type": "CAN_AUTH_FAIL", "detail": "sample"}}
+{"expect_rule": 100133, "log": {"ts": 1700000000.0, "source": "can-ids", "type": "CAN_REPLAY", "detail": "sample"}}
+{"expect_rule": 100134, "log": {"ts": 1700000000.0, "source": "field-gw", "type": "FIELD_POWER_ANOMALY", "detail": "sample"}}
+{"expect_rule": 100135, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "NET_POLL", "detail": "sample"}}
+{"expect_rule": 100136, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "MB_RATE", "detail": "sample"}}
+{"expect_rule": 100137, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "MB_RESP_SLOW", "detail": "sample"}}
+{"expect_rule": 100138, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "MB_NO_RESP", "detail": "sample"}}
+{"expect_rule": 100139, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "PROC_BALANCE", "detail": "sample"}}
+{"expect_rule": 100140, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "PROC_MODEL", "detail": "sample"}}
+{"expect_rule": 100141, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "MB_BAD", "detail": "sample"}}
+{"expect_rule": 100142, "log": {"ts": 1700000000.0, "source": "can-ids", "type": "CAN_BUS_ERROR", "detail": "sample"}}
+{"expect_rule": 100143, "log": {"ts": 1700000000.0, "source": "field-gw", "type": "FIELD_MASS_BALANCE", "detail": "sample"}}

@@ -1,0 +1,166 @@
+"""저장 — SQLite. 사건 · 장치별 마지막 일련번호 · 보고서."""
+from __future__ import annotations
+
+import json
+import os
+import sqlite3
+import threading
+import time
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  site_id TEXT NOT NULL, device_id TEXT NOT NULL, seq INTEGER NOT NULL,
+  received_at REAL NOT NULL, device_t INTEGER, type TEXT NOT NULL, detail TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_events_site_time ON events(site_id, received_at);
+CREATE TABLE IF NOT EXISTS device_seq (device_id TEXT PRIMARY KEY, last_seq INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS detections (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, site_id TEXT NOT NULL, created_at REAL NOT NULL,
+  kind TEXT NOT NULL, win TEXT NOT NULL, detail_json TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_det_site_time ON detections(site_id, created_at);
+CREATE TABLE IF NOT EXISTS reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, site_id TEXT NOT NULL, created_at REAL NOT NULL,
+  engine TEXT NOT NULL, report_json TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS blocks (
+  site_id TEXT NOT NULL, ip TEXT NOT NULL, until REAL NOT NULL, reason TEXT NOT NULL, created_at REAL NOT NULL,
+  PRIMARY KEY (site_id, ip)
+);
+CREATE TABLE IF NOT EXISTS safe_mode (
+  site_id TEXT PRIMARY KEY, until REAL NOT NULL, reason TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS responses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, site_id TEXT NOT NULL, created_at REAL NOT NULL,
+  action TEXT NOT NULL, target TEXT NOT NULL, detail TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_resp_site_time ON responses(site_id, created_at);
+"""
+
+MAX_TYPE, MAX_DETAIL = 16, 64        # 장치 펌웨어의 Event 구조와 같은 크기 (넘치면 잘라서 저장)
+
+
+class Store:
+    def __init__(self, path: str | Path):
+        # 스레드마다 자기 연결을 쓴다. 예전에는 연결 하나를 이벤트 루프(async 수신)와 스레드풀(sync 조회)이 같이 써서
+        # 동시에 오면 "cannot commit - no transaction is active" · "error return without exception set" 이 났다 (3.25 측정 중 발견).
+        self.path = str(path)
+        self._tl = threading.local()
+        self.db.executescript(SCHEMA)
+
+    @property
+    def db(self) -> sqlite3.Connection:
+        c = getattr(self._tl, "c", None)
+        if c is None:
+            c = sqlite3.connect(self.path, timeout=15)
+            c.execute("PRAGMA journal_mode=WAL")            # 읽기와 쓰기가 서로 막지 않게
+            self._tl.c = c
+        return c
+
+    def last_seq(self) -> dict[str, int]:
+        return dict(self.db.execute("SELECT device_id, last_seq FROM device_seq"))
+
+    def add_events(self, site_id: str, device_id: str, seq: int, events: list[dict]) -> int:
+        now = time.time()
+        rows = [(site_id, device_id, seq, now, e.get("t"), str(e.get("type", ""))[:MAX_TYPE],
+                 str(e.get("detail", ""))[:MAX_DETAIL]) for e in events]
+        with self.db:                                   # 사건과 일련번호를 한 번에 (반만 저장되지 않게)
+            self.db.executemany("INSERT INTO events(site_id, device_id, seq, received_at, device_t, type, detail)"
+                                " VALUES (?,?,?,?,?,?,?)", rows)
+            self.db.execute("INSERT INTO device_seq(device_id, last_seq) VALUES (?,?) "
+                            "ON CONFLICT(device_id) DO UPDATE SET last_seq=excluded.last_seq", (device_id, seq))
+        return len(rows)
+
+    def events(self, site_id: str, since: float, limit: int = 500) -> list[dict]:
+        """창 안의 사건 중 **최근** limit 건을 시간 순서로. 예전에는 오래된 순으로 잘라서, 사건이 limit 을 넘으면
+        방금 들어온 사건이 탐지 · 화면에서 빠졌다 (2026-12-01 발견, 시험 test_new_attack_is_detected_even_after_...)."""
+        cur = self.db.execute("SELECT received_at, device_id, device_t, type, detail FROM ("
+                              " SELECT id, received_at, device_id, device_t, type, detail FROM events"
+                              " WHERE site_id=? AND received_at>=? ORDER BY received_at DESC, id DESC LIMIT ?"
+                              ") ORDER BY received_at, id", (site_id, since, limit))
+        return [{"received_at": r[0], "device_id": r[1], "device_t": r[2], "type": r[3], "detail": r[4]}
+                for r in cur]
+
+    def add_detection(self, site_id: str, det: dict, dedupe_s: float) -> bool:
+        """같은 사이트 · 종류 · 창의 탐지가 dedupe_s 안에 있으면 남기지 않음. 새로 남겼으면 True."""
+        now = time.time()
+        if self.db.execute("SELECT 1 FROM detections WHERE site_id=? AND kind=? AND win=? AND created_at>=?",
+                           (site_id, det["kind"], det["window"], now - dedupe_s)).fetchone():
+            return False
+        with self.db:
+            self.db.execute("INSERT INTO detections(site_id, created_at, kind, win, detail_json) VALUES (?,?,?,?,?)",
+                            (site_id, now, det["kind"], det["window"], json.dumps(det, ensure_ascii=False)))
+        self._log_detection(site_id, now, det)
+        return True
+
+    @staticmethod
+    def _log_detection(site_id: str, now: float, det: dict) -> None:
+        """DETECTION_LOG 가 정해져 있으면 탐지를 JSON 한 줄로 덧붙인다 - Wazuh 같은 SIEM 이 읽는 원본 (wazuh/ 참고).
+        꺼져 있으면 아무것도 안 한다. 로그를 못 써도 탐지 저장은 이미 끝났으니 예외는 삼킨다(탐지가 로그 때문에 죽지 않게)."""
+        path = os.environ.get("DETECTION_LOG")
+        if not path:
+            return
+        try:
+            with open(path, "a", encoding="utf-8") as f:
+                f.write(json.dumps({"ts": now, "source": "rtu-server", "site_id": site_id, **det}, ensure_ascii=False) + "\n")
+        except OSError:
+            pass
+
+    def detections(self, site_id: str, since: float) -> list[dict]:
+        cur = self.db.execute("SELECT created_at, detail_json FROM detections WHERE site_id=? AND created_at>=? "
+                              "ORDER BY id", (site_id, since))
+        return [{"created_at": r[0], **json.loads(r[1])} for r in cur]
+
+    def save_report(self, site_id: str, engine: str, report: dict) -> int:
+        with self.db:
+            cur = self.db.execute("INSERT INTO reports(site_id, created_at, engine, report_json) VALUES (?,?,?,?)",
+                                  (site_id, time.time(), engine, json.dumps(report, ensure_ascii=False)))
+        return cur.lastrowid
+
+    def latest_report(self, site_id: str) -> dict | None:
+        r = self.db.execute("SELECT created_at, engine, report_json FROM reports WHERE site_id=? "
+                            "ORDER BY id DESC LIMIT 1", (site_id,)).fetchone()
+        return None if r is None else {"created_at": r[0], "engine": r[1], **json.loads(r[2])}
+
+    # ── 7단계 자동 대응: 차단 목록 · 안전 모드 · 대응 기록 ──
+    def add_block(self, site_id: str, ip: str, until: float, reason: str) -> None:
+        with self.db:
+            self.db.execute("INSERT INTO blocks(site_id, ip, until, reason, created_at) VALUES (?,?,?,?,?) "
+                            "ON CONFLICT(site_id, ip) DO UPDATE SET until=MAX(until, excluded.until), reason=excluded.reason",
+                            (site_id, ip, until, reason, time.time()))
+
+    def active_blocks(self, site_id: str, now: float | None = None) -> list[dict]:
+        now = time.time() if now is None else now
+        cur = self.db.execute("SELECT ip, until, reason FROM blocks WHERE site_id=? AND until>? ORDER BY ip", (site_id, now))
+        return [{"ip": r[0], "until": r[1], "reason": r[2]} for r in cur]
+
+    def remove_block(self, site_id: str, ip: str) -> bool:
+        with self.db:
+            return self.db.execute("DELETE FROM blocks WHERE site_id=? AND ip=?", (site_id, ip)).rowcount > 0
+
+    def set_safe_mode(self, site_id: str, until: float, reason: str) -> None:
+        with self.db:
+            self.db.execute("INSERT INTO safe_mode(site_id, until, reason) VALUES (?,?,?) "
+                            "ON CONFLICT(site_id) DO UPDATE SET until=MAX(until, excluded.until), reason=excluded.reason",
+                            (site_id, until, reason))
+
+    def safe_mode(self, site_id: str, now: float | None = None) -> dict | None:
+        now = time.time() if now is None else now
+        r = self.db.execute("SELECT until, reason FROM safe_mode WHERE site_id=? AND until>?", (site_id, now)).fetchone()
+        return None if r is None else {"until": r[0], "reason": r[1]}
+
+    def clear_safe_mode(self, site_id: str) -> bool:
+        with self.db:
+            return self.db.execute("DELETE FROM safe_mode WHERE site_id=?", (site_id,)).rowcount > 0
+
+    def add_response(self, site_id: str, action: str, target: str, detail: str) -> None:
+        with self.db:
+            self.db.execute("INSERT INTO responses(site_id, created_at, action, target, detail) VALUES (?,?,?,?,?)",
+                            (site_id, time.time(), action, target, detail))
+
+    def responses(self, site_id: str, since: float) -> list[dict]:
+        cur = self.db.execute("SELECT created_at, action, target, detail FROM responses WHERE site_id=? AND created_at>=? "
+                              "ORDER BY id", (site_id, since))
+        return [{"created_at": r[0], "action": r[1], "target": r[2], "detail": r[3]} for r in cur]

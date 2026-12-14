@@ -1,0 +1,541 @@
+# 생성 파일 - python network/render.py k8s --write (policy.json 에서). 손으로 고치지 말 것
+# 실제 클러스터 확인: python network/k8s/lab.py verify (NetworkPolicy 를 강제하는 CNI 필요)
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: rtu-ot-field
+  labels:
+    rtu/zone: OT_FIELD
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: rtu-ot-control
+  labels:
+    rtu/zone: OT_CONTROL
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: rtu-dmz
+  labels:
+    rtu/zone: DMZ
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: rtu-it
+  labels:
+    rtu/zone: IT
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: rtu-external
+  labels:
+    rtu/zone: EXTERNAL
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: rtu-ot-field
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+  namespace: rtu-ot-field
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: rtu-ot-control
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+  namespace: rtu-ot-control
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: rtu-dmz
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+  namespace: rtu-dmz
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: rtu-it
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+  namespace: rtu-it
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: c1-rtu-to-tunnel-egress
+  namespace: rtu-ot-field
+spec:
+  podSelector:
+    matchLabels:
+      rtu/member: rtu
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              rtu/zone: DMZ
+          podSelector:
+            matchLabels:
+              rtu/member: tunnel
+      ports:
+        - protocol: TCP
+          port: 443
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: c1-rtu-to-tunnel-ingress
+  namespace: rtu-dmz
+spec:
+  podSelector:
+    matchLabels:
+      rtu/member: tunnel
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              rtu/zone: OT_FIELD
+          podSelector:
+            matchLabels:
+              rtu/member: rtu
+      ports:
+        - protocol: TCP
+          port: 443
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: c2-tunnel-to-nginx-egress
+  namespace: rtu-dmz
+spec:
+  podSelector:
+    matchLabels:
+      rtu/member: tunnel
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              rtu/zone: DMZ
+          podSelector:
+            matchLabels:
+              rtu/member: nginx
+      ports:
+        - protocol: TCP
+          port: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: c2-tunnel-to-nginx-ingress
+  namespace: rtu-dmz
+spec:
+  podSelector:
+    matchLabels:
+      rtu/member: nginx
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              rtu/zone: DMZ
+          podSelector:
+            matchLabels:
+              rtu/member: tunnel
+      ports:
+        - protocol: TCP
+          port: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: c3-nginx-to-api-egress
+  namespace: rtu-dmz
+spec:
+  podSelector:
+    matchLabels:
+      rtu/member: nginx
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              rtu/zone: IT
+          podSelector:
+            matchLabels:
+              rtu/member: api
+      ports:
+        - protocol: TCP
+          port: 8000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: c3-nginx-to-api-ingress
+  namespace: rtu-it
+spec:
+  podSelector:
+    matchLabels:
+      rtu/member: api
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              rtu/zone: DMZ
+          podSelector:
+            matchLabels:
+              rtu/member: nginx
+      ports:
+        - protocol: TCP
+          port: 8000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: c4-operator-pc-to-nginx-egress
+  namespace: rtu-it
+spec:
+  podSelector:
+    matchLabels:
+      rtu/member: operator_pc
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              rtu/zone: DMZ
+          podSelector:
+            matchLabels:
+              rtu/member: nginx
+      ports:
+        - protocol: TCP
+          port: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: c4-operator-pc-to-nginx-ingress
+  namespace: rtu-dmz
+spec:
+  podSelector:
+    matchLabels:
+      rtu/member: nginx
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              rtu/zone: IT
+          podSelector:
+            matchLabels:
+              rtu/member: operator_pc
+      ports:
+        - protocol: TCP
+          port: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: c6-modbus-gw-to-nginx-egress
+  namespace: rtu-ot-control
+spec:
+  podSelector:
+    matchLabels:
+      rtu/member: modbus_gw
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              rtu/zone: DMZ
+          podSelector:
+            matchLabels:
+              rtu/member: nginx
+      ports:
+        - protocol: TCP
+          port: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: c6-modbus-gw-to-nginx-ingress
+  namespace: rtu-dmz
+spec:
+  podSelector:
+    matchLabels:
+      rtu/member: nginx
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              rtu/zone: OT_CONTROL
+          podSelector:
+            matchLabels:
+              rtu/member: modbus_gw
+      ports:
+        - protocol: TCP
+          port: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: c7-scada-to-modbus-gw-egress
+  namespace: rtu-ot-control
+spec:
+  podSelector:
+    matchLabels:
+      rtu/member: scada
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              rtu/zone: OT_CONTROL
+          podSelector:
+            matchLabels:
+              rtu/member: modbus_gw
+      ports:
+        - protocol: TCP
+          port: 502
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: c7-scada-to-modbus-gw-ingress
+  namespace: rtu-ot-control
+spec:
+  podSelector:
+    matchLabels:
+      rtu/member: modbus_gw
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              rtu/zone: OT_CONTROL
+          podSelector:
+            matchLabels:
+              rtu/member: scada
+      ports:
+        - protocol: TCP
+          port: 502
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: c8-api-to-llm-local-egress
+  namespace: rtu-it
+spec:
+  podSelector:
+    matchLabels:
+      rtu/member: api
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              rtu/zone: IT
+          podSelector:
+            matchLabels:
+              rtu/member: llm_local
+      ports:
+        - protocol: TCP
+          port: 11434
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: c8-api-to-llm-local-ingress
+  namespace: rtu-it
+spec:
+  podSelector:
+    matchLabels:
+      rtu/member: llm_local
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              rtu/zone: IT
+          podSelector:
+            matchLabels:
+              rtu/member: api
+      ports:
+        - protocol: TCP
+          port: 11434
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: c10-api-to-grid-bridge-egress
+  namespace: rtu-it
+spec:
+  podSelector:
+    matchLabels:
+      rtu/member: api
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              rtu/zone: IT
+          podSelector:
+            matchLabels:
+              rtu/member: grid_bridge
+      ports:
+        - protocol: TCP
+          port: 5000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: c10-api-to-grid-bridge-ingress
+  namespace: rtu-it
+spec:
+  podSelector:
+    matchLabels:
+      rtu/member: grid_bridge
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              rtu/zone: IT
+          podSelector:
+            matchLabels:
+              rtu/member: api
+      ports:
+        - protocol: TCP
+          port: 5000
