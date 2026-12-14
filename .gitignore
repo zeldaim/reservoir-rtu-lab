@@ -34,6 +34,5 @@ hw/can_ids/results.xml
 *.pdf
 
 # 최종 제출 문서는 저장소에 올린다 (2026-12-14)
-!docs/구현설명서.pdf
-!docs/발표자료.pptx
-!docs/발표자료.pdf
+!제출/*.pdf
+!제출/*.pptx
