@@ -1,15 +1,15 @@
 {
  "id": "S2",
  "name": "비정상 폴링",
- "passed": false,
- "attack_start": 1797219950.6259346,
- "end": 1797219980.2240732,
+ "passed": true,
+ "attack_start": 1797221895.5548284,
+ "end": 1797221904.0780735,
  "before": {
-  "level": 55,
-  "q_in": 0.0,
-  "q_out": 2.4,
+  "level": 53,
+  "q_in": 18.4,
+  "q_out": 2.0,
   "valve": false,
-  "pump": false,
+  "pump": true,
   "manual": false,
   "suspect": false,
   "rtu_safe": false
@@ -17,11 +17,11 @@
  "rtu_local_before": {
   "ok": true,
   "level": 54,
-  "motor": 25.4,
+  "motor": 31.0,
   "bits": 0,
   "coils": [
    false,
-   false,
+   true,
    false
   ],
   "setpoints": [
@@ -31,16 +31,25 @@
  },
  "inputs": [
   {
-   "t": 1797219951.7117226,
+   "t": 1797221895.7459157,
    "actor": "attacker 192.168.30.10",
    "action": "FC04 read x120 (고속)"
   }
  ],
  "rules": [
   {
+   "kind": "MODBUS_FLOOD",
+   "catalog": "RTU-005",
+   "wazuh": "100104"
+  },
+  {
    "kind": "MODBUS_UNKNOWN_POLLER",
    "catalog": "RTU-017",
    "wazuh": "100116"
+  },
+  {
+   "sensor_type": "MB_RATE",
+   "wazuh": "100136"
   },
   {
    "sensor_type": "NET_POLL",
@@ -49,38 +58,52 @@
  ],
  "detections": [
   {
-   "t": 1797219952.7155104,
-   "after_s": 2.09,
+   "t": 1797221895.9880984,
+   "after_s": 0.43,
    "kind": "MODBUS_UNKNOWN_POLLER",
    "rule": "RTU-017",
    "detail": "허용 목록 밖 Modbus 읽기: 192.168.30.10 → 192.168.10.10 (fc4) - 정찰 · 무단 감시 의심"
+  },
+  {
+   "t": 1797221896.0108848,
+   "after_s": 0.46,
+   "kind": "MODBUS_FLOOD",
+   "rule": "RTU-005",
+   "detail": "Modbus 요청 폭주 의심: 분당 요청 과다 192.168.30.10 (n=101)"
   }
  ],
  "responses": [
   {
-   "t": 1797219952.7190268,
-   "after_s": 2.09,
+   "t": 1797221895.9941516,
+   "after_s": 0.44,
    "action": "BLOCK_SOURCE",
    "target": "192.168.30.10",
    "detail": "허용 목록 밖 폴링 → 192.168.30.10 차단 15분 (감시 장비라면 MODBUS_NEVER_BLOCK 에 등록)"
   },
   {
-   "t": 1797219952.7213423,
-   "after_s": 2.1,
+   "t": 1797221895.9962585,
+   "after_s": 0.44,
    "action": "NOTIFY",
    "target": "operator",
    "detail": "허용 목록 밖 Modbus 읽기: 192.168.30.10 → 192.168.10.10 (fc4) - 정찰 · 무단 감시 의심"
   },
   {
-   "t": 1797219976.1276686,
-   "after_s": 25.5,
+   "t": 1797221896.0128672,
+   "after_s": 0.46,
+   "action": "NOTIFY",
+   "target": "operator",
+   "detail": "Modbus 요청 폭주 의심: 분당 요청 과다 192.168.30.10 (n=101) → 운전원 알림 (읽기는 막지 않는다 - 감시 계속)"
+  },
+  {
+   "t": 1797221900.0455432,
+   "after_s": 4.49,
    "action": "UNBLOCK",
    "target": "192.168.30.10",
    "detail": "운전원 op 이 차단 해제 (있었음)"
   },
   {
-   "t": 1797219976.1392794,
-   "after_s": 25.51,
+   "t": 1797221900.0526803,
+   "after_s": 4.5,
    "action": "SAFE_MODE_OFF",
    "target": "site",
    "detail": "운전원 op 이 안전 모드 해제 (없었음)"
@@ -88,67 +111,47 @@
  ],
  "sensor_log": [
   {
-   "t": 1797219952.7023742,
+   "t": 1797221895.9842045,
    "type": "NET_POLL",
    "detail": "fc4 ip=192.168.30.10 dst=192.168.10.10"
+  },
+  {
+   "t": 1797221896.0075536,
+   "type": "MB_RATE",
+   "detail": "rate n=101 ip=192.168.30.10"
   }
  ],
  "rtu_reports": [
   {
-   "t": 1797219951.1886032,
+   "t": 1797221904.0398142,
    "type": "LEVEL_TEL",
-   "detail": "L54 valve shut pump off"
+   "detail": "L93 valve shut pump on"
   },
   {
-   "t": 1797219951.2051885,
+   "t": 1797221904.0543308,
    "type": "CONTROL",
-   "detail": "L54 valve shut pump off"
-  },
-  {
-   "t": 1797219955.5983825,
-   "type": "CONTROL",
-   "detail": "L50 valve shut pump on"
-  },
-  {
-   "t": 1797219961.216527,
-   "type": "LEVEL_TEL",
-   "detail": "L77 valve shut pump on"
-  },
-  {
-   "t": 1797219961.2351856,
-   "type": "CONTROL",
-   "detail": "L77 valve shut pump on"
-  },
-  {
-   "t": 1797219971.2459426,
-   "type": "LEVEL_TEL",
-   "detail": "L121 valve shut pump on"
-  },
-  {
-   "t": 1797219971.264813,
-   "type": "CONTROL",
-   "detail": "L121 valve shut pump on"
+   "detail": "L93 valve shut pump on"
   }
  ],
  "pcap": {
   "file": "docs/data/evidence/S2.pcap",
-  "frames": 332,
-  "bytes": 30947,
-  "sha256": "68c4b6e21e55be4c536b2388886d258f4469bd756df4f5518ec801173bc891d8",
+  "frames": 351,
+  "bytes": 33491,
+  "sha256": "d7783915ca957073cdc3d95bbf649f74240725b4aed3dd9060103c370bb0e444",
   "window": [
-   1797219949.626,
-   1797219980.224
+   1797221894.555,
+   1797221904.078
   ]
  },
  "operator": [
   {
-   "t": 1797219976.0681996,
+   "t": 1797221900.0161753,
    "what": "운전원: 출발지 확인 뒤 차단 해제 · 노출 닫기 (release)"
   }
  ],
  "recovery": {
-  "recovered_at": 1797219980.2240698,
-  "after_s": 29.6,
+  "recovered_at": 1797221904.0780709,
+  "after_s": 8.52,
   "attacker_reachable_while_blocked": false,
   "attacker_reachable_after_recovery": false,
   "scada_reading": true

@@ -1,8 +1,7 @@
 {
- "measured_at": "2026-12-14 12:47:24",
+ "measured_at": "2026-12-14 13:26:45",
  "total": 51,
  "not_as_expected": [
-  "rtu:P",
   "plc:3"
  ],
  "rows": [
@@ -326,7 +325,7 @@
    "name": "정상 운전 구분 (정상 SCADA 읽기 12초 + RTU 자체 사건)",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-14 12:47:06"
+   "source": "saved 2026-12-14 13:19:38"
   },
   {
    "id": "rtu:1",
@@ -336,7 +335,7 @@
    "name": "공격자의 OT 서비스 탐색 (nmap)",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-14 12:47:06"
+   "source": "saved 2026-12-14 13:19:38"
   },
   {
    "id": "rtu:3·4",
@@ -346,7 +345,7 @@
    "name": "허용된 출발지에서 오는 제어 명령 변조 · SCADA 값과 장치 상태 불일치",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-14 12:47:06"
+   "source": "saved 2026-12-14 13:19:38"
   },
   {
    "id": "rtu:C1",
@@ -356,7 +355,7 @@
    "name": "S1 임계치 우회 센서 위조 (정상 범위 안 재생값)",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-14 12:47:06"
+   "source": "saved 2026-12-14 13:19:38"
   },
   {
    "id": "rtu:P",
@@ -364,9 +363,9 @@
    "matrix": "S2",
    "attack_ics": "T0801",
    "name": "비정상 폴링 (허용 목록 밖 출발지의 고속 읽기) → 출발지 차단",
-   "verdict": "실패",
-   "as_expected": false,
-   "source": "saved 2026-12-14 12:47:06"
+   "verdict": "통과",
+   "as_expected": true,
+   "source": "saved 2026-12-14 13:19:38"
   },
   {
    "id": "rtu:2",
@@ -376,7 +375,7 @@
    "name": "인증 없는 설정값(홀딩 레지스터) 변경 → 탐지 → 차단 → 안전 모드",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-14 12:47:06"
+   "source": "saved 2026-12-14 13:19:38"
   },
   {
    "id": "rtu:7",
@@ -386,7 +385,7 @@
    "name": "원격 명령 거부 · 안전 모드 (장치가 스스로 거부)",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-14 12:47:06"
+   "source": "saved 2026-12-14 13:19:38"
   },
   {
    "id": "rtu:T",
@@ -396,7 +395,7 @@
    "name": "임계치 우회 (허용 범위 안의 위험한 설정값)",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-14 12:47:06"
+   "source": "saved 2026-12-14 13:19:38"
   },
   {
    "id": "rtu:I",
@@ -406,7 +405,7 @@
    "name": "S4 명령 주입 (형식 위반 Modbus · 범위 밖 설정값)",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-14 12:47:06"
+   "source": "saved 2026-12-14 13:19:38"
   },
   {
    "id": "rtu:F1",
@@ -416,7 +415,7 @@
    "name": "장애: 수위 센서 고정 (값이 멈춤)",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-14 12:47:06"
+   "source": "saved 2026-12-14 13:19:38"
   },
   {
    "id": "rtu:F2",
@@ -426,7 +425,7 @@
    "name": "S5 통신 지연(800ms) → S6 단절(손실 100%) → 독립 안전 제어 → 복구",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-14 12:47:06"
+   "source": "saved 2026-12-14 13:19:38"
   },
   {
    "id": "rtu:5",
@@ -436,7 +435,7 @@
    "name": "탐지 시스템 경보",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-14 12:47:06"
+   "source": "saved 2026-12-14 13:19:38"
   },
   {
    "id": "rtu:8",
@@ -446,7 +445,7 @@
    "name": "사고 보고서 자동 생성",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-14 12:47:06"
+   "source": "saved 2026-12-14 13:19:38"
   },
   {
    "id": "rtu:E1",
@@ -456,7 +455,7 @@
    "name": "IT 망 침해 후 OT 망으로 이동 시도",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-14 12:47:06"
+   "source": "saved 2026-12-14 13:19:38"
   },
   {
    "id": "rtu:E2",
@@ -466,7 +465,7 @@
    "name": "가로챈 서명 요청 재전송 (센서 데이터 재전송 공격)",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-14 12:47:06"
+   "source": "saved 2026-12-14 13:19:38"
   },
   {
    "id": "rtu:E3",
@@ -476,7 +475,7 @@
    "name": "RTU 펌웨어 변조 · 서명 검증 실패",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-14 12:47:06"
+   "source": "saved 2026-12-14 13:19:38"
   },
   {
    "id": "rtu:E4",
@@ -486,7 +485,7 @@
    "name": "공급망 취약점이 있는 서버 이미지 배포 차단",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-14 12:47:06"
+   "source": "saved 2026-12-14 13:19:38"
   },
   {
    "id": "sidecar:SC1",

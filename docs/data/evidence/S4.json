@@ -2,12 +2,12 @@
  "id": "S4",
  "name": "명령 주입 (형식 위반 · 범위 밖 값)",
  "passed": true,
- "attack_start": 1797219989.0049376,
- "end": 1797219995.122693,
+ "attack_start": 1797221912.6833014,
+ "end": 1797221918.9391046,
  "before": {
-  "level": 121,
+  "level": 68,
   "q_in": 0.0,
-  "q_out": 18.7,
+  "q_out": 14.3,
   "valve": true,
   "pump": false,
   "manual": false,
@@ -16,8 +16,8 @@
  },
  "rtu_local_before": {
   "ok": true,
-  "level": 120,
-  "motor": 40.4,
+  "level": 67,
+  "motor": 35.8,
   "bits": 0,
   "coils": [
    true,
@@ -31,13 +31,13 @@
  },
  "inputs": [
   {
-   "t": 1797219989.3941963,
+   "t": 1797221913.0723648,
    "actor": "attacker 192.168.30.10",
    "action": "malformed Modbus x3",
    "frames": "proto=7, len=64, fc=90"
   },
   {
-   "t": 1797219994.2751207,
+   "t": 1797221917.9272954,
    "actor": "hmi 192.168.20.20 (침해된 콘솔)",
    "action": "FC06 write holding 0",
    "value": 999
@@ -60,15 +60,15 @@
  ],
  "detections": [
   {
-   "t": 1797219989.5415366,
+   "t": 1797221913.22012,
    "after_s": 0.54,
    "kind": "MODBUS_INJECTION",
    "rule": "RTU-022",
    "detail": "명령 주입 시도: 192.168.30.10 - 형식 위반 Modbus 요청(proto)"
   },
   {
-   "t": 1797219994.50578,
-   "after_s": 5.5,
+   "t": 1797221918.283515,
+   "after_s": 5.6,
    "kind": "MODBUS_INJECTION",
    "rule": "RTU-022",
    "detail": "명령 주입 시도: 192.168.20.20 - 범위 밖 설정값 LEVEL_HIGH=999 (장치가 거부)"
@@ -76,43 +76,43 @@
  ],
  "responses": [
   {
-   "t": 1797219989.5620842,
-   "after_s": 0.56,
+   "t": 1797221913.2230082,
+   "after_s": 0.54,
    "action": "BLOCK_SOURCE",
    "target": "192.168.30.10",
    "detail": "명령 주입 → 192.168.30.10 차단 15분 (요청은 이미 거부됨, 감사 기록)"
   },
   {
-   "t": 1797219989.5640051,
-   "after_s": 0.56,
+   "t": 1797221913.2239509,
+   "after_s": 0.54,
    "action": "NOTIFY",
    "target": "operator",
    "detail": "명령 주입 시도: 192.168.30.10 - 형식 위반 Modbus 요청(proto)"
   },
   {
-   "t": 1797219994.5075417,
-   "after_s": 5.5,
+   "t": 1797221918.287015,
+   "after_s": 5.6,
    "action": "BLOCK_SKIPPED",
    "target": "192.168.20.20",
    "detail": "192.168.20.20 는 차단하지 않는 출발지(목록 밖이거나 알 수 없음) → 기록만"
   },
   {
-   "t": 1797219994.5093105,
-   "after_s": 5.5,
+   "t": 1797221918.2902334,
+   "after_s": 5.61,
    "action": "NOTIFY",
    "target": "operator",
    "detail": "명령 주입 시도: 192.168.20.20 - 범위 밖 설정값 LEVEL_HIGH=999 (장치가 거부)"
   },
   {
-   "t": 1797219994.7987785,
-   "after_s": 5.79,
+   "t": 1797221918.6578324,
+   "after_s": 5.97,
    "action": "UNBLOCK",
    "target": "192.168.30.10",
    "detail": "운전원 op 이 차단 해제 (있었음)"
   },
   {
-   "t": 1797219994.8282773,
-   "after_s": 5.82,
+   "t": 1797221918.668996,
+   "after_s": 5.99,
    "action": "SAFE_MODE_OFF",
    "target": "site",
    "detail": "운전원 op 이 안전 모드 해제 (없었음)"
@@ -120,49 +120,54 @@
  ],
  "sensor_log": [
   {
-   "t": 1797219989.527922,
+   "t": 1797221913.2052336,
    "type": "MB_BAD",
    "detail": "proto ip=192.168.30.10"
   },
   {
-   "t": 1797219989.7299917,
+   "t": 1797221913.4074457,
    "type": "MB_WRITE",
    "detail": "fc6 a0 v170 ip=192.168.30.10"
   },
   {
-   "t": 1797219989.7299917,
+   "t": 1797221913.4074457,
    "type": "MB_BAD",
    "detail": "len ip=192.168.30.10"
   },
   {
-   "t": 1797219994.4653141,
+   "t": 1797221918.109433,
    "type": "MB_WRITE",
    "detail": "fc6 a0 v999 ip=192.168.20.20"
   }
  ],
  "rtu_reports": [
   {
-   "t": 1797219989.5668387,
+   "t": 1797221913.2061625,
    "type": "MB_RX",
    "detail": "fc6 a0 v170 ip=192.168.30.10 ok"
   },
   {
-   "t": 1797219991.2949355,
+   "t": 1797221914.0610266,
    "type": "LEVEL_TEL",
-   "detail": "L108 valve open pump off"
+   "detail": "L61 valve open pump off"
   },
   {
-   "t": 1797219991.3326838,
+   "t": 1797221914.0805137,
    "type": "CONTROL",
-   "detail": "L108 valve open pump off"
+   "detail": "L61 valve open pump off"
   },
   {
-   "t": 1797219994.4792454,
+   "t": 1797221916.8725781,
+   "type": "CONTROL",
+   "detail": "L50 valve shut pump on"
+  },
+  {
+   "t": 1797221918.1241047,
    "type": "MB_RX",
    "detail": "fc6 a0 v999 ip=192.168.20.20 ok"
   },
   {
-   "t": 1797219994.5031848,
+   "t": 1797221918.2768288,
    "type": "CFG_REJECT",
    "detail": "LEVEL_HIGH 999 by 192.168.20.20"
   }
@@ -171,21 +176,21 @@
   "file": "docs/data/evidence/S4.pcap",
   "frames": 171,
   "bytes": 15267,
-  "sha256": "73720d29ac24621c55dbe32027ae22edd004ba281e15b5d9243859904ea62488",
+  "sha256": "8ad837b3e5aa6a3ac76adeacc11c01f20b3e7a77f397e83cc9c6f7140f6f0446",
   "window": [
-   1797219988.005,
-   1797219995.123
+   1797221911.683,
+   1797221918.939
   ]
  },
  "operator": [
   {
-   "t": 1797219994.7635143,
+   "t": 1797221918.6125977,
    "what": "운전원: 차단 해제 · 노출 닫기 (release)"
   }
  ],
  "recovery": {
-  "recovered_at": 1797219995.1226914,
-  "after_s": 6.12,
+  "recovered_at": 1797221918.9391026,
+  "after_s": 6.26,
   "setpoints_unchanged": true,
   "console_block_skipped": true,
   "attacker_blocked": true

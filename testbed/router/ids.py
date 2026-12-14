@@ -27,9 +27,11 @@ from __future__ import annotations
 import ipaddress
 import json
 import os
+import queue
 import socket
 import struct
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -50,6 +52,8 @@ CM_PER_LPS = 0.1                                                 # 탱크 단면
 MODEL_TOL_CM = 8.0                                               # 예측 모델 허용 오차 (15초). 수요는 평균만 알아서 물질수지(6cm)보다 넓다
 TANK_CM, LEVEL_HH = 200, 190                                     # 펌웨어 config 와 같은 값 (넘침 보호에 닿으면 펌프가 실제로 꺼진다)
 PACKET_OUTGOING = 4                                              # sockaddr_ll.pkttype
+RCVBUF = 4 * 1024 * 1024                                         # 원시 소켓 수신 버퍼 4MB (기본 208KB 는 0.02초 폭주에서 넘쳐 패킷을 버렸다 - 12-14)
+SOL_PACKET, PACKET_STATISTICS = 263, 6                           # 커널이 이 소켓에서 버린 패킷 수 (struct tpacket_stats)
 
 
 def parse_frame(frame: bytes):
@@ -277,12 +281,13 @@ class Pcap:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, 1))
         self.size = 24
+        self.f = path.open("ab")                                    # 프레임마다 열고 닫으면 폭주 때 캡처 루프가 밀린다
 
     def write(self, frame: bytes, now: float) -> None:
         if self.size + 16 + len(frame) > self.max:
             return
-        with self.path.open("ab") as f:
-            f.write(struct.pack("<IIII", int(now), int((now % 1) * 1e6), len(frame), len(frame)) + frame)
+        self.f.write(struct.pack("<IIII", int(now), int((now % 1) * 1e6), len(frame), len(frame)) + frame)
+        self.f.flush()
         self.size += 16 + len(frame)
         self.n += 1
 
@@ -301,9 +306,24 @@ def main() -> None:
     sensor = Sensor(os.environ.get("OT_NET", "192.168.10.0/24"), os.environ.get("IT_NET", "192.168.20.0/24"),
                     {x for x in os.environ.get("ALLOWED_TO_OT", "").split(",") if x}, float(os.environ.get("TIME_SCALE", "1")))
     sock = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.ntohs(3))
+    try:
+        sock.setsockopt(socket.SOL_SOCKET, 33, RCVBUF)                         # SO_RCVBUFFORCE (NET_ADMIN 필요) - 시스템 상한을 넘겨 잡는다
+    except OSError:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, RCVBUF)           # 권한이 없으면 rmem_max 까지만
     print(f"IDS 시작: OT {sensor.ot} · IT {sensor.it} · OT 접근 허용 {sorted(sensor.allowed)} · 서버 {url}", flush=True)
     pcap = Pcap(Path(os.environ.get("MB_PCAP", "/var/log/ot-ids/modbus.pcap")))
     sock.settimeout(1.0)                                                       # 패킷이 끊겨도(통신 단절) 무응답 검사는 돈다
+    reports: queue.Queue = queue.Queue()
+
+    def reporter() -> None:
+        # 서버 보고는 이 스레드가 한다. 캡처 루프가 HTTP 응답(재시도 포함 수 초)을 기다리는 동안 패킷이 쌓여 버려지던 것을 막는다 (12-14)
+        while True:
+            ev = reports.get()
+            ok = gw_mod.post_with_retry(lambda e: gw_mod.post_event(url, secrets, e), ev)
+            print("보고" if ok else "보고 실패", ev["type"], ev["detail"], flush=True)
+
+    threading.Thread(target=reporter, daemon=True).start()
+    last_stat = time.time()
     while True:
         try:
             frame, addr = sock.recvfrom(65535)
@@ -317,8 +337,12 @@ def main() -> None:
         for ev in sensor.feed(frame, now):
             with log_path.open("a", encoding="utf-8") as f:                    # Wazuh 용 JSON 줄
                 f.write(json.dumps({"ts": now, "source": "ot-ids", **ev}, ensure_ascii=False) + "\n")
-            ok = gw_mod.post_with_retry(lambda e: gw_mod.post_event(url, secrets, e), ev)
-            print("보고" if ok else "보고 실패", ev["type"], ev["detail"], flush=True)
+            reports.put(ev)
+        if now - last_stat >= 5.0:                                             # 5초마다 커널 손실 확인 (읽으면 0 으로 돌아간다)
+            last_stat = now
+            got, drops = struct.unpack("II", sock.getsockopt(SOL_PACKET, PACKET_STATISTICS, 8))
+            if drops:
+                print(f"캡처 손실: 최근 {got}개 중 {drops}개를 커널이 버림 - 탐지 수치가 실제보다 작을 수 있다", flush=True)
 
 
 if __name__ == "__main__":

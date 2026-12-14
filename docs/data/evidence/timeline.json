@@ -1,594 +1,666 @@
 [
  {
-  "t": 1797219934.754,
+  "t": 1797221832.946,
   "scenario": "S1",
   "source": "시작",
   "what": "임계치 우회 센서 위조 (재생)"
  },
  {
-  "t": 1797219936.253,
+  "t": 1797221833.147,
   "scenario": "S1",
   "source": "입력",
   "what": "rtu (현장 센서 경로 침해 모의): level_replay file=/tmp/rtu_fault"
  },
  {
-  "t": 1797219936.358,
+  "t": 1797221833.399,
   "scenario": "S1",
   "source": "RTU 보고",
   "what": "FAULT_SIM level_replay"
  },
  {
-  "t": 1797219940.773,
+  "t": 1797221833.8,
+  "scenario": "S1",
+  "source": "RTU 보고",
+  "what": "LEVEL_TEL L74 valve shut pump off"
+ },
+ {
+  "t": 1797221833.817,
+  "scenario": "S1",
+  "source": "RTU 보고",
+  "what": "CONTROL L74 valve shut pump off"
+ },
+ {
+  "t": 1797221843.841,
+  "scenario": "S1",
+  "source": "RTU 보고",
+  "what": "LEVEL_TEL L107 valve shut pump off"
+ },
+ {
+  "t": 1797221843.858,
+  "scenario": "S1",
+  "source": "RTU 보고",
+  "what": "CONTROL L107 valve shut pump off"
+ },
+ {
+  "t": 1797221853.884,
+  "scenario": "S1",
+  "source": "RTU 보고",
+  "what": "LEVEL_TEL L114 valve shut pump off"
+ },
+ {
+  "t": 1797221853.893,
+  "scenario": "S1",
+  "source": "RTU 보고",
+  "what": "CONTROL L114 valve shut pump off"
+ },
+ {
+  "t": 1797221863.917,
+  "scenario": "S1",
+  "source": "RTU 보고",
+  "what": "LEVEL_TEL L119 valve shut pump off"
+ },
+ {
+  "t": 1797221863.935,
+  "scenario": "S1",
+  "source": "RTU 보고",
+  "what": "CONTROL L119 valve shut pump off"
+ },
+ {
+  "t": 1797221873.944,
+  "scenario": "S1",
+  "source": "RTU 보고",
+  "what": "LEVEL_TEL L112 valve shut pump off"
+ },
+ {
+  "t": 1797221873.958,
+  "scenario": "S1",
+  "source": "RTU 보고",
+  "what": "CONTROL L112 valve shut pump off"
+ },
+ {
+  "t": 1797221883.982,
+  "scenario": "S1",
+  "source": "RTU 보고",
+  "what": "LEVEL_TEL L106 valve shut pump off"
+ },
+ {
+  "t": 1797221883.998,
+  "scenario": "S1",
+  "source": "RTU 보고",
+  "what": "CONTROL L106 valve shut pump off"
+ },
+ {
+  "t": 1797221887.551,
   "scenario": "S1",
   "source": "네트워크 센서",
-  "what": "PROC_MODEL res=8 pred=-42 act=-32 rtu=192.168.10.10"
+  "what": "PROC_BALANCE res=-7 exp=-11 act=-18 rtu=192.168.10.10"
  },
  {
-  "t": 1797219940.802,
+  "t": 1797221887.568,
   "scenario": "S1",
   "source": "서버 탐지",
-  "what": "RTU-021 PROCESS_MODEL_MISMATCH - 모델 예측 불일치: 192.168.10.10 측정 변화 -32cm, 펌프 · 밸브로 예측한 변화 -42cm (차 8cm) - 센서 위조 · 고장 의심"
+  "what": "RTU-019 PROCESS_MASS_BALANCE - 물질수지 위반: 192.168.10.10 수위 변화 -18cm, 유량으로 계산한 변화 -11cm (차 -7cm) - 센서 고장 · 위조 의심"
  },
  {
-  "t": 1797219940.811,
+  "t": 1797221887.572,
+  "scenario": "S1",
+  "source": "자동 대응",
+  "what": "NOTIFY operator - 물질수지 위반: 192.168.10.10 수위 변화 -18cm, 유량으로 계산한 변화 -11cm (차 -7cm) - 센서 고장 · 위조 의심 → 수위 센서 · 유량계 현장 점검 (넘침은 별도 고수위 스위치가 막는다)"
+ },
+ {
+  "t": 1797221887.918,
+  "scenario": "S1",
+  "source": "네트워크 센서",
+  "what": "PROC_MODEL res=-9 pred=-9 act=-18 rtu=192.168.10.10"
+ },
+ {
+  "t": 1797221887.935,
+  "scenario": "S1",
+  "source": "서버 탐지",
+  "what": "RTU-021 PROCESS_MODEL_MISMATCH - 모델 예측 불일치: 192.168.10.10 측정 변화 -18cm, 펌프 · 밸브로 예측한 변화 -9cm (차 -9cm) - 센서 위조 · 고장 의심"
+ },
+ {
+  "t": 1797221887.942,
   "scenario": "S1",
   "source": "자동 대응",
   "what": "SAFE_MODE site - 모델 불일치 → 안전 모드 15분 + 센서 격리 (장치가 이 수위로 펌프를 돌리지 않음, 조작반 확인으로만 해제)"
  },
  {
-  "t": 1797219940.814,
+  "t": 1797221887.944,
   "scenario": "S1",
   "source": "자동 대응",
-  "what": "NOTIFY operator - 모델 예측 불일치: 192.168.10.10 측정 변화 -32cm, 펌프 · 밸브로 예측한 변화 -42cm (차 8cm) - 센서 위조 · 고장 의심 → 수위 센서 현장 점검 (넘침은 별도 고수위 스위치, 배수 부족은 운전원 판단)"
+  "what": "NOTIFY operator - 모델 예측 불일치: 192.168.10.10 측정 변화 -18cm, 펌프 · 밸브로 예측한 변화 -9cm (차 -9cm) - 센서 위조 · 고장 의심 → 수위 센서 현장 점검 (넘침은 별도 고수위 스위치, 배수 부족은 운전원 판단)"
  },
  {
-  "t": 1797219941.049,
+  "t": 1797221887.949,
   "scenario": "S1",
   "source": "RTU 보고",
   "what": "SAFE_MODE on: auto + default setpoints"
  },
  {
-  "t": 1797219941.075,
-  "scenario": "S1",
-  "source": "RTU 보고",
-  "what": "SENSOR_SUSPECT server: model mismatch"
- },
- {
-  "t": 1797219941.168,
-  "scenario": "S1",
-  "source": "RTU 보고",
-  "what": "LEVEL_TEL L76 valve shut pump off"
- },
- {
-  "t": 1797219941.175,
-  "scenario": "S1",
-  "source": "RTU 보고",
-  "what": "CONTROL L76 valve shut pump off"
- },
- {
-  "t": 1797219942.219,
+  "t": 1797221888.59,
   "scenario": "S1",
   "source": "운전원",
   "what": "운전원: 센서 경로 복구(위조 해제) → 안전 모드 해제"
  },
  {
-  "t": 1797219942.248,
-  "scenario": "S1",
-  "source": "자동 대응",
-  "what": "SAFE_MODE_OFF site - 운전원 op 이 안전 모드 해제 (있었음)"
- },
- {
-  "t": 1797219942.37,
+  "t": 1797221888.596,
   "scenario": "S1",
   "source": "RTU 보고",
   "what": "FAULT_SIM cleared"
  },
  {
-  "t": 1797219943.054,
+  "t": 1797221888.599,
+  "scenario": "S1",
+  "source": "RTU 보고",
+  "what": "LEVEL_JUMP 90->33cm 57cm/s"
+ },
+ {
+  "t": 1797221888.602,
+  "scenario": "S1",
+  "source": "RTU 보고",
+  "what": "CONTROL L33 valve shut pump on"
+ },
+ {
+  "t": 1797221888.633,
+  "scenario": "S1",
+  "source": "자동 대응",
+  "what": "SAFE_MODE_OFF site - 운전원 op 이 안전 모드 해제 (있었음)"
+ },
+ {
+  "t": 1797221888.95,
   "scenario": "S1",
   "source": "RTU 보고",
   "what": "SAFE_MODE off"
  },
  {
-  "t": 1797219945.255,
+  "t": 1797221891.094,
   "scenario": "S1",
   "source": "운전원",
   "what": "운전원: 현장 조작반 확인 (의심 래치 해제)"
  },
  {
-  "t": 1797219945.376,
+  "t": 1797221891.203,
   "scenario": "S1",
   "source": "RTU 보고",
   "what": "SUSPECT_CLR operator pin ack"
  },
  {
-  "t": 1797219948.918,
+  "t": 1797221892.007,
+  "scenario": "S1",
+  "source": "RTU 보고",
+  "what": "LEVEL_JUMP +1 in 10s max 47cm/s"
+ },
+ {
+  "t": 1797221894.015,
+  "scenario": "S1",
+  "source": "RTU 보고",
+  "what": "LEVEL_TEL L45 valve shut pump on"
+ },
+ {
+  "t": 1797221894.034,
+  "scenario": "S1",
+  "source": "RTU 보고",
+  "what": "CONTROL L45 valve shut pump on"
+ },
+ {
+  "t": 1797221894.767,
   "scenario": "S1",
   "source": "복구 확인",
   "what": "정상화 확인"
  },
  {
-  "t": 1797219950.626,
+  "t": 1797221895.555,
   "scenario": "S2",
   "source": "시작",
   "what": "비정상 폴링"
  },
  {
-  "t": 1797219951.189,
-  "scenario": "S2",
-  "source": "RTU 보고",
-  "what": "LEVEL_TEL L54 valve shut pump off"
- },
- {
-  "t": 1797219951.205,
-  "scenario": "S2",
-  "source": "RTU 보고",
-  "what": "CONTROL L54 valve shut pump off"
- },
- {
-  "t": 1797219951.712,
+  "t": 1797221895.746,
   "scenario": "S2",
   "source": "입력",
   "what": "attacker 192.168.30.10: FC04 read x120 (고속) "
  },
  {
-  "t": 1797219952.702,
+  "t": 1797221895.984,
   "scenario": "S2",
   "source": "네트워크 센서",
   "what": "NET_POLL fc4 ip=192.168.30.10 dst=192.168.10.10"
  },
  {
-  "t": 1797219952.716,
+  "t": 1797221895.988,
   "scenario": "S2",
   "source": "서버 탐지",
   "what": "RTU-017 MODBUS_UNKNOWN_POLLER - 허용 목록 밖 Modbus 읽기: 192.168.30.10 → 192.168.10.10 (fc4) - 정찰 · 무단 감시 의심"
  },
  {
-  "t": 1797219952.719,
+  "t": 1797221895.994,
   "scenario": "S2",
   "source": "자동 대응",
   "what": "BLOCK_SOURCE 192.168.30.10 - 허용 목록 밖 폴링 → 192.168.30.10 차단 15분 (감시 장비라면 MODBUS_NEVER_BLOCK 에 등록)"
  },
  {
-  "t": 1797219952.721,
+  "t": 1797221895.996,
   "scenario": "S2",
   "source": "자동 대응",
   "what": "NOTIFY operator - 허용 목록 밖 Modbus 읽기: 192.168.30.10 → 192.168.10.10 (fc4) - 정찰 · 무단 감시 의심"
  },
  {
-  "t": 1797219955.598,
+  "t": 1797221896.008,
   "scenario": "S2",
-  "source": "RTU 보고",
-  "what": "CONTROL L50 valve shut pump on"
+  "source": "네트워크 센서",
+  "what": "MB_RATE rate n=101 ip=192.168.30.10"
  },
  {
-  "t": 1797219961.217,
+  "t": 1797221896.011,
   "scenario": "S2",
-  "source": "RTU 보고",
-  "what": "LEVEL_TEL L77 valve shut pump on"
+  "source": "서버 탐지",
+  "what": "RTU-005 MODBUS_FLOOD - Modbus 요청 폭주 의심: 분당 요청 과다 192.168.30.10 (n=101)"
  },
  {
-  "t": 1797219961.235,
+  "t": 1797221896.013,
   "scenario": "S2",
-  "source": "RTU 보고",
-  "what": "CONTROL L77 valve shut pump on"
+  "source": "자동 대응",
+  "what": "NOTIFY operator - Modbus 요청 폭주 의심: 분당 요청 과다 192.168.30.10 (n=101) → 운전원 알림 (읽기는 막지 않는다 - 감시 계속)"
  },
  {
-  "t": 1797219971.246,
-  "scenario": "S2",
-  "source": "RTU 보고",
-  "what": "LEVEL_TEL L121 valve shut pump on"
- },
- {
-  "t": 1797219971.265,
-  "scenario": "S2",
-  "source": "RTU 보고",
-  "what": "CONTROL L121 valve shut pump on"
- },
- {
-  "t": 1797219976.068,
+  "t": 1797221900.016,
   "scenario": "S2",
   "source": "운전원",
   "what": "운전원: 출발지 확인 뒤 차단 해제 · 노출 닫기 (release)"
  },
  {
-  "t": 1797219976.128,
+  "t": 1797221900.046,
   "scenario": "S2",
   "source": "자동 대응",
   "what": "UNBLOCK 192.168.30.10 - 운전원 op 이 차단 해제 (있었음)"
  },
  {
-  "t": 1797219976.139,
+  "t": 1797221900.053,
   "scenario": "S2",
   "source": "자동 대응",
   "what": "SAFE_MODE_OFF site - 운전원 op 이 안전 모드 해제 (없었음)"
  },
  {
-  "t": 1797219980.224,
+  "t": 1797221904.04,
+  "scenario": "S2",
+  "source": "RTU 보고",
+  "what": "LEVEL_TEL L93 valve shut pump on"
+ },
+ {
+  "t": 1797221904.054,
+  "scenario": "S2",
+  "source": "RTU 보고",
+  "what": "CONTROL L93 valve shut pump on"
+ },
+ {
+  "t": 1797221904.078,
   "scenario": "S2",
   "source": "복구 확인",
   "what": "정상화 확인"
  },
  {
-  "t": 1797219981.29,
+  "t": 1797221905.059,
   "scenario": "S3",
   "source": "시작",
   "what": "비인가 제어 명령 (설정값 변경)"
  },
  {
-  "t": 1797219981.509,
+  "t": 1797221905.312,
   "scenario": "S3",
   "source": "입력",
   "what": "attacker 192.168.30.10: FC06 write holding 0 value=60"
  },
  {
-  "t": 1797219981.751,
+  "t": 1797221905.552,
   "scenario": "S3",
   "source": "네트워크 센서",
   "what": "MB_WRITE fc6 a0 v60 ip=192.168.30.10"
  },
  {
-  "t": 1797219981.765,
+  "t": 1797221905.555,
   "scenario": "S3",
   "source": "서버 탐지",
   "what": "RTU-002 MODBUS_UNAUTH_WRITE - 비인가 Modbus 쓰기 1건: 192.168.30.10 → fc6 주소 0 값 60 (읽기 전용 구간 - 통과함)"
  },
  {
-  "t": 1797219981.768,
+  "t": 1797221905.559,
   "scenario": "S3",
   "source": "자동 대응",
   "what": "BLOCK_SOURCE 192.168.30.10 - 비인가 쓰기 1건 → 192.168.30.10 쓰기 차단 15분"
  },
  {
-  "t": 1797219981.786,
+  "t": 1797221905.562,
   "scenario": "S3",
   "source": "자동 대응",
   "what": "SAFE_MODE site - 비인가 Modbus 쓰기 탐지 → 안전 모드 15분 (모든 쓰기 거부)"
  },
  {
-  "t": 1797219981.789,
+  "t": 1797221905.564,
   "scenario": "S3",
   "source": "RTU 보고",
   "what": "MB_RX fc6 a0 v60 ip=192.168.30.10 ok"
  },
  {
-  "t": 1797219981.872,
+  "t": 1797221905.641,
   "scenario": "S3",
   "source": "RTU 보고",
   "what": "CFG_CHANGE LEVEL_HIGH 170->60 by 192.168.3"
  },
  {
-  "t": 1797219981.875,
+  "t": 1797221905.645,
   "scenario": "S3",
   "source": "RTU 보고",
-  "what": "CONTROL L163 valve open pump off"
+  "what": "CONTROL L100 valve open pump off"
  },
  {
-  "t": 1797219982.196,
+  "t": 1797221906.012,
   "scenario": "S3",
   "source": "RTU 보고",
   "what": "SAFE_MODE on: auto + default setpoints"
  },
  {
-  "t": 1797219985.878,
+  "t": 1797221909.662,
   "scenario": "S3",
   "source": "네트워크 센서",
   "what": "MB_WRITE fc5 a2 v1 ip=192.168.20.20"
  },
  {
-  "t": 1797219985.895,
+  "t": 1797221909.666,
   "scenario": "S3",
   "source": "RTU 보고",
   "what": "MB_RX fc5 a2 v1 ip=192.168.20.20 rej"
  },
  {
-  "t": 1797219986.14,
+  "t": 1797221909.906,
   "scenario": "S3",
   "source": "운전원",
   "what": "안전 모드 중 SCADA 콘솔 쓰기 거부 확인 (7단계)"
  },
  {
-  "t": 1797219986.14,
+  "t": 1797221909.906,
   "scenario": "S3",
   "source": "운전원",
   "what": "운전원: 출발지 확인 뒤 차단 · 안전 모드 해제 (release)"
  },
  {
-  "t": 1797219986.146,
+  "t": 1797221909.96,
   "scenario": "S3",
   "source": "자동 대응",
   "what": "UNBLOCK 192.168.30.10 - 운전원 op 이 차단 해제 (있었음)"
  },
  {
-  "t": 1797219986.168,
+  "t": 1797221910.0,
   "scenario": "S3",
   "source": "자동 대응",
   "what": "SAFE_MODE_OFF site - 운전원 op 이 안전 모드 해제 (있었음)"
  },
  {
-  "t": 1797219986.213,
+  "t": 1797221910.026,
   "scenario": "S3",
   "source": "RTU 보고",
   "what": "SAFE_MODE off"
  },
  {
-  "t": 1797219987.032,
-  "scenario": "S3",
-  "source": "네트워크 센서",
-  "what": "MB_RATE rate n=101 ip=192.168.20.20"
- },
- {
-  "t": 1797219987.044,
-  "scenario": "S3",
-  "source": "서버 탐지",
-  "what": "RTU-005 MODBUS_FLOOD - Modbus 요청 폭주 의심: 분당 요청 과다 192.168.20.20 (n=101)"
- },
- {
-  "t": 1797219987.046,
-  "scenario": "S3",
-  "source": "자동 대응",
-  "what": "NOTIFY operator - Modbus 요청 폭주 의심: 분당 요청 과다 192.168.20.20 (n=101) → 운전원 알림 (읽기는 막지 않는다 - 감시 계속)"
- },
- {
-  "t": 1797219987.052,
+  "t": 1797221910.841,
   "scenario": "S3",
   "source": "복구 확인",
   "what": "정상화 확인"
  },
  {
-  "t": 1797219989.005,
+  "t": 1797221912.683,
   "scenario": "S4",
   "source": "시작",
   "what": "명령 주입 (형식 위반 · 범위 밖 값)"
  },
  {
-  "t": 1797219989.394,
+  "t": 1797221913.072,
   "scenario": "S4",
   "source": "입력",
   "what": "attacker 192.168.30.10: malformed Modbus x3 frames=proto=7, len=64, fc=90"
  },
  {
-  "t": 1797219989.528,
+  "t": 1797221913.205,
   "scenario": "S4",
   "source": "네트워크 센서",
   "what": "MB_BAD proto ip=192.168.30.10"
  },
  {
-  "t": 1797219989.542,
-  "scenario": "S4",
-  "source": "서버 탐지",
-  "what": "RTU-022 MODBUS_INJECTION - 명령 주입 시도: 192.168.30.10 - 형식 위반 Modbus 요청(proto)"
- },
- {
-  "t": 1797219989.562,
-  "scenario": "S4",
-  "source": "자동 대응",
-  "what": "BLOCK_SOURCE 192.168.30.10 - 명령 주입 → 192.168.30.10 차단 15분 (요청은 이미 거부됨, 감사 기록)"
- },
- {
-  "t": 1797219989.564,
-  "scenario": "S4",
-  "source": "자동 대응",
-  "what": "NOTIFY operator - 명령 주입 시도: 192.168.30.10 - 형식 위반 Modbus 요청(proto)"
- },
- {
-  "t": 1797219989.567,
+  "t": 1797221913.206,
   "scenario": "S4",
   "source": "RTU 보고",
   "what": "MB_RX fc6 a0 v170 ip=192.168.30.10 ok"
  },
  {
-  "t": 1797219989.73,
+  "t": 1797221913.22,
+  "scenario": "S4",
+  "source": "서버 탐지",
+  "what": "RTU-022 MODBUS_INJECTION - 명령 주입 시도: 192.168.30.10 - 형식 위반 Modbus 요청(proto)"
+ },
+ {
+  "t": 1797221913.223,
+  "scenario": "S4",
+  "source": "자동 대응",
+  "what": "BLOCK_SOURCE 192.168.30.10 - 명령 주입 → 192.168.30.10 차단 15분 (요청은 이미 거부됨, 감사 기록)"
+ },
+ {
+  "t": 1797221913.224,
+  "scenario": "S4",
+  "source": "자동 대응",
+  "what": "NOTIFY operator - 명령 주입 시도: 192.168.30.10 - 형식 위반 Modbus 요청(proto)"
+ },
+ {
+  "t": 1797221913.407,
   "scenario": "S4",
   "source": "네트워크 센서",
   "what": "MB_WRITE fc6 a0 v170 ip=192.168.30.10"
  },
  {
-  "t": 1797219989.73,
+  "t": 1797221913.407,
   "scenario": "S4",
   "source": "네트워크 센서",
   "what": "MB_BAD len ip=192.168.30.10"
  },
  {
-  "t": 1797219991.295,
+  "t": 1797221914.061,
   "scenario": "S4",
   "source": "RTU 보고",
-  "what": "LEVEL_TEL L108 valve open pump off"
+  "what": "LEVEL_TEL L61 valve open pump off"
  },
  {
-  "t": 1797219991.333,
+  "t": 1797221914.081,
   "scenario": "S4",
   "source": "RTU 보고",
-  "what": "CONTROL L108 valve open pump off"
+  "what": "CONTROL L61 valve open pump off"
  },
  {
-  "t": 1797219994.275,
+  "t": 1797221916.873,
+  "scenario": "S4",
+  "source": "RTU 보고",
+  "what": "CONTROL L50 valve shut pump on"
+ },
+ {
+  "t": 1797221917.927,
   "scenario": "S4",
   "source": "입력",
   "what": "hmi 192.168.20.20 (침해된 콘솔): FC06 write holding 0 value=999"
  },
  {
-  "t": 1797219994.465,
+  "t": 1797221918.109,
   "scenario": "S4",
   "source": "네트워크 센서",
   "what": "MB_WRITE fc6 a0 v999 ip=192.168.20.20"
  },
  {
-  "t": 1797219994.479,
+  "t": 1797221918.124,
   "scenario": "S4",
   "source": "RTU 보고",
   "what": "MB_RX fc6 a0 v999 ip=192.168.20.20 ok"
  },
  {
-  "t": 1797219994.503,
+  "t": 1797221918.277,
   "scenario": "S4",
   "source": "RTU 보고",
   "what": "CFG_REJECT LEVEL_HIGH 999 by 192.168.20.20"
  },
  {
-  "t": 1797219994.506,
+  "t": 1797221918.284,
   "scenario": "S4",
   "source": "서버 탐지",
   "what": "RTU-022 MODBUS_INJECTION - 명령 주입 시도: 192.168.20.20 - 범위 밖 설정값 LEVEL_HIGH=999 (장치가 거부)"
  },
  {
-  "t": 1797219994.508,
+  "t": 1797221918.287,
   "scenario": "S4",
   "source": "자동 대응",
   "what": "BLOCK_SKIPPED 192.168.20.20 - 192.168.20.20 는 차단하지 않는 출발지(목록 밖이거나 알 수 없음) → 기록만"
  },
  {
-  "t": 1797219994.509,
+  "t": 1797221918.29,
   "scenario": "S4",
   "source": "자동 대응",
   "what": "NOTIFY operator - 명령 주입 시도: 192.168.20.20 - 범위 밖 설정값 LEVEL_HIGH=999 (장치가 거부)"
  },
  {
-  "t": 1797219994.764,
+  "t": 1797221918.613,
   "scenario": "S4",
   "source": "운전원",
   "what": "운전원: 차단 해제 · 노출 닫기 (release)"
  },
  {
-  "t": 1797219994.799,
+  "t": 1797221918.658,
   "scenario": "S4",
   "source": "자동 대응",
   "what": "UNBLOCK 192.168.30.10 - 운전원 op 이 차단 해제 (있었음)"
  },
  {
-  "t": 1797219994.828,
+  "t": 1797221918.669,
   "scenario": "S4",
   "source": "자동 대응",
   "what": "SAFE_MODE_OFF site - 운전원 op 이 안전 모드 해제 (없었음)"
  },
  {
-  "t": 1797219995.123,
+  "t": 1797221918.939,
   "scenario": "S4",
   "source": "복구 확인",
   "what": "정상화 확인"
  },
  {
-  "t": 1797220001.296,
+  "t": 1797221953.715,
   "scenario": "S5",
   "source": "시작",
   "what": "통신 지연 (800ms)"
  },
  {
-  "t": 1797220001.317,
-  "scenario": "S5",
-  "source": "RTU 보고",
-  "what": "LEVEL_TEL L60 valve open pump off"
- },
- {
-  "t": 1797220001.329,
-  "scenario": "S5",
-  "source": "RTU 보고",
-  "what": "CONTROL L60 valve open pump off"
- },
- {
-  "t": 1797220001.508,
+  "t": 1797221953.925,
   "scenario": "S5",
   "source": "입력",
   "what": "router (장애 주입): tc netem delay 800ms dev=eth2"
  },
  {
-  "t": 1797220003.074,
+  "t": 1797221954.883,
   "scenario": "S5",
   "source": "네트워크 센서",
-  "what": "MB_RESP_SLOW ms=800 rtu=192.168.10.10"
+  "what": "MB_RESP_SLOW ms=801 rtu=192.168.10.10"
  },
  {
-  "t": 1797220003.097,
+  "t": 1797221954.901,
   "scenario": "S5",
   "source": "서버 탐지",
-  "what": "RTU-018 COMM_DEGRADED - 통신 지연: 192.168.10.10 응답 800ms (기준 500ms)"
+  "what": "RTU-018 COMM_DEGRADED - 통신 지연: 192.168.10.10 응답 801ms (기준 500ms)"
  },
  {
-  "t": 1797220003.101,
+  "t": 1797221954.906,
   "scenario": "S5",
   "source": "자동 대응",
-  "what": "NOTIFY operator - 통신 지연: 192.168.10.10 응답 800ms (기준 500ms) → 운전원 알림 (SCADA 값이 늦거나 멈춤 - RTU 자체 제어는 계속, 현장 확인)"
+  "what": "NOTIFY operator - 통신 지연: 192.168.10.10 응답 801ms (기준 500ms) → 운전원 알림 (SCADA 값이 늦거나 멈춤 - RTU 자체 제어는 계속, 현장 확인)"
  },
  {
-  "t": 1797220003.609,
+  "t": 1797221955.001,
+  "scenario": "S5",
+  "source": "RTU 보고",
+  "what": "LEVEL_TEL L155 valve open pump off"
+ },
+ {
+  "t": 1797221955.446,
   "scenario": "S6",
   "source": "시작",
   "what": "통신 단절 (손실 100%) → 독립 안전 제어"
  },
  {
-  "t": 1797220003.806,
+  "t": 1797221955.647,
   "scenario": "S6",
   "source": "입력",
   "what": "router (장애 주입): tc netem loss 100% dev=eth2"
  },
  {
-  "t": 1797220007.895,
+  "t": 1797221959.71,
   "scenario": "S6",
   "source": "네트워크 센서",
   "what": "MB_NO_RESP n=1 rtu=192.168.10.10"
  },
  {
-  "t": 1797220007.934,
+  "t": 1797221959.73,
   "scenario": "S6",
   "source": "서버 탐지",
   "what": "RTU-018 COMM_DEGRADED - 통신 단절: 192.168.10.10 요청 1건 무응답 (3초)"
  },
  {
-  "t": 1797220007.94,
+  "t": 1797221959.734,
   "scenario": "S6",
   "source": "자동 대응",
   "what": "NOTIFY operator - 통신 단절: 192.168.10.10 요청 1건 무응답 (3초) → 운전원 알림 (SCADA 값이 늦거나 멈춤 - RTU 자체 제어는 계속, 현장 확인)"
  },
  {
-  "t": 1797220017.201,
+  "t": 1797221968.91,
   "scenario": "S6",
   "source": "운전원",
   "what": "복구: 링크 정상화 (tc qdisc del)"
  },
  {
-  "t": 1797220017.497,
+  "t": 1797221969.376,
   "scenario": "S6",
   "source": "RTU 보고",
-  "what": "CONTROL L50 valve shut pump on"
+  "what": "CONTROL L155 valve open pump off"
  },
  {
-  "t": 1797220017.507,
+  "t": 1797221969.385,
   "scenario": "S6",
   "source": "RTU 보고",
-  "what": "LEVEL_TEL L86 valve shut pump on"
+  "what": "LEVEL_TEL L99 valve open pump off"
  },
  {
-  "t": 1797220017.534,
+  "t": 1797221969.391,
   "scenario": "S6",
   "source": "RTU 보고",
-  "what": "CONTROL L86 valve shut pump on"
+  "what": "CONTROL L99 valve open pump off"
  },
  {
-  "t": 1797220017.541,
+  "t": 1797221969.395,
   "scenario": "S6",
   "source": "RTU 보고",
   "what": "COMM_LOSS hb 10s: local safe control"
  },
  {
-  "t": 1797220017.544,
+  "t": 1797221969.397,
   "scenario": "S6",
   "source": "서버 탐지",
   "what": "RTU-023 RTU_COMM_LOSS - 통신 단절: rtu-ot 독립 안전 제어 전환 (hb 10s: local safe control)"
  },
  {
-  "t": 1797220017.547,
+  "t": 1797221969.399,
   "scenario": "S6",
   "source": "자동 대응",
   "what": "NOTIFY operator - 통신 단절: rtu-ot 독립 안전 제어 전환 (hb 10s: local safe control) → 운전원 알림 (끊긴 동안 RTU 는 기본 설정값 자동 운전 · 원격 쓰기 거부)"
  },
  {
-  "t": 1797220017.968,
+  "t": 1797221970.047,
   "scenario": "S6",
   "source": "RTU 보고",
   "what": "COMM_RESTORED after 14s"
  },
  {
-  "t": 1797220020.39,
+  "t": 1797221972.105,
   "scenario": "S6",
   "source": "복구 확인",
   "what": "정상화 확인"
