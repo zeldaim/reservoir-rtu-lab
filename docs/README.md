@@ -54,7 +54,7 @@
 | [REPLICATE.md](REPLICATE.md) | 재현 방법 |
 | [../제출/](../제출/) 구현설명서 · 결과보고서 · 소스코드 | **최종 제출본 파일** (설명서 24쪽 · 결과보고서 44장 · 소스코드 모음). 원본은 아래 구현설명서.md 와 ppt/build_ppt.js |
 | [../제출/구현설명서.md](../제출/구현설명서.md) | **최종 제출 문서 (2026-12-14).** 인프라 · 네트워크 · 보안 · 동작 확인/보안 체크 · 결과 · 결론 · 트러블슈팅 순서, 용어 설명 · 시연 파일 장면표 · 소스 구성 부록. PDF 는 `python tools/md_to_pdf.py 제출/구현설명서.md 제출/구현설명서.pdf` |
-| [개발문서_제출본.md](개발문서_제출본.md) | **제출용 개발 문서** (장치 중심 요약, 약 3.7만 자). 확장 실험은 한 표로, 근거는 원본 절 번호로 |
+| [../제출/개발문서.md](../제출/개발문서.md) | **제출용 개발 문서** (장치 중심 요약, 약 3.7만 자). 확장 실험은 한 표로, 근거는 원본 절 번호로 |
 | [제출_체크리스트.md](제출_체크리스트.md) | 기말 대체 과제 제출 체크리스트 |
 | [ppt/](ppt/) | 발표 자료 (`build_ppt.js` 로 생성. 만든 [PPT](https://github.com/zeldaim/reservoir-rtu-lab/releases/download/media-2026-12-13/rtu-portfolio.pptx) · [PDF](https://github.com/zeldaim/reservoir-rtu-lab/releases/download/media-2026-12-13/rtu-portfolio.pdf) 는 Release 에 - [MEDIA.md](MEDIA.md)) · 표지 · 한 화면 토폴로지 그림은 `ppt/img/` (`tools/gen_ppt_cover.py` · `gen_ppt_topology.py`) |
 

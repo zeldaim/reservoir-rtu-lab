@@ -30,10 +30,16 @@ blockquote { margin: 8px 0; padding: 6px 12px; background: #EAF4F4; border-left:
 img { max-width: 100%; display: block; margin: 8px auto; }
 p em { color: #5B6670; font-size: 9pt; }
 hr { border: none; border-top: 1px solid #D0D7DE; margin: 18px 0; }
-.wide { page: wide; break-before: page; break-after: page; }
-@page wide { size: A4 landscape; margin: 8mm 10mm; }
-.wide img { width: 100%; max-height: 170mm; object-fit: contain; }
-.cap, p em { color: #5B6670; font-size: 9pt; }
+h4 { font-size: 10.5pt; color: #0B2A3B; margin: 12px 0 4px; break-after: avoid; page-break-after: avoid; }
+.fig { break-inside: avoid; page-break-inside: avoid; margin: 10px 0 12px; }
+.fig img { width: 100%; max-width: 100%; }
+.cap { color: #5B6670; font-size: 9pt; margin: 2px 0 0; }
+p em { color: #5B6670; font-size: 9pt; }
+blockquote { break-inside: avoid; page-break-inside: avoid; }
+blockquote ul { margin: 2px 0 0; padding-left: 18px; }
+blockquote p { margin: 2px 0; }
+h2, h3 { break-after: avoid; }
+table { break-before: avoid; }
 blockquote strong { color: #0B2A3B; }
 """
 html = src.with_suffix(".print.html")
