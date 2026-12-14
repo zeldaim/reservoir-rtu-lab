@@ -2,10 +2,10 @@
  "id": "S1",
  "name": "임계치 우회 센서 위조 (재생)",
  "passed": true,
- "attack_start": 1796727969.3053486,
- "end": 1796727979.727666,
+ "attack_start": 1797219934.7542005,
+ "end": 1797219948.917686,
  "before": {
-  "level": 73,
+  "level": 67,
   "q_in": 0.0,
   "q_out": 2.4,
   "valve": false,
@@ -16,8 +16,8 @@
  },
  "rtu_local_before": {
   "ok": true,
-  "level": 73,
-  "motor": 26.1,
+  "level": 65,
+  "motor": 25.8,
   "bits": 0,
   "coils": [
    false,
@@ -31,7 +31,7 @@
  },
  "inputs": [
   {
-   "t": 1796727969.5187922,
+   "t": 1797219936.2530978,
    "actor": "rtu (현장 센서 경로 침해 모의)",
    "action": "level_replay",
    "file": "/tmp/rtu_fault"
@@ -39,18 +39,9 @@
  ],
  "rules": [
   {
-   "kind": "PROCESS_MASS_BALANCE",
-   "catalog": "RTU-019",
-   "wazuh": "100118"
-  },
-  {
    "kind": "PROCESS_MODEL_MISMATCH",
    "catalog": "RTU-021",
    "wazuh": "100120"
-  },
-  {
-   "sensor_type": "PROC_BALANCE",
-   "wazuh": "100139"
   },
   {
    "sensor_type": "PROC_MODEL",
@@ -59,45 +50,31 @@
  ],
  "detections": [
   {
-   "t": 1796727971.7611568,
-   "after_s": 2.46,
-   "kind": "PROCESS_MASS_BALANCE",
-   "rule": "RTU-019",
-   "detail": "물질수지 위반: 192.168.10.10 수위 변화 -29cm, 유량으로 계산한 변화 -37cm (차 8cm) - 센서 고장 · 위조 의심"
-  },
-  {
-   "t": 1796727972.3503149,
-   "after_s": 3.04,
+   "t": 1797219940.8024063,
+   "after_s": 6.05,
    "kind": "PROCESS_MODEL_MISMATCH",
    "rule": "RTU-021",
-   "detail": "모델 예측 불일치: 192.168.10.10 측정 변화 -27cm, 펌프 · 밸브로 예측한 변화 -37cm (차 9cm) - 센서 위조 · 고장 의심"
+   "detail": "모델 예측 불일치: 192.168.10.10 측정 변화 -32cm, 펌프 · 밸브로 예측한 변화 -42cm (차 8cm) - 센서 위조 · 고장 의심"
   }
  ],
  "responses": [
   {
-   "t": 1796727971.7622855,
-   "after_s": 2.46,
-   "action": "NOTIFY",
-   "target": "operator",
-   "detail": "물질수지 위반: 192.168.10.10 수위 변화 -29cm, 유량으로 계산한 변화 -37cm (차 8cm) - 센서 고장 · 위조 의심 → 수위 센서 · 유량계 현장 점검 (넘침은 별도 고수위 스위치가 막는다)"
-  },
-  {
-   "t": 1796727972.353757,
-   "after_s": 3.05,
+   "t": 1797219940.8107545,
+   "after_s": 6.06,
    "action": "SAFE_MODE",
    "target": "site",
    "detail": "모델 불일치 → 안전 모드 15분 + 센서 격리 (장치가 이 수위로 펌프를 돌리지 않음, 조작반 확인으로만 해제)"
   },
   {
-   "t": 1796727972.355403,
-   "after_s": 3.05,
+   "t": 1797219940.8135283,
+   "after_s": 6.06,
    "action": "NOTIFY",
    "target": "operator",
-   "detail": "모델 예측 불일치: 192.168.10.10 측정 변화 -27cm, 펌프 · 밸브로 예측한 변화 -37cm (차 9cm) - 센서 위조 · 고장 의심 → 수위 센서 현장 점검 (넘침은 별도 고수위 스위치, 배수 부족은 운전원 판단)"
+   "detail": "모델 예측 불일치: 192.168.10.10 측정 변화 -32cm, 펌프 · 밸브로 예측한 변화 -42cm (차 8cm) - 센서 위조 · 고장 의심 → 수위 센서 현장 점검 (넘침은 별도 고수위 스위치, 배수 부족은 운전원 판단)"
   },
   {
-   "t": 1796727973.7400613,
-   "after_s": 4.43,
+   "t": 1797219942.248115,
+   "after_s": 7.49,
    "action": "SAFE_MODE_OFF",
    "target": "site",
    "detail": "운전원 op 이 안전 모드 해제 (있었음)"
@@ -105,84 +82,79 @@
  ],
  "sensor_log": [
   {
-   "t": 1796727971.7571886,
-   "type": "PROC_BALANCE",
-   "detail": "res=8 exp=-37 act=-29 rtu=192.168.10.10"
-  },
-  {
-   "t": 1796727972.3443644,
+   "t": 1797219940.7734509,
    "type": "PROC_MODEL",
-   "detail": "res=9 pred=-37 act=-27 rtu=192.168.10.10"
+   "detail": "res=8 pred=-42 act=-32 rtu=192.168.10.10"
   }
  ],
  "rtu_reports": [
   {
-   "t": 1796727969.7228749,
+   "t": 1797219936.3578749,
    "type": "FAULT_SIM",
    "detail": "level_replay"
   },
   {
-   "t": 1796727969.9249747,
-   "type": "CONTROL",
-   "detail": "L73 valve shut pump off"
-  },
-  {
-   "t": 1796727972.8098674,
+   "t": 1797219941.0491638,
    "type": "SAFE_MODE",
    "detail": "on: auto + default setpoints"
   },
   {
-   "t": 1796727972.8158767,
+   "t": 1797219941.0745306,
    "type": "SENSOR_SUSPECT",
    "detail": "server: model mismatch"
   },
   {
-   "t": 1796727973.7305663,
+   "t": 1797219941.1681724,
+   "type": "LEVEL_TEL",
+   "detail": "L76 valve shut pump off"
+  },
+  {
+   "t": 1797219941.1748617,
+   "type": "CONTROL",
+   "detail": "L76 valve shut pump off"
+  },
+  {
+   "t": 1797219942.3700378,
    "type": "FAULT_SIM",
    "detail": "cleared"
   },
   {
-   "t": 1796727973.7347445,
-   "type": "LEVEL_JUMP",
-   "detail": "88->69cm 31cm/s"
-  },
-  {
-   "t": 1796727973.810328,
+   "t": 1797219943.0542557,
    "type": "SAFE_MODE",
    "detail": "off"
   },
   {
-   "t": 1796727976.3352942,
+   "t": 1797219945.375911,
    "type": "SUSPECT_CLR",
    "detail": "operator pin ack"
   }
  ],
  "pcap": {
   "file": "docs/data/evidence/S1.pcap",
-  "frames": 197,
-  "bytes": 18020,
-  "sha256": "26fa8ce92d9ae20866e90b3e3136db5edd400f95aa398c75aeb34ad7884f783e",
+  "frames": 227,
+  "bytes": 20811,
+  "sha256": "dab8ff32e8385451e0403c2638cc53988d93e84a8eabbffd8a10b172a098628c",
   "window": [
-   1796727968.305,
-   1796727979.728
+   1797219933.754,
+   1797219948.918
   ]
  },
  "operator": [
   {
-   "t": 1796727973.7340279,
+   "t": 1797219942.2191277,
    "what": "운전원: 센서 경로 복구(위조 해제) → 안전 모드 해제"
   },
   {
-   "t": 1796727976.0831385,
+   "t": 1797219945.2553113,
    "what": "운전원: 현장 조작반 확인 (의심 래치 해제)"
   }
  ],
  "recovery": {
-  "recovered_at": 1796727979.7276428,
-  "after_s": 10.42,
+  "recovered_at": 1797219948.9176714,
+  "after_s": 14.16,
   "spoofed_values_range": [
-   73,
-   85
+   65,
+   75
   ],
   "threshold_or_jump_rule_fired": [],
   "rtu_safe": true,
@@ -190,8 +162,8 @@
   "pump_off_while_isolated": true,
   "latch_cleared_by_panel": true,
   "level_moving_after": [
-   68,
-   66
+   58,
+   56
   ]
  }
 }

@@ -2,12 +2,12 @@
  "id": "S5",
  "name": "통신 지연 (800ms)",
  "passed": true,
- "attack_start": 1796728037.008434,
- "end": 1796728038.557451,
+ "attack_start": 1797220001.2964563,
+ "end": 1797220003.3858998,
  "before": {
-  "level": 165,
+  "level": 62,
   "q_in": 0.0,
-  "q_out": 21.6,
+  "q_out": 13.9,
   "valve": true,
   "pump": false,
   "manual": false,
@@ -16,8 +16,8 @@
  },
  "rtu_local_before": {
   "ok": true,
-  "level": 164,
-  "motor": 44.4,
+  "level": 61,
+  "motor": 33.3,
   "bits": 0,
   "coils": [
    true,
@@ -31,10 +31,10 @@
  },
  "inputs": [
   {
-   "t": 1796728037.215502,
+   "t": 1797220001.5083969,
    "actor": "router (장애 주입)",
    "action": "tc netem delay 800ms",
-   "dev": "eth0"
+   "dev": "eth2"
   }
  ],
  "rules": [
@@ -50,38 +50,49 @@
  ],
  "detections": [
   {
-   "t": 1796728038.2779691,
-   "after_s": 1.27,
+   "t": 1797220003.0965385,
+   "after_s": 1.8,
    "kind": "COMM_DEGRADED",
    "rule": "RTU-018",
-   "detail": "통신 지연: 192.168.10.10 응답 801ms (기준 500ms)"
+   "detail": "통신 지연: 192.168.10.10 응답 800ms (기준 500ms)"
   }
  ],
  "responses": [
   {
-   "t": 1796728038.2811477,
-   "after_s": 1.27,
+   "t": 1797220003.101184,
+   "after_s": 1.8,
    "action": "NOTIFY",
    "target": "operator",
-   "detail": "통신 지연: 192.168.10.10 응답 801ms (기준 500ms) → 운전원 알림 (SCADA 값이 늦거나 멈춤 - RTU 자체 제어는 계속, 현장 확인)"
+   "detail": "통신 지연: 192.168.10.10 응답 800ms (기준 500ms) → 운전원 알림 (SCADA 값이 늦거나 멈춤 - RTU 자체 제어는 계속, 현장 확인)"
   }
  ],
  "sensor_log": [
   {
-   "t": 1796728038.2681835,
+   "t": 1797220003.0738397,
    "type": "MB_RESP_SLOW",
-   "detail": "ms=801 rtu=192.168.10.10"
+   "detail": "ms=800 rtu=192.168.10.10"
   }
  ],
- "rtu_reports": [],
+ "rtu_reports": [
+  {
+   "t": 1797220001.317235,
+   "type": "LEVEL_TEL",
+   "detail": "L60 valve open pump off"
+  },
+  {
+   "t": 1797220001.3292024,
+   "type": "CONTROL",
+   "detail": "L60 valve open pump off"
+  }
+ ],
  "pcap": {
   "file": "docs/data/evidence/S5.pcap",
-  "frames": 45,
-  "bytes": 4195,
-  "sha256": "8b541de5c6277dbd679c9c022c20a94adaba0a1b8eaa36c79cfc6e2de7841800",
+  "frames": 44,
+  "bytes": 4113,
+  "sha256": "4b379c0d1f54598b785bddb660cac329bf8084dd63af3f1ea9ba9029268f8d08",
   "window": [
-   1796728036.008,
-   1796728038.557
+   1797220000.296,
+   1797220003.386
   ]
  },
  "operator": [],

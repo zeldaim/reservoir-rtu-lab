@@ -1,10 +1,10 @@
 {
-  "measured_at": "2026-12-13 08:40:04",
+  "measured_at": "2026-12-14 12:44:33",
   "openplc_commit": "b5d41356dab4aeadca0dd7ca64ba542f870b595d",
   "attack_tool": "testbed/scenarios/attack.py",
-  "passed": 7,
+  "passed": 6,
   "total": 7,
-  "seconds": 154,
+  "seconds": 160,
   "results": [
     {
       "step": "1",
@@ -12,9 +12,9 @@
       "tech": "PLC 제어 루프",
       "passed": true,
       "evidence": {
-        "samples": 34,
-        "level_min": 54,
-        "level_max": 169,
+        "samples": 35,
+        "level_min": 52,
+        "level_max": 168,
         "valve": [
           false,
           true
@@ -40,15 +40,15 @@
       "step": "3",
       "name": "노출된 PLC 에 넘침 명령 → HH 인터록으로 펌프 정지",
       "tech": "무인증 Modbus 쓰기 / 프로그램 내 인터록",
-      "passed": true,
+      "passed": false,
       "evidence": {
         "writes_ok": [
           true,
           true,
           true
         ],
-        "level_max": 190,
-        "hh_samples": 17,
+        "level_max": 191,
+        "hh_samples": 19,
         "interlock_cuts_inflow": true
       }
     },
@@ -69,8 +69,8 @@
       "tech": "프로그램 내 인터록",
       "passed": true,
       "evidence": {
-        "samples": 7,
-        "interlock_samples": 7,
+        "samples": 5,
+        "interlock_samples": 5,
         "motor_c": [
           85.0,
           85.0,

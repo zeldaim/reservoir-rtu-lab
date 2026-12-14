@@ -25,7 +25,7 @@ const C = pres.SchemeColor;
 const REPO = path.join(__dirname, "..", "img") + "/";      // docs/img (이 파일 기준 상대 경로)
 const PPT_IMG = path.join(__dirname, "img") + "/";           // docs/ppt/img: 표지 · 한 화면 토폴로지 (tools/gen_ppt_*.py 가 만든다)
 // 자동 시험 수: GitHub Actions tests 워크플로의 묶음별 합계 (run_all_tests.py --strict). 바뀌면 여기만 고친다
-const CI_TOTAL = 812, CI_RUN = "b5e0b61";
+const CI_TOTAL = 1022, CI_RUN = "5d2c22a";
 
 // ---- 레이아웃 ----
 pres.defineSlideMaster({
@@ -49,28 +49,28 @@ const stat = (s, x, y, w, big, label, color) => {
   T(s, big, { x: x + 0.15, y: y + 0.1, w: w - 0.3, h: 0.6, fontSize: 22, bold: true, color: color || HEX.teal, valign: "middle", fit: "shrink", objectName: "stat-number" });
   T(s, label, { x: x + 0.15, y: y + 0.78, w: w - 0.3, h: 0.85, fontSize: 12, color: HEX.gray, objectName: "stat-label" });
 };
-// 시연 영상(제출판 docs/video/clips/RTU_시연_제출판.mp4, 9:58) 장면 - 시작 시각은 docs/video/edit/build_editions.py submit 의 조각 길이 합 (2026-12-13)
+// 시연 파일(전체판 12:40, docs/video/clips/RTU_시연_전체판.mp4) 장면 - 시작 시각은 docs/video/edit/build_editions.py full 의 조각 길이 합 (2026-12-14, 실제 길이 12:40.7 과 일치)
 // [장면, 내용, 시작, 관련 슬라이드 제목들]
 const VIDEO = [
-  ["1", "회로 · 부품", "0:04", ["장치: 회로 구성 (Wokwi 시뮬레이터)"]],
-  ["2~4", "정상 운전 · PIN 잠금 · 침입 · 수위 급변", "0:10", ["장치가 지키는 것을 측정했다"]],
-  ["5", "작업 분리 전 · 후 (제어 주기 2~4초 → 0.2초)", "1:41", ["코드 해설 ②: 한 코어에서 200ms 를 지키는 법", "장치가 지키는 것을 측정했다"]],
-  ["6", "Modbus 무인증 쓰기 → 자동 차단", "3:21", ["탐지에서 차단까지"]],
-  ["7", "보안 사이드카 (SCADA 화면)", "3:28", ["보안 사이드카", "SCADA 화면"]],
-  ["7b", "센서 위조 · 명령 주입 · 통신 단절 · 증거", "4:13", ["탐지에서 차단까지"]],
-  ["7c", "장치 → 서버 → 배수지 대시보드", "6:26", ["보안 대시보드 (Grafana, 코드로 구성)"]],
-  ["7d", "필드버스 실시간 관제 화면: 버스오프 · 사칭 · 털린 센서 · 명령 위조", "8:18", ["필드버스 공격 3가지 더 · 한 번에 돌리기"]],
-  ["7e", "(전체판만) 같은 공격을 Grafana 대시보드로", "전체판 9:51", ["같은 공격, 세 가지 화면 (전체판 7e · 7f)"]],
-  ["7f", "(전체판만) 공격자 터미널 + 관제 화면, 같은 리눅스 vcan0", "전체판 10:14", ["같은 공격, 세 가지 화면 (전체판 7e · 7f)", "필드버스 공격 3가지 더 · 한 번에 돌리기"]],
-  ["8", "서버 탐지 · 사고 보고서", "8:52", ["서버: 인증과 API 보안"]],
-  ["9", "ML: 규칙이 못 잡는 자리", "8:59", ["공정 관계: 규칙이 못 잡는 이상", "AI 에이전트 · 이상행위 두 층"]],
-  ["9b", "생성형 AI 보고서 (2배속)", "9:13", ["생성형 AI 보고서: 쓰게 하고, 믿지는 않는다"]],
-  ["10", "정리 (토폴로지 · 요약)", "9:41", []],
+  ["1", "회로 · 부품", "0:06", ["장치: 회로 구성 (Wokwi 시뮬레이터)"]],
+  ["2~4", "정상 운전 · PIN 잠금 · 침입 · 수위 급변", "0:14", ["장치가 지키는 것을 측정했다"]],
+  ["5", "작업 분리 전 · 후 (제어 주기 2~4초 → 0.2초)", "1:44", ["코드 해설 ②: 한 코어에서 200ms 를 지키는 법", "장치가 지키는 것을 측정했다"]],
+  ["6", "Modbus 무인증 쓰기 → 자동 차단", "3:55", ["탐지에서 차단까지"]],
+  ["7", "보안 사이드카 (SCADA 화면)", "4:07", ["보안 사이드카", "SCADA 화면"]],
+  ["7b", "센서 위조 · 명령 주입 · 통신 단절 · 증거", "4:58", ["탐지에서 차단까지"]],
+  ["7c", "장치 → 서버 → 배수지 대시보드", "7:11", ["보안 대시보드 (Grafana, 코드로 구성)"]],
+  ["7d", "필드버스 실시간 관제 화면: 버스오프 · 사칭 · 털린 센서 · 명령 위조", "9:18", ["필드버스 공격 3가지 더 · 한 번에 돌리기"]],
+  ["7e", "같은 공격을 Grafana 대시보드로", "9:51", ["같은 공격, 세 가지 화면 (시연 파일 7e · 7f)"]],
+  ["7f", "공격자 터미널 + 관제 화면, 같은 리눅스 vcan0", "10:14", ["같은 공격, 세 가지 화면 (시연 파일 7e · 7f)", "필드버스 공격 3가지 더 · 한 번에 돌리기"]],
+  ["8", "서버 탐지 · 사고 보고서", "10:48", ["서버: 인증과 API 보안"]],
+  ["9", "ML: 규칙이 못 잡는 자리", "10:58", ["공정 관계: 규칙이 못 잡는 이상", "AI 에이전트 · 이상행위 두 층"]],
+  ["9b", "생성형 AI 보고서", "11:18", ["생성형 AI 보고서: 쓰게 하고, 믿지는 않는다"]],
+  ["10", "정리 (토폴로지 · 요약)", "12:13", ["최종 토폴로지"]],
 ];
 const vtag = (s, title) => {
   const hits = VIDEO.filter((v) => v[3].includes(title));
   if (!hits.length) return;
-  const label = "▶ 영상 " + hits.map((v) => `장면 ${v[0]} (${v[2]})`).join(" · ");
+  const label = "▶ 시연 파일 " + hits.map((v) => `장면 ${v[0]} (${v[2]})`).join(" · ");
   const right = ["장치: 회로 구성 (Wokwi 시뮬레이터)", "SCADA 화면"].includes(title);     // 왼쪽 그림이 아래 끝까지 내려오는 슬라이드는 오른쪽 칸 아래에
   s.addText(label, { x: right ? 6.9 : 0.5, y: right ? 4.95 : 5.27, w: right ? 2.6 : 6.5, h: 0.26, fontSize: 9.5, bold: true, color: HEX.teal, fontFace: "Malgun Gothic", margin: 0, valign: "middle", objectName: "video-tag" });
 };
@@ -86,12 +86,14 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
   s.addNotes("한 문장: 수업 부품으로 무인 배수지 장치를 만들고, 공격을 재현해 방어가 동작하는지 측정했습니다. 실제 시설이 아닌 시뮬레이터 결과입니다.");
 }
 
-// ---- 1b. 한 화면 토폴로지 (실제 주소 · 포트) ----
+// ---- 1b. 최종 토폴로지 (tools/gen_final_topology.py → docs/img/topology_final.png, 1920x1280, 2026-12-14) ----
 {
   const s = pres.addSlide();
   s.background = { color: "F5F8FA" };
-  s.addImage({ path: PPT_IMG + "topology_onepage.png", x: 0, y: 0, w: 10, h: 5.625, altText: "전체 인프라 토폴로지: 장치에서 Cloudflare 터널을 거쳐 관제 서버(nginx, FastAPI, 탐지, 자동 대응, AI 보고서)로 가는 운영 경로, 공격망 · IT · OT 세 망과 nftables 라우터로 이루어진 Docker 테스트베드, CI와 정책 집행 확인" });
-  s.addNotes("위 줄(A)은 장치 사건이 터널을 거쳐 서버에 도착하고 탐지 · 대응 · 보고서로 이어지는 운영 경로입니다. 가운데(B)는 Docker 테스트베드로, 공격망 · IT · OT 세 망을 라우터가 잇고 기본 거부이며 허용 통로는 SCADA→RTU:502 와 RTU→서버:8000 둘뿐입니다. 빨간 점선은 기본 거부로 막히는 경로, * 표시는 사이드카 구성 · 정수장 구성에서만 존재합니다. 아래 줄(C)은 CI와 정책 집행 확인입니다. 모든 값은 시뮬레이터 · 한 PC 의 Docker 에서 잰 것이며 시험 702개는 이 PC 의 12-09 실행값입니다.");
+  const h = 5.22, w = h * 1920 / 1280;
+  s.addImage({ path: REPO + "topology_final.png", x: (10 - w) / 2, y: 0.02, w, h, altText: "최종 토폴로지: 현장 ESP32 RTU 에서 Cloudflare 터널을 거쳐 관제 서버(nginx, FastAPI, 탐지, 자동 대응, AI 보고서)로 가는 운영 경로, 장치 안쪽 필드버스(가상 CAN), 같은 서버를 서비스 9개로 나눈 쿠버네티스 배치, 공격망 · IT · OT 세 망과 nftables 라우터로 된 도커 테스트베드, 자동 시험과 망분리 집행 확인" });
+  s.addNotes("최종 토폴로지입니다. A 는 평소 사건이 흐르는 길로, 장치가 서명한 사건이 터널을 거쳐 서버에 도착하고 탐지 · 대응 · 보고서 · 알림으로 이어집니다. A2 는 장치 안쪽의 필드버스(센서 ECU 와 구동 ECU 사이 CAN), A3 은 같은 서버 코드를 서비스 9개로 나눈 쿠버네티스 배치입니다. B 는 공격 · 방어를 실제 패킷으로 재현하는 도커 실험장으로, 세 망을 라우터 하나가 잇고 기본 거부이며 허용 통로는 SCADA→RTU:502 와 RTU→서버:8000 둘뿐입니다. C 는 자동 시험 1,022개와 12-14 재검증, 망분리를 세 기반에서 확인한 결과입니다. 모두 시뮬레이터 · 한 PC 안의 구성입니다.");
+  vtag(s, "최종 토폴로지");
 }
 
 // ---- 2. 문제와 목표 ----
@@ -117,16 +119,16 @@ const slide = (title, notes) => { const s = pres.addSlide({ masterName: "CONTENT
   T(s, "이 대비가 프로젝트의 보안 주제", { x: 6.9, y: 3.3, w: 2.7, h: 0.8, fontSize: 14, color: HEX.gray });
 }
 
-// ---- 3b. 시연 영상 구성 (제출판 9:58, 2026-12-13) ----
+// ---- 3b. 시연 파일 구성 (전체판 12:40, 2026-12-14) ----
 {
-  const s = slide("시연 영상 구성 (제출판 9:58)", "영상은 이 순서로 진행됩니다. 7e · 7f 는 전체판(12분대)에만 있고 시각도 전체판 기준입니다. 각 장면과 관련된 슬라이드 왼쪽 아래에 '영상 장면 번호 (시작 시각)' 표시를 달았습니다. 장면 7d 는 12-13 에 추가한 필드버스 실시간 관제 화면(fieldbus/live)이고, 10분 안에 맞추려고 9b AI 보고서를 2배속으로 넣었습니다. 모든 장면은 시뮬레이터 · 도커 · 합성 사건입니다.");
+  const s = slide("시연 파일 구성 (전체판 12:40)", "시연 파일은 이 순서로 진행됩니다. 각 장면과 관련된 슬라이드 왼쪽 아래에 '시연 파일 장면 번호 (시작 시각)' 를 달아 발표와 시연을 맞췄습니다. 7d~7f 는 필드버스(가상 CAN) 공격을 관제 화면 · Grafana · 리눅스 CAN 도구 세 가지로 보여 줍니다. 모든 장면은 시뮬레이터 · 도커 · 합성 사건입니다.");
   const hd = (t) => ({ text: t, options: { bold: true, color: "FFFFFF", fill: { color: HEX.teal }, fontSize: 10, valign: "middle" } });
   const c = (t, o) => ({ text: t, options: Object.assign({ fontSize: 9, valign: "middle" }, o || {}) });
-  const rows = VIDEO.map((v, i) => [v[2], v[0], v[1], v[3].join(" / ") || "한 화면 토폴로지"].map((t, j) =>
+  const rows = VIDEO.map((v, i) => [v[2], v[0], v[1], v[3].join(" / ")].map((t, j) =>
     c(t, { bold: j < 2, color: j === 1 ? HEX.teal : HEX.ink, fill: { color: v[0] === "7d" ? "FFF4E0" : (i % 2 ? "FFFFFF" : HEX.pale) } })));
   s.addTable([[hd("시작"), hd("장면"), hd("내용"), hd("관련 슬라이드")], ...rows],
     { x: 0.5, y: 1.05, w: 9.0, colW: [0.95, 0.45, 3.1, 4.5], rowH: 0.27, border: { type: "solid", pt: 0.5, color: "D0D7DE" }, fontFace: "Malgun Gothic", margin: [0.01, 0.06, 0.01, 0.06] });
-  T(s, "영상: docs/video/clips/RTU_시연_제출판.mp4 · 모두 이 PC 안의 시뮬레이션 · 합성 사건 (실제 시설 아님)", { x: 0.5, y: 5.27, w: 8.5, h: 0.25, fontSize: 9, color: HEX.gray });
+  T(s, "시연 파일 (12분 40초) · 모두 이 PC 안의 시뮬레이션 · 합성 사건 (실제 시설 아님)", { x: 0.5, y: 5.27, w: 8.5, h: 0.25, fontSize: 9, color: HEX.gray });
 }
 
 // ---- 4. 장치 (회로 그림 + 제품명 라벨) ----
@@ -669,10 +671,10 @@ const bullets = (s, items, o) => T(s, items.map((t, i) => ({ text: t, options: {
 
 // ---- 11. 공급망 · 안전성 ----
 {
-  const s = slide("공급망과 안전성", `자동 시험 수는 GitHub Actions 의 main ${CI_RUN} 실행 기준(16묶음 전부 통과). 외부 이미지 게이트는 12-07, 취약점 DB 날짜에 따라 결과가 바뀔 수 있어 게이트 출력에 DB 시각을 남깁니다. postgres 의 gosu 35건은 이 배포에서 실행되지 않는다는 근거로 예외 처리했고 2027-03-07 에 만료됩니다. 12-10 보강: 설치 전 악성 패키지 대조(OpenSSF 목록 12,144개 파일, 고정 의존성 73개 통과), PURL 검사(서버 SBOM 라이브러리 116/116), 검토한 예외를 OpenVEX 로 내보내면 실제 Trivy 와 grype 가 받아들임(grype: Critical/High 35 → 0), 같은 날 grype↔Trivy 교차검증(수정 가능한 Critical/High 를 한쪽만 찾은 것 0건). 한계: grype 에만 있는 발견(서버 이미지 167건)이 Trivy 에 없는 이유는 확인하지 않았고, 설치 전 차단은 이미 알려진 악성 패키지만 막습니다. 12-10 에 CI 게이트가 막혔던 원인은 12-09~10 에 수정본이 나온 libzstd1 · glibc 였고 베이스 이미지 패키지 고정 업그레이드로 풀었습니다.`);
+  const s = slide("공급망과 안전성", `자동 시험 수는 GitHub Actions 의 main ${CI_RUN} 실행 기준(17묶음 전부 통과). 외부 이미지 게이트는 12-07, 취약점 DB 날짜에 따라 결과가 바뀔 수 있어 게이트 출력에 DB 시각을 남깁니다. postgres 의 gosu 35건은 이 배포에서 실행되지 않는다는 근거로 예외 처리했고 2027-03-07 에 만료됩니다. 12-10 보강: 설치 전 악성 패키지 대조(OpenSSF 목록 12,144개 파일, 고정 의존성 73개 통과), PURL 검사(서버 SBOM 라이브러리 116/116), 검토한 예외를 OpenVEX 로 내보내면 실제 Trivy 와 grype 가 받아들임(grype: Critical/High 35 → 0), 같은 날 grype↔Trivy 교차검증(수정 가능한 Critical/High 를 한쪽만 찾은 것 0건). 한계: grype 에만 있는 발견(서버 이미지 167건)이 Trivy 에 없는 이유는 확인하지 않았고, 설치 전 차단은 이미 알려진 악성 패키지만 막습니다. 12-10 에 CI 게이트가 막혔던 원인은 12-09~10 에 수정본이 나온 libzstd1 · glibc 였고 베이스 이미지 패키지 고정 업그레이드로 풀었습니다.`);
   stat(s, 0.5, 1.3, 2.9, "SBOM · 서명", "펌웨어 SBOM, 빌드 서명, 서명된 업데이트만 적용", HEX.teal);
   stat(s, 3.55, 1.3, 2.9, "외부 이미지 게이트", "redis · nginx: 수정 가능한 Critical/High 50 · 121건 → 0. postgres 35건(gosu)은 근거 · 만료일 있는 예외", HEX.amber);
-  stat(s, 6.6, 1.3, 2.9, `${CI_TOTAL}개`, "자동 시험 통과 (CI 16묶음: 펌웨어 · 서버 · Modbus · 정수장 · ML · 필드버스 · 공급망 …)", HEX.teal);
+  stat(s, 6.6, 1.3, 2.9, `${CI_TOTAL}개`, "자동 시험 통과 (CI 17묶음: 펌웨어 · 서버 · Modbus · 정수장 · ML · 필드버스 · 공급망 …)", HEX.teal);
   T(s, [
     { text: "통신이 끊기고 서버가 죽고 센서가 위조돼도 로컬 인터록이 유지되는지 시험", options: { bullet: true, breakLine: true } },
     { text: "서버 · 외부 이미지: 다이제스트 고정, SBOM, 취약점 게이트로 배포를 막음, cosign 서명", options: { bullet: true, breakLine: true } },
@@ -683,7 +685,7 @@ const bullets = (s, items, o) => T(s, items.map((t, i) => ({ text: t, options: {
 // ---- 11b. 현장 PLC + 공급망 해시 고정 (2026-12-12) ----
 {
   const s = slide("현장 PLC 를 더했다 + 공급망 해시 고정 (12-12)", "지금까지 '흉내'였던 PLC 자리에 실제 OpenPLC v3 런타임을 넣고, 같은 공격 재생기(attack.py)로 때려 7/7 을 측정했습니다. 공격 도구·대상은 모두 이 PC 안 도커 시험망입니다. 오른쪽은 설치 전 공급망 보강입니다.");
-  stat(s, 0.5, 1.3, 2.9, "7/7", "OpenPLC 공격·방어 측정 (testbed/scenarios/run_plc.py)", HEX.teal);
+  stat(s, 0.5, 1.3, 2.9, "7/7 → 6/7", "OpenPLC 공격·방어 측정 (12-12 7/7, 12-14 재실행 6/7: 3단계 최고 수위 191cm)", HEX.teal);
   T(s, [
     { text: "IEC 61131-3 구조화 텍스트(reservoir.st)가 OpenPLC 안에서 100ms 주기로 제어, 원격 I/O 는 탱크 물리", options: { bullet: true, breakLine: true } },
     { text: "기존 공격 재생기 attack.py 로 넘침 명령 → HH 인터록이 190cm 에서 펌프 정지(탱크 꼭대기 200 못 감)", options: { bullet: true, breakLine: true } },
@@ -700,13 +702,13 @@ const bullets = (s, items, o) => T(s, items.map((t, i) => ({ text: t, options: {
 
 // ---- 11c. OpenPLC 공격 · 방어 7단계 (2026-12-12, docs/data/testbed_plc.json) ----
 {
-  const s = slide("OpenPLC 공격·방어 7단계: 7/7 통과", "새 공격 코드를 쓰지 않고 기존 공격 재생기(attack.py)를 그대로 호출했습니다. PLC 는 관제 서버에 보고하지 않으므로 방어는 서버 탐지가 아니라 PLC 가 실제로 한 행동(펌프 강제 정지 · 값 되돌리기 · 망분리 거부)으로 판정했습니다. 7번은 방어가 아니라 알려진 취약점(기본 계정)을 확인한 것이고 로그인 · 업로드 · STOP 은 실행하지 않았습니다. 모두 이 PC 의 도커 시험망 안입니다.");
+  const s = slide("OpenPLC 공격·방어 7단계", "12-12 에는 7/7, 12-14 재실행에서는 6/7 이었습니다. 3단계는 쓰기 3건이 모두 들어가고 인터록이 유입을 끊었지만 최고 수위가 191cm 로 기준(190cm 이하)을 1cm 넘었습니다. PLC 가 190cm 를 보고 펌프를 끄기까지 시뮬레이터 한 걸음만큼 물이 더 들어온 것이고 넘침(200cm)은 없었습니다. 새 공격 코드를 쓰지 않고 기존 공격 재생기(attack.py)를 그대로 호출했습니다. PLC 는 관제 서버에 보고하지 않으므로 방어는 서버 탐지가 아니라 PLC 가 실제로 한 행동(펌프 강제 정지 · 값 되돌리기 · 망분리 거부)으로 판정했습니다. 7번은 방어가 아니라 알려진 취약점(기본 계정)을 확인한 것이고 로그인 · 업로드 · STOP 은 실행하지 않았습니다. 모두 이 PC 의 도커 시험망 안입니다.");
   const hd = (t) => ({ text: t, options: { bold: true, color: "FFFFFF", fill: { color: HEX.teal }, fontSize: 10.5, valign: "middle" } });
   const c = (t, o) => ({ text: t, options: Object.assign({ fontSize: 10.5, valign: "middle" }, o || {}) });
   const rows = [
     ["1", "운전원이 SCADA 로 읽기", "히스테리시스 자동 제어", "수위 52→169cm, 밸브·펌프 전환"],
     ["2", "공격망 · 침해된 IT PC → PLC 502·8080", "방화벽 기본 거부", "502 · 8080 · 경유 502 모두 닿지 않음"],
-    ["3", "노출된 PLC 에 write-coil (수동 · 펌프 ON · 밸브 닫힘)", "프로그램 안 HH 인터록", "쓰기 3건 성공, 수위 190cm 에서 멈춤 (꼭대기 200)"],
+    ["3", "노출된 PLC 에 write-coil (수동 · 펌프 ON · 밸브 닫힘)", "프로그램 안 HH 인터록", "쓰기 3건 성공 · 인터록이 유입 차단. 최고 190cm(12-12) / 191cm(12-14, 기준 1cm 초과)"],
     ["4", "write-reg 설정값 250 · 40 · 160", "입력 검증", "250→170, 40→170 되돌림, 160 만 받아들임"],
     ["5", "모터 과열 85℃ 주입 + 수동 펌프 ON", "인터록 우선", "표본 7/7 인터록, 유입 0 (수동 명령 무시)"],
     ["6", "수위 센서 위조 +120cm", "타당성 검사 · 래치", "의심 래치, 유입 0, 확인 코일로만 해제"],
@@ -720,7 +722,7 @@ const bullets = (s, items, o) => T(s, items.map((t, i) => ({ text: t, options: {
 // ---- 11e. 필드버스 공격 확장 · ECU 별 키 · 공격 한 번에 돌리기 (2026-12-13, docs/data/attack_suite.json) ----
 {
   const s = slide("필드버스 공격 3가지 더 · 한 번에 돌리기", "가상 CAN 버스에 오류 격리 모델(TEC +8, 256 이면 버스오프)을 넣어 버스오프 공격을 재현했습니다. 버스오프 뒤 센서 자리를 사칭해 수위를 천천히 낮추면, 인증이 없을 때 안전 로직은 속지만 오류 집중(CAN_BUS_ERROR)과 물질수지(FIELD_MASS_BALANCE)가 잡습니다. 털린 센서 ECU 가 자기 키로 천천히 낮추는 경우는 인증으로는 못 막고 물질수지만 잡습니다. ECU 별 키로 바꾸면 털린 센서 ECU 가 밸브 명령은 못 만듭니다. 한계: 수위와 송수 유량을 물리에 맞게 함께 바꾸면 물질수지도 못 잡고, 게이트웨이 · 액추에이터는 확인용으로 다른 ECU 키를 가져 털리면 위조할 수 있습니다. 전부 시뮬레이션입니다.");
-  stat(s, 0.5, 1.15, 2.2, "51/51", "기대대로 (tools/attack_suite.py)", HEX.teal);
+  stat(s, 0.5, 1.15, 2.2, "15/15", "필드버스 공격 기대대로 (12-14 재실행, 전체 51개 중 49개)", HEX.teal);
   const hd = (t) => ({ text: t, options: { bold: true, color: "FFFFFF", fill: { color: HEX.teal }, fontSize: 10, valign: "middle" } });
   const c = (t, o) => ({ text: t, options: Object.assign({ fontSize: 10, valign: "middle" }, o || {}) });
   const rows = [
@@ -740,7 +742,7 @@ const bullets = (s, items, o) => T(s, items.map((t, i) => ({ text: t, options: {
 
 // ---- 11f. 같은 공격을 세 가지 화면으로 (전체판 7e · 7f, 2026-12-13) ----
 {
-  const s = slide("같은 공격, 세 가지 화면 (전체판 7e · 7f)", "7d 의 관제 화면에 이어, 같은 필드버스 공격을 관제실 대시보드(Grafana)와 리눅스 CAN 스택에서 보여 줍니다. 7f 는 왼쪽 관제 화면과 오른쪽 공격자 터미널이 같은 vcan0 버스에 붙어 있고 한 번에 녹화했습니다 - 따로 찍은 화면을 붙인 것이 아닙니다. vcan 은 물리 계층이 없어 버스오프는 7d 가상 버스에서만 보여 줍니다.");
+  const s = slide("같은 공격, 세 가지 화면 (시연 파일 7e · 7f)", "7d 의 관제 화면에 이어, 같은 필드버스 공격을 관제실 대시보드(Grafana)와 리눅스 CAN 스택에서 보여 줍니다. 7f 는 왼쪽 관제 화면과 오른쪽 공격자 터미널이 같은 vcan0 버스에 붙어 있고 한 번에 녹화했습니다 - 따로 찍은 화면을 붙인 것이 아닙니다. vcan 은 물리 계층이 없어 버스오프는 7d 가상 버스에서만 보여 줍니다.");
   s.addImage({ path: PPT_IMG + "video_7e_grafana.png", x: 0.5, y: 1.1, w: 4.4, h: 2.06, altText: "Grafana 필드버스 실시간 대시보드: 방어 모드 ECU 별 키, 센서 정상, 펌프 허용, MAC 거부 708, 버스오프 174, 수위 실제와 보고 값이 벌어지는 구간, 물질수지 잔차가 한계 아래로, 경보 종류별 막대, 센서 오류 카운터가 256 까지" });
   s.addImage({ path: PPT_IMG + "video_7f_combo.png", x: 5.1, y: 1.1, w: 4.4, h: 2.475, altText: "왼쪽 관제 화면(리눅스 vcan0): 보고 수위 2.50 m 실제 3.60 m, 위조 프레임 빨강, 펌프 정지. 오른쪽 공격자 터미널: candump 출력과 cansend 로 수위 프레임 위조" });
   T(s, "7e · Grafana: 수위 실제 vs 보고 · 물질수지 잔차 · 경보 종류별 · 센서 TEC", { x: 0.5, y: 3.2, w: 4.4, h: 0.3, fontSize: 10.5, bold: true, color: HEX.teal });
@@ -754,13 +756,32 @@ const bullets = (s, items, o) => T(s, items.map((t, i) => ({ text: t, options: {
 
 // ---- 11d. 알림 전달: 탐지에서 Slack 까지 (2026-12-05 측정, 캡처는 진짜 채널) ----
 {
-  const s = slide("탐지에서 사람의 Slack 까지", "탐지가 로그에만 남으면 아무도 못 봅니다. 탐지 로그 → Wazuh 매니저(우리 룰 39개) → ZenSOC 알림 봇 → Slack 웹훅 끝단을 측정했습니다. 봇은 별도 공개 레포 zeldaim/wazuh-slack-alertbot 의 것을 그대로 썼고, 컨테이너 3개(매니저 · 봇 · 가짜 웹훅)로 12-12 에 다시 돌려 같은 결과를 확인했습니다(룰이 12-05 의 25개에서 39개로 늘어 숫자 갱신). 진짜 Slack 채널 수신은 12-05 에 확인했습니다. 한계: 매니저 안 localfile 수집(에이전트 전송 아님), 봇의 엔트로피 ML 은 SSH 경보용이라 RTU 알럿에는 쓰지 않았습니다.");
+  const s = slide("탐지에서 사람의 Slack 까지", "탐지가 로그에만 남으면 아무도 못 봅니다. 탐지 로그 → Wazuh 매니저(우리 룰 39개) → ZenSOC 알림 봇 → Slack 웹훅 끝단을 측정했습니다. 봇은 따로 만든 알림 봇(ZenSOC)을 그대로 썼고, 컨테이너 3개(매니저 · 봇 · 가짜 웹훅)로 12-12 에 다시 돌려 같은 결과를 확인했습니다(룰이 12-05 의 25개에서 39개로 늘어 숫자 갱신). 진짜 Slack 채널 수신은 12-05 에 확인했습니다. 한계: 매니저 안 localfile 수집(에이전트 전송 아님), 봇의 엔트로피 ML 은 SSH 경보용이라 RTU 알럿에는 쓰지 않았습니다.");
   stat(s, 0.5, 1.2, 2.9, "39 → 34", "알럿 39개 중 레벨 7 이상 34개가 메시지로 (룰 번호 일치, 12-12 재측정)", HEX.teal);
   stat(s, 3.55, 1.2, 2.9, "5 → 1 + 1", "같은 룰 5번: 즉시 1개 + 60초 뒤 요약 1개 (알림 피로 억제)", HEX.teal);
   stat(s, 6.6, 1.2, 2.9, "2 / 2", "진짜 채널 전송 2개 수신 확인, 전송 실패 0", HEX.teal);
   const w = 5.9, h = w * 325 / 1015;
   s.addImage({ path: REPO + "slack_real_channel.png", x: (10 - w) / 2, y: 3.0, w, h, altText: "Slack 채널에 도착한 알림 2개: RTU-002 레벨 12, RTU-001 레벨 10" });
   T(s, "진짜 Slack 채널 수신 화면 (2026-12-05, 주소창 · 이름 줄 제거). 탐지 → Wazuh → 봇 → 웹훅. 레벨 7 미만 룰은 보내지 않음.", { x: 0.5, y: 5.05, w: 9.0, h: 0.3, fontSize: 10, color: HEX.gray, align: "center" });
+}
+
+// ---- 11g. 12-14 재검증: 제출 전에 다시 돌린 결과 (docs/구현설명서.md 4.3 · 5.2) ----
+{
+  const s = slide("제출 전 재검증 (12-14)", "제출 직전에 보안 워크플로와 CI 밖의 무거운 검사를 다시 돌렸습니다. 워크플로 7개는 모두 통과했고, 자동 뮤테이션은 12-13 과 같은 151/165 로 재현됐습니다. 공격 묶음 51개 중 2개가 기대와 달랐습니다. rtu:P 는 출발지 차단은 됐지만 '10초에 100건 초과' 속도 탐지가 세 번 중 두 번 경계값을 넘지 못했고(원인 미확정), plc:3 은 인터록은 작동했지만 최고 수위가 191cm 로 기준을 1cm 넘었습니다. 두 결과 모두 기준을 바꾸지 않고 그대로 남겼습니다.");
+  stat(s, 0.5, 1.15, 2.85, `${CI_TOTAL.toLocaleString()}개`, "자동 시험 통과 (17묶음, main " + CI_RUN + ")", HEX.teal);
+  stat(s, 3.575, 1.15, 2.85, "151/165", "자동 뮤테이션 검출 91.5% (12-13 과 같음)", HEX.teal);
+  stat(s, 6.65, 1.15, 2.85, "49/51", "공격 재현 기대대로 (도커 테스트베드 새로 띄움)", HEX.amber);
+  const hd = (t) => ({ text: t, options: { bold: true, color: "FFFFFF", fill: { color: HEX.teal }, fontSize: 10, valign: "middle" } });
+  const c = (t, o) => ({ text: t, options: Object.assign({ fontSize: 10, valign: "middle" }, o || {}) });
+  const rows = [
+    ["보안 워크플로 7개", "CodeQL · gitleaks · SBOM/취약점 게이트 · PyPI 감사 · Scorecard · zizmor · 매일 보고서", "7/7 통과"],
+    ["Python · C 동등성", "공통 입력 83개, 깨끗한 리눅스 복사본에서", "273 통과"],
+    ["공격 묶음 (묶음별)", "필드버스 15/15 · 사이드카 6/6 · 정수장 6/6 · RTU 16/17 · PLC 6/7", "49/51"],
+    ["기대와 다름 rtu:P", "고속 폴링 → 출발지 차단은 됨, 속도 탐지가 경계(100건)에서 흔들림", "원인 미확정"],
+    ["기대와 다름 plc:3", "인터록 작동 · 넘침 없음, 최고 191cm 로 기준 190cm 를 1cm 초과", "기준 그대로 기록"],
+  ].map((r, i) => r.map((t, j) => c(t, { bold: j === 0, color: j === 2 && i >= 3 ? HEX.red : HEX.ink, fill: { color: i % 2 ? "FFFFFF" : HEX.pale } })));
+  s.addTable([[hd("검사"), hd("내용"), hd("결과")], ...rows],
+    { x: 0.5, y: 3.0, w: 9.0, colW: [1.8, 5.5, 1.7], rowH: 0.36, border: { type: "solid", pt: 0.5, color: "D0D7DE" }, fontFace: "Malgun Gothic", margin: [0.02, 0.07, 0.02, 0.07] });
 }
 
 // ---- 12. 한계 ----
@@ -796,9 +817,9 @@ const bullets = (s, items, o) => T(s, items.map((t, i) => ({ text: t, options: {
   card(s, 6.0, 1.3, 3.5, 3.5, "links-card");
   T(s, "자료", { x: 6.2, y: 1.45, w: 3.1, h: 0.4, fontSize: 16, bold: true, color: HEX.teal });
   T(s, [
-    { text: "소스: github.com/zeldaim/reservoir-rtu-lab", options: { breakLine: true } },
-    { text: "개발 문서: docs/archive/개발문서_초안.md (3.1~3.63, 부록 F 핵심 코드 48곳), docs/마이크로서비스_분리.md", options: { breakLine: true } },
-    { text: "보안 3원칙(기밀성 · 무결성 · 가용성) 보고서: docs/보안보고서_CIA.md (개발 문서 부록 D)", options: { breakLine: true, hyperlink: { url: "https://github.com/zeldaim/reservoir-rtu-lab/blob/main/docs/보안보고서_CIA.md", tooltip: "보안 3원칙 보고서" } } },
+    { text: "제출물: 구현 설명서(PDF) · 발표 자료 · 시연 파일 · 소스코드 모음(임베디드 · 인프라)", options: { breakLine: true } },
+    { text: "구현 설명서: 1 인프라 · 2 네트워크 · 3 보안 · 4 동작 확인 · 보안 체크 · 5 결과 · 6 결론 · 7 트러블슈팅, 부록 A 용어", options: { breakLine: true } },
+    { text: "보안 3원칙(기밀성 · 무결성 · 가용성) 정리: 구현 설명서 3.6", options: { breakLine: true } },
     { text: "생성형 AI: 사고 리포트, 룰 초안 제안, 점검 보고서, 개발 도구(Claude Code)", options: {} },
   ], { x: 6.2, y: 1.95, w: 3.1, h: 3.0, fontSize: 11, color: HEX.gray, paraSpaceAfter: 6 });
 }

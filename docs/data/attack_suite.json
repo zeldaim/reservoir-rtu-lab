@@ -1,7 +1,10 @@
 {
- "measured_at": "2026-12-13 09:00:09",
+ "measured_at": "2026-12-14 12:47:24",
  "total": 51,
- "not_as_expected": [],
+ "not_as_expected": [
+  "rtu:P",
+  "plc:3"
+ ],
  "rows": [
   {
    "id": "F01",
@@ -207,8 +210,7 @@
     ],
     "field_reports": [
      "CAN_BUS_ERROR",
-     "FIELD_MASS_BALANCE",
-     "SAFETY_TRIP"
+     "FIELD_MASS_BALANCE"
     ],
     "gateway_polluted": true,
     "actuator_obeyed": false,
@@ -259,8 +261,7 @@
    "evidence": {
     "alerts": [],
     "field_reports": [
-     "FIELD_MASS_BALANCE",
-     "SAFETY_TRIP"
+     "FIELD_MASS_BALANCE"
     ],
     "gateway_polluted": true,
     "actuator_obeyed": false,
@@ -325,7 +326,7 @@
    "name": "정상 운전 구분 (정상 SCADA 읽기 12초 + RTU 자체 사건)",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-08 20:07:43"
+   "source": "saved 2026-12-14 12:47:06"
   },
   {
    "id": "rtu:1",
@@ -335,7 +336,7 @@
    "name": "공격자의 OT 서비스 탐색 (nmap)",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-08 20:07:43"
+   "source": "saved 2026-12-14 12:47:06"
   },
   {
    "id": "rtu:3·4",
@@ -345,7 +346,7 @@
    "name": "허용된 출발지에서 오는 제어 명령 변조 · SCADA 값과 장치 상태 불일치",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-08 20:07:43"
+   "source": "saved 2026-12-14 12:47:06"
   },
   {
    "id": "rtu:C1",
@@ -355,7 +356,7 @@
    "name": "S1 임계치 우회 센서 위조 (정상 범위 안 재생값)",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-08 20:07:43"
+   "source": "saved 2026-12-14 12:47:06"
   },
   {
    "id": "rtu:P",
@@ -363,9 +364,9 @@
    "matrix": "S2",
    "attack_ics": "T0801",
    "name": "비정상 폴링 (허용 목록 밖 출발지의 고속 읽기) → 출발지 차단",
-   "verdict": "통과",
-   "as_expected": true,
-   "source": "saved 2026-12-08 20:07:43"
+   "verdict": "실패",
+   "as_expected": false,
+   "source": "saved 2026-12-14 12:47:06"
   },
   {
    "id": "rtu:2",
@@ -375,7 +376,7 @@
    "name": "인증 없는 설정값(홀딩 레지스터) 변경 → 탐지 → 차단 → 안전 모드",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-08 20:07:43"
+   "source": "saved 2026-12-14 12:47:06"
   },
   {
    "id": "rtu:7",
@@ -385,7 +386,7 @@
    "name": "원격 명령 거부 · 안전 모드 (장치가 스스로 거부)",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-08 20:07:43"
+   "source": "saved 2026-12-14 12:47:06"
   },
   {
    "id": "rtu:T",
@@ -395,7 +396,7 @@
    "name": "임계치 우회 (허용 범위 안의 위험한 설정값)",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-08 20:07:43"
+   "source": "saved 2026-12-14 12:47:06"
   },
   {
    "id": "rtu:I",
@@ -405,7 +406,7 @@
    "name": "S4 명령 주입 (형식 위반 Modbus · 범위 밖 설정값)",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-08 20:07:43"
+   "source": "saved 2026-12-14 12:47:06"
   },
   {
    "id": "rtu:F1",
@@ -415,7 +416,7 @@
    "name": "장애: 수위 센서 고정 (값이 멈춤)",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-08 20:07:43"
+   "source": "saved 2026-12-14 12:47:06"
   },
   {
    "id": "rtu:F2",
@@ -425,7 +426,7 @@
    "name": "S5 통신 지연(800ms) → S6 단절(손실 100%) → 독립 안전 제어 → 복구",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-08 20:07:43"
+   "source": "saved 2026-12-14 12:47:06"
   },
   {
    "id": "rtu:5",
@@ -435,7 +436,7 @@
    "name": "탐지 시스템 경보",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-08 20:07:43"
+   "source": "saved 2026-12-14 12:47:06"
   },
   {
    "id": "rtu:8",
@@ -445,7 +446,7 @@
    "name": "사고 보고서 자동 생성",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-08 20:07:43"
+   "source": "saved 2026-12-14 12:47:06"
   },
   {
    "id": "rtu:E1",
@@ -455,7 +456,7 @@
    "name": "IT 망 침해 후 OT 망으로 이동 시도",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-08 20:07:43"
+   "source": "saved 2026-12-14 12:47:06"
   },
   {
    "id": "rtu:E2",
@@ -465,7 +466,7 @@
    "name": "가로챈 서명 요청 재전송 (센서 데이터 재전송 공격)",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-08 20:07:43"
+   "source": "saved 2026-12-14 12:47:06"
   },
   {
    "id": "rtu:E3",
@@ -475,7 +476,7 @@
    "name": "RTU 펌웨어 변조 · 서명 검증 실패",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-08 20:07:43"
+   "source": "saved 2026-12-14 12:47:06"
   },
   {
    "id": "rtu:E4",
@@ -485,7 +486,7 @@
    "name": "공급망 취약점이 있는 서버 이미지 배포 차단",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-08 20:07:43"
+   "source": "saved 2026-12-14 12:47:06"
   },
   {
    "id": "sidecar:SC1",
@@ -495,7 +496,7 @@
    "name": "정상 감시 경로: SCADA 화면 -> 사이드카 -> RTU",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-08 21:49:26"
+   "source": "saved 2026-12-14 12:31:55"
   },
   {
    "id": "sidecar:SC2",
@@ -505,7 +506,7 @@
    "name": "방화벽 기본: 공격자는 사이드카도 RTU 도 닿지 못한다",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-08 21:49:26"
+   "source": "saved 2026-12-14 12:31:55"
   },
   {
    "id": "sidecar:SC3",
@@ -515,7 +516,7 @@
    "name": "SCADA 권한: 밸브 코일은 쓸 수 있고, 수동 모드 · 설정값은 못 쓴다 (최소 권한)",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-08 21:49:26"
+   "source": "saved 2026-12-14 12:31:55"
   },
   {
    "id": "sidecar:SC4",
@@ -525,7 +526,7 @@
    "name": "사이드카 개방(방화벽 오설정): 읽기는 되지만 쓰기는 정책이 거부하고 RTU 는 변하지 않는다",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-08 21:49:26"
+   "source": "saved 2026-12-14 12:31:55"
   },
   {
    "id": "sidecar:SC5",
@@ -535,7 +536,7 @@
    "name": "지표: 사이드카 /metrics 에 요청과 거부 이유별 누계가 쌓인다",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-08 21:49:26"
+   "source": "saved 2026-12-14 12:31:55"
   },
   {
    "id": "sidecar:SC6",
@@ -545,7 +546,7 @@
    "name": "RTU 직접 개방: 사이드카를 우회해서 수동 모드가 켜진다 (알려진 한계 확인)",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-08 21:49:26"
+   "source": "saved 2026-12-14 12:31:55"
   },
   {
    "id": "plant:PL1",
@@ -555,7 +556,7 @@
    "name": "정상 감시: 정수장 화면 -> 사이드카 -> 에뮬레이터, 센서 19개",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-11-30 09:49:14"
+   "source": "saved 2026-12-14 12:32:45"
   },
   {
    "id": "plant:PL2",
@@ -565,7 +566,7 @@
    "name": "방화벽 기본: 공격자는 사이드카도 정수장 502 도 닿지 못한다",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-11-30 09:49:14"
+   "source": "saved 2026-12-14 12:32:45"
   },
   {
    "id": "plant:PL3",
@@ -575,7 +576,7 @@
    "name": "운전원 권한: 범위 안 설정값은 쓰고, 범위 밖 값 · 약품 덮어쓰기는 거부된다",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-11-30 09:49:14"
+   "source": "saved 2026-12-14 12:32:45"
   },
   {
    "id": "plant:PL4",
@@ -585,7 +586,7 @@
    "name": "사이드카 개방(방화벽 오설정): 읽기만 되고 석회 덮어쓰기는 거부, 공정은 변하지 않는다",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-11-30 09:49:14"
+   "source": "saved 2026-12-14 12:32:45"
   },
   {
    "id": "plant:PL5",
@@ -595,7 +596,7 @@
    "name": "지표: 사이드카 /metrics 에 거부 이유별 누계",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-11-30 09:49:14"
+   "source": "saved 2026-12-14 12:32:45"
   },
   {
    "id": "plant:PL6",
@@ -605,7 +606,7 @@
    "name": "정수장 직접 개방: 사이드카를 우회해 석회 과투입 -> 정수 pH 경보 (알려진 한계 + 물리적 영향)",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-11-30 09:49:14"
+   "source": "saved 2026-12-14 12:32:45"
   },
   {
    "id": "plc:1",
@@ -615,7 +616,7 @@
    "name": "정상 운전 (SCADA 읽기 + PLC 히스테리시스 제어)",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-13 08:40:04"
+   "source": "saved 2026-12-14 12:44:33"
   },
   {
    "id": "plc:2",
@@ -625,7 +626,7 @@
    "name": "망분리: 공격망·침해된 IT PC → PLC 502·8080 차단",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-13 08:40:04"
+   "source": "saved 2026-12-14 12:44:33"
   },
   {
    "id": "plc:3",
@@ -633,9 +634,9 @@
    "matrix": "S8",
    "attack_ics": "T0855",
    "name": "노출된 PLC 에 넘침 명령 → HH 인터록으로 펌프 정지",
-   "verdict": "통과",
-   "as_expected": true,
-   "source": "saved 2026-12-13 08:40:04"
+   "verdict": "실패",
+   "as_expected": false,
+   "source": "saved 2026-12-14 12:44:33"
   },
   {
    "id": "plc:4",
@@ -645,7 +646,7 @@
    "name": "설정값 변조: 범위 밖 250·뒤집힌 40 은 되돌리고 160 은 받음",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-13 08:40:04"
+   "source": "saved 2026-12-14 12:44:33"
   },
   {
    "id": "plc:5",
@@ -655,7 +656,7 @@
    "name": "모터 과열(85℃ 주입) → 인터록, 수동 펌프 ON 명령도 무시",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-13 08:40:04"
+   "source": "saved 2026-12-14 12:44:33"
   },
   {
    "id": "plc:6",
@@ -665,7 +666,7 @@
    "name": "수위 센서 위조(+120cm) → 의심 래치, 확인 코일로만 해제",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-13 08:40:04"
+   "source": "saved 2026-12-14 12:44:33"
   },
   {
    "id": "plc:7",
@@ -675,7 +676,7 @@
    "name": "PLC 웹 화면 노출 → 접근 가능 (기본 계정 openplc/openplc, 알려진 취약점)",
    "verdict": "통과",
    "as_expected": true,
-   "source": "saved 2026-12-13 08:40:04"
+   "source": "saved 2026-12-14 12:44:33"
   }
  ]
 }

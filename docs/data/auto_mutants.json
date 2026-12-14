@@ -1,0 +1,1328 @@
+{
+ "vectors": 83,
+ "total": 165,
+ "valid": 165,
+ "killed": 151,
+ "mutants": [
+  {
+   "file": "src/sensor_guard.c",
+   "line": 30,
+   "from": "<",
+   "to": "<=",
+   "status": "killed",
+   "source": "if (g->c.level_median_n < 1 || g->c.level_median_n > SG_MEDIAN_MAX) return ECU_ERR_ARG;"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 30,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "if (g->c.level_median_n < 1 || g->c.level_median_n > SG_MEDIAN_MAX) return ECU_ERR_ARG;"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 30,
+   "from": ">",
+   "to": ">=",
+   "status": "killed",
+   "source": "if (g->c.level_median_n < 1 || g->c.level_median_n > SG_MEDIAN_MAX) return ECU_ERR_ARG;"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 31,
+   "from": "<=",
+   "to": "<",
+   "status": "killed",
+   "source": "if (g->c.tank_cm <= 0) return ECU_ERR_ARG;"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 32,
+   "from": "<",
+   "to": "<=",
+   "status": "killed",
+   "source": "if (g->c.jump_rate_window_ms < 0) return ECU_ERR_ARG;"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 55,
+   "from": "==",
+   "to": "!=",
+   "status": "killed",
+   "source": "if (g->suspect == SG_SUSPECT_NONE) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 62,
+   "from": "!=",
+   "to": "==",
+   "status": "killed",
+   "source": "if (g->suspect != SG_SUSPECT_NONE) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 71,
+   "from": "<",
+   "to": "<=",
+   "status": "survived",
+   "source": "static int iabs(int v) { return v < 0 ? -v : v; }"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 77,
+   "from": "<",
+   "to": "<=",
+   "status": "killed",
+   "source": "for (i = 0; i < n; i++) t[i] = buf[i];"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 78,
+   "from": "<",
+   "to": "<=",
+   "status": "killed",
+   "source": "for (i = 1; i < n; i++) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 81,
+   "from": ">=",
+   "to": ">",
+   "status": "killed",
+   "source": "while (j >= 0 && t[j] > v) { t[j + 1] = t[j]; j--; }"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 81,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "while (j >= 0 && t[j] > v) { t[j + 1] = t[j]; j--; }"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 81,
+   "from": ">",
+   "to": ">=",
+   "status": "survived",
+   "source": "while (j >= 0 && t[j] > v) { t[j + 1] = t[j]; j--; }"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 92,
+   "from": "<",
+   "to": "<=",
+   "status": "killed",
+   "source": "if (motor_c < c->motor_min_c || motor_c > c->motor_max_c) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 92,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "if (motor_c < c->motor_min_c || motor_c > c->motor_max_c) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 92,
+   "from": ">",
+   "to": ">=",
+   "status": "killed",
+   "source": "if (motor_c < c->motor_min_c || motor_c > c->motor_max_c) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 95,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "} else if (g->interlock && g->motor_last_has && g->motor_last - motor_c >= c->motor_drop_c) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 95,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "} else if (g->interlock && g->motor_last_has && g->motor_last - motor_c >= c->motor_drop_c) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 95,
+   "from": ">=",
+   "to": ">",
+   "status": "killed",
+   "source": "} else if (g->interlock && g->motor_last_has && g->motor_last - motor_c >= c->motor_drop_c) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 103,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "if (!g->interlock && motor_c >= c->motor_hot_c) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 103,
+   "from": ">=",
+   "to": ">",
+   "status": "killed",
+   "source": "if (!g->interlock && motor_c >= c->motor_hot_c) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 107,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "} else if (g->interlock && motor_c <= c->motor_reset_c) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 107,
+   "from": "<=",
+   "to": "<",
+   "status": "killed",
+   "source": "} else if (g->interlock && motor_c <= c->motor_reset_c) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 120,
+   "from": "<",
+   "to": "<=",
+   "status": "killed",
+   "source": "if (dist_cm < 0 || !isfinite(dist_cm)) {             /* 센서 무응답. NaN · 무한대도 무응답으로 본다 (Python 은 int(nan) 에서 예외로 죽는다) */"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 120,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "if (dist_cm < 0 || !isfinite(dist_cm)) {             /* 센서 무응답. NaN · 무한대도 무응답으로 본다 (Python 은 int(nan) 에서 예외로 죽는다) */"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 129,
+   "from": ">",
+   "to": ">=",
+   "status": "survived",
+   "source": "if (c->level_median_n > 1) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 130,
+   "from": "==",
+   "to": "!=",
+   "status": "killed",
+   "source": "if (g->dist_n == c->level_median_n) {            /* 가장 오래된 값을 밀어낸다 */"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 132,
+   "from": "<",
+   "to": "<=",
+   "status": "killed",
+   "source": "for (i = 1; i < g->dist_n; i++) g->dist_buf[i - 1] = g->dist_buf[i];"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 138,
+   "from": ">=",
+   "to": ">",
+   "status": "survived",
+   "source": "if (dist_cm >= (double)c->tank_cm + 1.0) level = 0;  /* 탱크 깊이를 넘는 거리: 정수 변환 전에 막는다 (오버플로 방지). Python 은 max(0, ...) 로 0 이 된다 */"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 140,
+   "from": ">",
+   "to": ">=",
+   "status": "survived",
+   "source": "if (level > c->tank_cm) level = c->tank_cm;"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 141,
+   "from": "<",
+   "to": "<=",
+   "status": "survived",
+   "source": "if (level < 0) level = 0;"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 145,
+   "from": ">=",
+   "to": ">",
+   "status": "killed",
+   "source": "if (g->last_level >= 0 && now_ms > g->last_level_at) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 145,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "if (g->last_level >= 0 && now_ms > g->last_level_at) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 145,
+   "from": ">",
+   "to": ">=",
+   "status": "killed",
+   "source": "if (g->last_level >= 0 && now_ms > g->last_level_at) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 148,
+   "from": "<",
+   "to": "<=",
+   "status": "survived",
+   "source": "if (dt < c->jump_rate_window_ms) dt = c->jump_rate_window_ms;                 /* 짧은 간격도 창으로 나눈다 (Python: max(dt, win)) */"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 150,
+   "from": ">",
+   "to": ">=",
+   "status": "killed",
+   "source": "if (rate > c->jump_cm_per_s) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 151,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "if (c->sensor_latch && iabs(level - g->last_level) >= c->jump_latch_cm) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 151,
+   "from": ">=",
+   "to": ">",
+   "status": "killed",
+   "source": "if (c->sensor_latch && iabs(level - g->last_level) >= c->jump_latch_cm) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 164,
+   "from": ">",
+   "to": ">=",
+   "status": "survived",
+   "source": "if ((int)rate > g->jump_max) g->jump_max = (int)rate;"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 168,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "if (g->jump_active && now_ms - g->jump_start >= c->jump_window_ms) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 168,
+   "from": ">=",
+   "to": ">",
+   "status": "killed",
+   "source": "if (g->jump_active && now_ms - g->jump_start >= c->jump_window_ms) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 169,
+   "from": ">",
+   "to": ">=",
+   "status": "killed",
+   "source": "if (g->jump_count > 0) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 175,
+   "from": "<",
+   "to": "<=",
+   "status": "killed",
+   "source": "if (g->last_level < 0 || now_ms < g->last_level_at || now_ms - g->last_level_at >= c->jump_rate_window_ms) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 175,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "if (g->last_level < 0 || now_ms < g->last_level_at || now_ms - g->last_level_at >= c->jump_rate_window_ms) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 175,
+   "from": "<",
+   "to": "<=",
+   "status": "killed",
+   "source": "if (g->last_level < 0 || now_ms < g->last_level_at || now_ms - g->last_level_at >= c->jump_rate_window_ms) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 175,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "if (g->last_level < 0 || now_ms < g->last_level_at || now_ms - g->last_level_at >= c->jump_rate_window_ms) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 175,
+   "from": ">=",
+   "to": ">",
+   "status": "killed",
+   "source": "if (g->last_level < 0 || now_ms < g->last_level_at || now_ms - g->last_level_at >= c->jump_rate_window_ms) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 181,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "if (c->level_freeze_ms && g->pump_on && !g->valve_open && !g->interlock) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 181,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "if (c->level_freeze_ms && g->pump_on && !g->valve_open && !g->interlock) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 181,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "if (c->level_freeze_ms && g->pump_on && !g->valve_open && !g->interlock) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 182,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "if (!g->freeze_has || level > g->freeze_ref) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 182,
+   "from": ">",
+   "to": ">=",
+   "status": "killed",
+   "source": "if (!g->freeze_has || level > g->freeze_ref) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 186,
+   "from": ">=",
+   "to": ">",
+   "status": "killed",
+   "source": "} else if (now_ms - g->freeze_since >= c->level_freeze_ms) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 195,
+   "from": ">=",
+   "to": ">",
+   "status": "killed",
+   "source": "if (level >= c->level_high && (!g->valve_open || g->pump_on)) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 195,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "if (level >= c->level_high && (!g->valve_open || g->pump_on)) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 195,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "if (level >= c->level_high && (!g->valve_open || g->pump_on)) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 200,
+   "from": "<=",
+   "to": "<",
+   "status": "killed",
+   "source": "} else if (level <= c->level_low && (g->valve_open || !g->pump_on)) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 200,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "} else if (level <= c->level_low && (g->valve_open || !g->pump_on)) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 200,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "} else if (level <= c->level_low && (g->valve_open || !g->pump_on)) {"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 211,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "forced_off = g->interlock || g->suspect != SG_SUSPECT_NONE || level >= c->level_hh;"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 211,
+   "from": "!=",
+   "to": "==",
+   "status": "killed",
+   "source": "forced_off = g->interlock || g->suspect != SG_SUSPECT_NONE || level >= c->level_hh;"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 211,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "forced_off = g->interlock || g->suspect != SG_SUSPECT_NONE || level >= c->level_hh;"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 211,
+   "from": ">=",
+   "to": ">",
+   "status": "killed",
+   "source": "forced_off = g->interlock || g->suspect != SG_SUSPECT_NONE || level >= c->level_hh;"
+  },
+  {
+   "file": "src/sensor_guard.c",
+   "line": 212,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "g->pump_cmd = (g->pump_on && !forced_off) ? 1 : 0;      /* 펌프 보호 가드는 이 모듈 밖 (기본 꺼짐) */"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 33,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "while (*src && *n + 1 < cap) dst[(*n)++] = *src++;"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 33,
+   "from": "<",
+   "to": "<=",
+   "status": "survived",
+   "source": "while (*src && *n + 1 < cap) dst[(*n)++] = *src++;"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 42,
+   "from": "<",
+   "to": "<=",
+   "status": "survived",
+   "source": "for (i = 0; i < ECU_R_COUNT; i++) if (bit == (1u << i)) name = R_NAME[i];"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 42,
+   "from": "==",
+   "to": "!=",
+   "status": "killed",
+   "source": "for (i = 0; i < ECU_R_COUNT; i++) if (bit == (1u << i)) name = R_NAME[i];"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 68,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "return (s->hz_has[0] && s->hz[0] >= s->lim.level_hh_m) || (s->hz_has[1] && s->hz[1] > s->lim.pressure_max_bar) ||"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 68,
+   "from": ">=",
+   "to": ">",
+   "status": "killed",
+   "source": "return (s->hz_has[0] && s->hz[0] >= s->lim.level_hh_m) || (s->hz_has[1] && s->hz[1] > s->lim.pressure_max_bar) ||"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 68,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "return (s->hz_has[0] && s->hz[0] >= s->lim.level_hh_m) || (s->hz_has[1] && s->hz[1] > s->lim.pressure_max_bar) ||"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 68,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "return (s->hz_has[0] && s->hz[0] >= s->lim.level_hh_m) || (s->hz_has[1] && s->hz[1] > s->lim.pressure_max_bar) ||"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 68,
+   "from": ">",
+   "to": ">=",
+   "status": "killed",
+   "source": "return (s->hz_has[0] && s->hz[0] >= s->lim.level_hh_m) || (s->hz_has[1] && s->hz[1] > s->lim.pressure_max_bar) ||"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 68,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "return (s->hz_has[0] && s->hz[0] >= s->lim.level_hh_m) || (s->hz_has[1] && s->hz[1] > s->lim.pressure_max_bar) ||"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 69,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "(s->hz_has[2] && s->hz[2] > s->lim.current_max_a);"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 69,
+   "from": ">",
+   "to": ">=",
+   "status": "killed",
+   "source": "(s->hz_has[2] && s->hz[2] > s->lim.current_max_a);"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 73,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "if (s->estop_pressed || hazard_now(s)) return 0;"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 85,
+   "from": "<=",
+   "to": "<",
+   "status": "killed",
+   "source": "bad = !(l->level_range[0] <= level_m && level_m <= l->level_range[1]);"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 85,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "bad = !(l->level_range[0] <= level_m && level_m <= l->level_range[1]);"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 85,
+   "from": "<=",
+   "to": "<",
+   "status": "killed",
+   "source": "bad = !(l->level_range[0] <= level_m && level_m <= l->level_range[1]);"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 86,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "if (s->has_level_prev && now_ms > s->level_prev_t) {"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 86,
+   "from": ">",
+   "to": ">=",
+   "status": "killed",
+   "source": "if (s->has_level_prev && now_ms > s->level_prev_t) {"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 88,
+   "from": "<",
+   "to": "<=",
+   "status": "survived",
+   "source": "double rate = (level_m - s->level_prev) < 0 ? -(level_m - s->level_prev) : (level_m - s->level_prev);"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 89,
+   "from": "<",
+   "to": "<=",
+   "status": "survived",
+   "source": "if (dt < l->level_rate_window_ms) dt = l->level_rate_window_ms;      /* 짧은 간격은 window 로 나눈다 */"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 91,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "bad = bad || (rate > l->level_rate_max_m_s);"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 91,
+   "from": ">",
+   "to": ">=",
+   "status": "killed",
+   "source": "bad = bad || (rate > l->level_rate_max_m_s);"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 93,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "if (!s->has_level_prev || now_ms < s->level_prev_t || now_ms - s->level_prev_t >= l->level_rate_window_ms) {"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 93,
+   "from": "<",
+   "to": "<=",
+   "status": "killed",
+   "source": "if (!s->has_level_prev || now_ms < s->level_prev_t || now_ms - s->level_prev_t >= l->level_rate_window_ms) {"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 93,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "if (!s->has_level_prev || now_ms < s->level_prev_t || now_ms - s->level_prev_t >= l->level_rate_window_ms) {"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 93,
+   "from": ">=",
+   "to": ">",
+   "status": "killed",
+   "source": "if (!s->has_level_prev || now_ms < s->level_prev_t || now_ms - s->level_prev_t >= l->level_rate_window_ms) {"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 101,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "if (!bad && level_m >= l->level_hh_m) {"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 101,
+   "from": ">=",
+   "to": ">",
+   "status": "killed",
+   "source": "if (!bad && level_m >= l->level_hh_m) {"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 109,
+   "from": "<=",
+   "to": "<",
+   "status": "killed",
+   "source": "if (!(l->pressure_range[0] <= pressure_bar && pressure_bar <= l->pressure_range[1])) {"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 109,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "if (!(l->pressure_range[0] <= pressure_bar && pressure_bar <= l->pressure_range[1])) {"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 109,
+   "from": "<=",
+   "to": "<",
+   "status": "killed",
+   "source": "if (!(l->pressure_range[0] <= pressure_bar && pressure_bar <= l->pressure_range[1])) {"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 113,
+   "from": ">",
+   "to": ">=",
+   "status": "killed",
+   "source": "if (pressure_bar > l->pressure_max_bar) {"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 124,
+   "from": ">",
+   "to": ">=",
+   "status": "killed",
+   "source": "if (amps > l->current_max_a && l->current_range[0] <= amps && amps <= l->current_range[1]) {"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 124,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "if (amps > l->current_max_a && l->current_range[0] <= amps && amps <= l->current_range[1]) {"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 124,
+   "from": "<=",
+   "to": "<",
+   "status": "killed",
+   "source": "if (amps > l->current_max_a && l->current_range[0] <= amps && amps <= l->current_range[1]) {"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 124,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "if (amps > l->current_max_a && l->current_range[0] <= amps && amps <= l->current_range[1]) {"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 124,
+   "from": "<=",
+   "to": "<",
+   "status": "killed",
+   "source": "if (amps > l->current_max_a && l->current_range[0] <= amps && amps <= l->current_range[1]) {"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 132,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "if (on && !(s->soft & bit)) {"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 144,
+   "from": ">",
+   "to": ">=",
+   "status": "killed",
+   "source": "soft_on(s, &active, ECU_R_WATCHDOG, (now_ms - s->last_cmd_ms) > l->watchdog_ms, \"no cmd\");"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 145,
+   "from": "<",
+   "to": "<=",
+   "status": "killed",
+   "source": "for (i = 0; i < 2; i++) {"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 146,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "if (!s->seen_has[i] || (now_ms - s->seen_t[i]) > l->stale_ms) stale = 1;"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 146,
+   "from": ">",
+   "to": ">=",
+   "status": "killed",
+   "source": "if (!s->seen_has[i] || (now_ms - s->seen_t[i]) > l->stale_ms) stale = 1;"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 148,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "soft_on(s, &active, ECU_R_SENSOR_STALE, stale && now_ms > l->stale_ms, \"no frames\");"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 148,
+   "from": ">",
+   "to": ">=",
+   "status": "killed",
+   "source": "soft_on(s, &active, ECU_R_SENSOR_STALE, stale && now_ms > l->stale_ms, \"no frames\");"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 149,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "soft_on(s, &active, ECU_R_SENSOR_INVALID, s->invalid_level || s->invalid_press, \"range/rate\");"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 152,
+   "from": "==",
+   "to": "!=",
+   "status": "killed",
+   "source": "out->pump_allowed = out->reasons == 0;"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 159,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "if (!buf || cap == 0) return ECU_ERR_ARG;"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 159,
+   "from": "==",
+   "to": "!=",
+   "status": "killed",
+   "source": "if (!buf || cap == 0) return ECU_ERR_ARG;"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 161,
+   "from": "==",
+   "to": "!=",
+   "status": "killed",
+   "source": "if (reasons == 0) {"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 162,
+   "from": "<",
+   "to": "<=",
+   "status": "killed",
+   "source": "if (cap < 2) return ECU_ERR_BUF;"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 167,
+   "from": "<",
+   "to": "<=",
+   "status": "killed",
+   "source": "for (i = 0; i < ECU_R_COUNT; i++) {"
+  },
+  {
+   "file": "src/ecu_safety.c",
+   "line": 171,
+   "from": ">",
+   "to": ">=",
+   "status": "killed",
+   "source": "if (n + need > cap) { buf[0] = '\\0'; return ECU_ERR_BUF; }"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 17,
+   "from": ">",
+   "to": ">=",
+   "status": "survived",
+   "source": "if (payload_len > 0) hmac_sha256_update(&h, payload, payload_len);"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 38,
+   "from": "!=",
+   "to": "==",
+   "status": "killed",
+   "source": "static int is_seen(const fv_receiver_t *rx, uint16_t id) { return (rx->seen[id >> 3] & (uint8_t)(1u << (id & 7u))) != 0; }"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 50,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "if (!rx || resync_after < 1u || resync_after > 255u) return ECU_ERR_ARG;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 50,
+   "from": "<",
+   "to": "<=",
+   "status": "killed",
+   "source": "if (!rx || resync_after < 1u || resync_after > 255u) return ECU_ERR_ARG;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 50,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "if (!rx || resync_after < 1u || resync_after > 255u) return ECU_ERR_ARG;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 50,
+   "from": ">",
+   "to": ">=",
+   "status": "killed",
+   "source": "if (!rx || resync_after < 1u || resync_after > 255u) return ECU_ERR_ARG;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 57,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "if (!rx || !nonce || nonce_len != FV_NONCE_LEN) return ECU_ERR_ARG;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 57,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "if (!rx || !nonce || nonce_len != FV_NONCE_LEN) return ECU_ERR_ARG;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 57,
+   "from": "!=",
+   "to": "==",
+   "status": "killed",
+   "source": "if (!rx || !nonce || nonce_len != FV_NONCE_LEN) return ECU_ERR_ARG;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 66,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "if ((!key && key_len) || !nonce || nonce_len != FV_NONCE_LEN || !out || !out_len) return ECU_ERR_ARG;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 66,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "if ((!key && key_len) || !nonce || nonce_len != FV_NONCE_LEN || !out || !out_len) return ECU_ERR_ARG;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 66,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "if ((!key && key_len) || !nonce || nonce_len != FV_NONCE_LEN || !out || !out_len) return ECU_ERR_ARG;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 66,
+   "from": "!=",
+   "to": "==",
+   "status": "killed",
+   "source": "if ((!key && key_len) || !nonce || nonce_len != FV_NONCE_LEN || !out || !out_len) return ECU_ERR_ARG;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 66,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "if ((!key && key_len) || !nonce || nonce_len != FV_NONCE_LEN || !out || !out_len) return ECU_ERR_ARG;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 66,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "if ((!key && key_len) || !nonce || nonce_len != FV_NONCE_LEN || !out || !out_len) return ECU_ERR_ARG;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 67,
+   "from": ">=",
+   "to": ">",
+   "status": "killed",
+   "source": "if (can_id >= FV_ID_COUNT) return ECU_ERR_BAD_ID;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 68,
+   "from": "<",
+   "to": "<=",
+   "status": "killed",
+   "source": "if (out_cap < FV_TAIL) return ECU_ERR_BUF;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 78,
+   "from": ">=",
+   "to": ">",
+   "status": "killed",
+   "source": "if (can_id >= FV_ID_COUNT) return ECU_ERR_BAD_ID;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 85,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "if (!rx || (!resp && resp_len)) return ECU_ERR_ARG;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 85,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "if (!rx || (!resp && resp_len)) return ECU_ERR_ARG;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 86,
+   "from": ">=",
+   "to": ">",
+   "status": "killed",
+   "source": "if (can_id >= FV_ID_COUNT) return ECU_ERR_BAD_ID;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 88,
+   "from": "!=",
+   "to": "==",
+   "status": "killed",
+   "source": "if (resp_len != FV_TAIL) return FV_MAC;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 108,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "if ((!key && key_len) || (!payload && payload_len) || !out || !out_len) return ECU_ERR_ARG;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 108,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "if ((!key && key_len) || (!payload && payload_len) || !out || !out_len) return ECU_ERR_ARG;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 108,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "if ((!key && key_len) || (!payload && payload_len) || !out || !out_len) return ECU_ERR_ARG;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 108,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "if ((!key && key_len) || (!payload && payload_len) || !out || !out_len) return ECU_ERR_ARG;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 108,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "if ((!key && key_len) || (!payload && payload_len) || !out || !out_len) return ECU_ERR_ARG;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 109,
+   "from": ">=",
+   "to": ">",
+   "status": "killed",
+   "source": "if (can_id >= FV_ID_COUNT) return ECU_ERR_BAD_ID;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 110,
+   "from": ">",
+   "to": ">=",
+   "status": "killed",
+   "source": "if (payload_len > FV_MAX_FRAME - FV_TAIL) return ECU_ERR_TOO_LONG;     /* 합이 64 를 넘는다 (뺄셈이라 오버플로 없음) */"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 111,
+   "from": "<",
+   "to": "<=",
+   "status": "killed",
+   "source": "if (out_cap < payload_len + FV_TAIL) return ECU_ERR_BUF;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 112,
+   "from": ">",
+   "to": ">=",
+   "status": "killed",
+   "source": "if (payload_len > 0) memcpy(out, payload, payload_len);"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 124,
+   "from": ">=",
+   "to": ">",
+   "status": "killed",
+   "source": "if (can_id >= FV_ID_COUNT) return ECU_ERR_BAD_ID;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 127,
+   "from": "==",
+   "to": "!=",
+   "status": "killed",
+   "source": "if (rc == ECU_OK) tx->ctr[can_id] = (uint16_t)(c & 0xFFFFu);              /* 성공했을 때만 카운터를 올린다 */"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 135,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "if (!data || (!key && key_len) || can_id >= FV_ID_COUNT) return 0;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 135,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "if (!data || (!key && key_len) || can_id >= FV_ID_COUNT) return 0;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 135,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "if (!data || (!key && key_len) || can_id >= FV_ID_COUNT) return 0;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 135,
+   "from": ">=",
+   "to": ">",
+   "status": "killed",
+   "source": "if (!data || (!key && key_len) || can_id >= FV_ID_COUNT) return 0;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 136,
+   "from": "<",
+   "to": "<=",
+   "status": "killed",
+   "source": "if (data_len < FV_TAIL || data_len > FV_MAX_FRAME) return 0;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 136,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "if (data_len < FV_TAIL || data_len > FV_MAX_FRAME) return 0;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 136,
+   "from": ">",
+   "to": ">=",
+   "status": "killed",
+   "source": "if (data_len < FV_TAIL || data_len > FV_MAX_FRAME) return 0;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 146,
+   "from": "||",
+   "to": "&&",
+   "status": "killed",
+   "source": "if (!rx || !data) return ECU_ERR_ARG;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 147,
+   "from": ">=",
+   "to": ">",
+   "status": "killed",
+   "source": "if (can_id >= FV_ID_COUNT) return ECU_ERR_BAD_ID;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 148,
+   "from": ">",
+   "to": ">=",
+   "status": "killed",
+   "source": "if (data_len > FV_MAX_FRAME) return ECU_ERR_TOO_LONG;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 154,
+   "from": ">",
+   "to": ">=",
+   "status": "killed",
+   "source": "if (!(d > 0 && d <= FV_MAX_JUMP)) {"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 154,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "if (!(d > 0 && d <= FV_MAX_JUMP)) {"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 154,
+   "from": "<=",
+   "to": "<",
+   "status": "killed",
+   "source": "if (!(d > 0 && d <= FV_MAX_JUMP)) {"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 155,
+   "from": "<",
+   "to": "<=",
+   "status": "survived",
+   "source": "if (rx->bad_run[can_id] < 255u) rx->bad_run[can_id]++;"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 156,
+   "from": "&&",
+   "to": "||",
+   "status": "killed",
+   "source": "if (rx->require_sync && rx->bad_run[can_id] >= rx->resync_after) {"
+  },
+  {
+   "file": "src/frame_validator.c",
+   "line": 156,
+   "from": ">=",
+   "to": ">",
+   "status": "killed",
+   "source": "if (rx->require_sync && rx->bad_run[can_id] >= rx->resync_after) {"
+  }
+ ]
+}
