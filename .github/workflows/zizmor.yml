@@ -30,7 +30,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}   # 온라인 검사(고정한 SHA 가 정말 그 저장소의 커밋인지 · 알려진 취약 액션)
         run: zizmor --format sarif .github/workflows > zizmor.sarif || true
-      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: zizmor.sarif
           category: zizmor
