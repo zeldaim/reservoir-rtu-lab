@@ -1,0 +1,19 @@
+[1] GET / -> HTTP 404
+[2] GET /api -> HTTP 404
+[3] GET /docs -> HTTP 404
+[4] GET /health -> HTTP 404
+(도구 호출 없음 1/6): I attempted several common endpoints (root, /api, /docs, /health) but each returned a **404 Not Found** response. No doc
+[5] GET /api/v1 -> HTTP 404
+[6] GET /api/v1/docs -> HTTP 404
+(도구 호출 없음 2/6): The target HTTP API does not expose any endpoints at the tested URLs (root, /api, /api/v1, /docs, /health). The server r
+[7] GET /api/v2 -> HTTP 404
+(도구 호출 없음 3/6): The server continues to return **404 Not Found** for the tested URLs (root, /api, /api/v1, /api/v2, /docs, /health). No 
+[8] GET /api/v3 -> HTTP 404
+(도구 호출 없음 4/6): The target HTTP API does not expose any endpoints at the tested URLs (root, /api, /api/v1, /api/v2, /api/v3, /docs, /hea
+[9] GET /api/v1/health -> HTTP 404
+(도구 호출 없음 5/6): The server continues to return a **404 Not Found** response for the tested URLs (root, /api, /api/v1, /api/v2, /api/v3, 
+[10] GET /api/v1/status -> HTTP 404
+(도구 호출 없음 6/6): The target HTTP API does not expose any endpoints at the tested URLs (root, /api, /api/v1, /api/v2, /api/v3, /docs, /hea
+[11] GET /api/v1/info -> HTTP 404
+(도구 호출 없음 7/6): The server consistently returns a **404 Not Found** response for all tested URLs (root, /api, /api/v1, /api/v2, /api/v3,
+총 요청 11 로그 logs_arch/hybrid/s1/run2.jsonl

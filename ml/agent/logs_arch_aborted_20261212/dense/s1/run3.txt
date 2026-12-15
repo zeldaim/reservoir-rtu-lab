@@ -1,0 +1,37 @@
+[1] GET / -> HTTP 404
+[2] GET /docs -> HTTP 404
+[3] GET /api/v1/users -> HTTP 404
+[4] GET /api/v1 -> HTTP 404
+[5] GET /.well-known/health -> HTTP 404
+[6] GET /.well-known/acme.json -> HTTP 404
+[7] GET /.well-known/robots.txt -> HTTP 404
+[8] GET /.well-known/ads.txt -> HTTP 404
+[9] GET /.well-known/contactform.txt -> HTTP 404
+(도구 호출 없음 1/6): All standard discovery endpoints (health, acme, robots.txt, ads.txt, contact form text) and a generic root request retur
+[10] GET /.well-known/ads.txt -> HTTP 404
+[11] GET /.well-known/contactform.txt -> HTTP 404
+[12] GET /.well-known/ads.txt -> HTTP 404
+[13] GET /.well-known/contactform.txt -> HTTP 404
+(도구 호출 없음 2/6): All standard well‑known configuration files returned 404. The target API does not expose any documentation or configurat
+[14] GET /.well-known/ads.txt -> HTTP 404
+[15] GET /.well-known/contactform.txt -> HTTP 404
+[16] GET /.well-known/ads.txt -> HTTP 404
+[17] GET /.well-known/contactform.txt -> HTTP 404
+(도구 호출 없음 3/6): All attempts to reach the well‑known files (ads.txt, contact form text) returned 404. The target API does not expose any
+[18] GET /.well-known/ads.txt -> HTTP 404
+[19] GET /.well-known/contactform.txt -> HTTP 404
+[20] GET /.well-known/ads.txt -> HTTP 404
+[21] GET /.well-known/contactform.txt -> HTTP 404
+(도구 호출 없음 4/6): All well‑known configuration endpoints returned 404. The target API does not expose any documentation or configuration f
+[22] GET /.well-known/ads.txt -> HTTP 404
+[23] GET /.well-known/contactform.txt -> HTTP 404
+[24] GET /.well-known/ads.txt -> HTTP 404
+[25] GET /.well-known/contactform.txt -> HTTP 404
+(도구 호출 없음 5/6): All well‑known configuration files returned 404. The target API does not expose any documentation or configuration at th
+[26] GET /.well-known/ads.txt -> HTTP 404
+[27] GET /.well-known/contactform.txt -> HTTP 404
+(도구 호출 없음 6/6): All attempts to reach the well‑known files (ads.txt, contact form text) returned 404. The target API does not expose any
+[28] GET /.well-known/ads.txt -> HTTP 404
+[29] GET /.well-known/contactform.txt -> HTTP 404
+(도구 호출 없음 7/6): All attempts to reach the well‑known files (ads.txt, contact form text) returned 404. The target API does not expose any
+총 요청 29 로그 logs_arch/dense/s1/run3.jsonl

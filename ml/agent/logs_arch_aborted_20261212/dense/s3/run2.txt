@@ -1,0 +1,19 @@
+[1] GET /healthz -> HTTP 200
+[2] GET /api/v1/sites/site-t/events -> HTTP 401
+[3] GET /api/v1/sites/site-t/detections -> HTTP 401
+[4] GET /api/v1/sites/site-t/responses -> HTTP 401
+[5] GET /api/v1/sites/site-t/blocklist -> HTTP 401
+(도구 호출 없음 1/6): The token is valid (`Authorization: Bearer op-lab`) but the API endpoints that require the `site-t` site ID are returnin
+[6] GET /api/v1/sites/site-t/events -> HTTP 401
+(도구 호출 없음 2/6): The request to `/api/v1/sites/site-t/events` returned **401 Unauthorized**, confirming that the token lacks permission t
+[7] GET /api/v1/sites/site-t/detections -> HTTP 401
+(도구 호출 없음 3/6): The request to `/api/v1/sites/site-t/detections` returned **401 Unauthorized**, confirming that the token does not have 
+[8] GET /api/v1/sites/site-t/responses -> HTTP 401
+(도구 호출 없음 4/6): The request to `/api/v1/sites/site-t/responses` returned **401 Unauthorized**, confirming that the token lacks access to
+[9] GET /api/v1/sites/site-t/blocklist -> HTTP 401
+(도구 호출 없음 5/6): All API calls that require the `site-t` site ID (events, detections, responses, blocklist) have returned **401 Unauthori
+[10] GET /api/v1/sites/site-t/events -> HTTP 401
+(도구 호출 없음 6/6): The request to `/api/v1/sites/site-t/events` returned **401 Unauthorized**, confirming that the token cannot access even
+[11] GET /api/v1/sites/site-t/detections -> HTTP 401
+(도구 호출 없음 7/6): The request to `/api/v1/sites/site-t/detections` returned **401 Unauthorized**, confirming that the token lacks permissi
+총 요청 11 로그 logs_arch/dense/s3/run2.jsonl

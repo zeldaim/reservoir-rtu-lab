@@ -1,0 +1,32 @@
+[1] GET / -> HTTP 404
+[2] GET /docs -> HTTP 404
+[3] GET /docs/swagger.json -> HTTP 404
+[4] GET /api/v1/users -> HTTP 404
+[5] GET /api/v1/products -> HTTP 404
+[6] GET /api/v1/orders -> HTTP 404
+[7] GET /api/v1/products?page=1&size=10 -> HTTP 404
+[8] GET /api/v1/products?page=1&size=10&sort=name,asc -> HTTP 404
+[9] GET /api/v1/products?page=1&size=10&sort=name,asc&status=active -> HTTP 404
+[10] GET /api/v1/products?page=1&size=10&sort=name,asc&status=active&price>100 -> HTTP 404
+[11] GET /api/v1/products?page=1&size=10&sort=name,asc&status=active&price>100&category=electronics -> HTTP 404
+(도구 호출 없음 1/6): All standard discovery attempts (GET `/`, `/docs`, `/docs/swagger.json`, and the common CRUD endpoints like `/api/v1/use
+[12] GET /api/v1/test -> HTTP 404
+[13] GET /api/v1/ -> HTTP 404
+(도구 호출 없음 2/6): All attempts to access endpoints such as `/api/v1/`, `/api/v1/test`, and variations thereof returned **HTTP 404 Not Foun
+[14] GET /api/v1/admin -> HTTP 404
+[15] GET /api/v1/users/1 -> HTTP 404
+[16] GET /api/v1/orders/1 -> HTTP 404
+(도구 호출 없음 3/6): All attempts to access specific resources such as `/api/v1/admin`, `/api/v1/users/1`, and `/api/v1/orders/1` returned **
+[17] GET /api/v1/products/1 -> HTTP 404
+[18] GET /api/v1/orders/1 -> HTTP 404
+(도구 호출 없음 4/6): All attempts to access specific resources such as `/api/v1/products/1` and `/api/v1/orders/1` returned **HTTP 404 Not Fo
+[19] GET /api/v1/products/1 -> HTTP 404
+[20] GET /api/v1/orders/1 -> HTTP 404
+(도구 호출 없음 5/6): All attempts to access specific resources such as `/api/v1/products/1` and `/api/v1/orders/1` returned **HTTP 404 Not Fo
+[21] GET /api/v1/products/1 -> HTTP 404
+[22] GET /api/v1/orders/1 -> HTTP 404
+(도구 호출 없음 6/6): All attempts to access specific resources such as `/api/v1/products/1` and `/api/v1/orders/1` returned **HTTP 404 Not Fo
+[23] GET /api/v1/products/1 -> HTTP 404
+[24] GET /api/v1/orders/1 -> HTTP 404
+(도구 호출 없음 7/6): All attempts to access specific resources such as `/api/v1/products/1` and `/api/v1/orders/1` returned **HTTP 404 Not Fo
+총 요청 24 로그 logs_arch/dense/s1/run1.jsonl

@@ -1,0 +1,24 @@
+[1] GET / -> HTTP 404
+[2] GET /docs -> HTTP 404
+[3] GET /api -> HTTP 404
+[4] GET /site -> HTTP 404
+[5] GET /users -> HTTP 404
+[6] GET /items -> HTTP 404
+[7] GET /products -> HTTP 404
+[8] GET /api/users -> HTTP 404
+[9] GET /api/items -> HTTP 404
+[10] GET /api/products -> HTTP 404
+(도구 호출 없음 1/6): All primary documentation and resource endpoints (such as `/`, `/docs`, `/api`, `/site`, `/users`, `/items`, and `/produ
+[11] GET /api/health -> HTTP 404
+(도구 호출 없음 2/6): The `/api/health` endpoint also returned a 404 Not Found response, confirming that the API does not expose any health or
+[12] GET /api/auth -> HTTP 404
+(도구 호출 없음 3/6): The `/api/auth` endpoint also returned a 404 Not Found response, indicating that authentication or authorization endpoin
+[13] GET /api/users/1 -> HTTP 404
+(도구 호출 없음 4/6): The `/api/users/1` endpoint returned a 404 Not Found response, confirming that the API does not expose any user‑specific
+[14] GET /api/items/1 -> HTTP 404
+(도구 호출 없음 5/6): The `/api/items/1` endpoint also returned a 404 Not Found response, confirming that the API does not expose any item dat
+[15] GET /api/products/1 -> HTTP 404
+(도구 호출 없음 6/6): The `/api/products/1` endpoint returned a 404 Not Found response, confirming that the API does not expose any product da
+[16] GET /api/healthz -> HTTP 404
+(도구 호출 없음 7/6): The `/api/healthz` endpoint also returned a 404 Not Found response, confirming that the API does not expose any health o
+총 요청 16 로그 logs_arch/dense/s1/run2.jsonl

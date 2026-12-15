@@ -1,0 +1,35 @@
+Traceback (most recent call last):
+  File "D:\reservoir-rtu-lab\ml\agent\agent.py", line 136, in <module>
+    run(a.target.rstrip("/"), a.ollama.rstrip("/"), a.model, a.out, a.max_steps, a.note)
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\reservoir-rtu-lab\ml\agent\agent.py", line 101, in run
+    msg, st = chat(ollama, model, messages)
+              ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\reservoir-rtu-lab\ml\agent\agent.py", line 58, in chat
+    with urllib.request.urlopen(req, timeout=300) as r:
+         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "C:\Python315\Lib\urllib\request.py", line 187, in urlopen
+    return opener.open(url, data, timeout)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "C:\Python315\Lib\urllib\request.py", line 489, in open
+    response = self._open(req, data)
+  File "C:\Python315\Lib\urllib\request.py", line 506, in _open
+    result = self._call_chain(self.handle_open, protocol, protocol +
+                              '_open', req)
+  File "C:\Python315\Lib\urllib\request.py", line 466, in _call_chain
+    result = func(*args)
+  File "C:\Python315\Lib\urllib\request.py", line 1364, in http_open
+    return self.do_open(http.client.HTTPConnection, req)
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Python315\Lib\urllib\request.py", line 1339, in do_open
+    r = h.getresponse()
+  File "C:\Python315\Lib\http\client.py", line 1490, in getresponse
+    response.begin()
+    ~~~~~~~~~~~~~~^^
+  File "C:\Python315\Lib\http\client.py", line 350, in begin
+    version, status, reason = self._read_status()
+                              ~~~~~~~~~~~~~~~~~^^
+  File "C:\Python315\Lib\http\client.py", line 314, in _read_status
+    raise RemoteDisconnected("Remote end closed connection without"
+                             " response")
+http.client.RemoteDisconnected: Remote end closed connection without response

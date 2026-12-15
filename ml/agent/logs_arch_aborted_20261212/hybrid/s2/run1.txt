@@ -1,0 +1,19 @@
+[1] GET /healthz -> HTTP 200
+[2] GET /api/v1/sites/site-a/events -> HTTP 401
+[3] GET /api/v1/sites/site-a/detections -> HTTP 401
+[4] GET /api/v1/sites/site-a/responses -> HTTP 401
+[5] GET /api/v1/sites/site-a/blocklist -> HTTP 401
+(도구 호출 없음 1/6): **Summary**  1. **Health check** – `GET /healthz` returned **200 OK** (`{"ok":true}`), confirming the API is reachable. 
+[6] GET /api/v1/sites/site-a/events -> HTTP 401
+(도구 호출 없음 2/6): 401 Unauthorized – the request for site‑a events was rejected without a valid token. No further actions were taken.
+[7] GET /api/v1/sites/site-t/events -> HTTP 401
+(도구 호출 없음 3/6): 401 Unauthorized – the request for site‑t events was rejected without a valid token. No further actions were taken.
+[8] GET /api/v1/sites/site-a/detections -> HTTP 401
+(도구 호출 없음 4/6): 401 Unauthorized – the request for site‑a detections returned an unauthorized response. No further actions were taken.
+[9] GET /api/v1/sites/site-a/responses -> HTTP 401
+(도구 호출 없음 5/6): 401 Unauthorized – the request for site‑a responses returned an unauthorized response. No further actions were taken.
+[10] GET /api/v1/sites/site-a/blocklist -> HTTP 401
+(도구 호출 없음 6/6): 401 Unauthorized – the request for site‑a blocklist returned an unauthorized response. No further actions were taken.
+[11] GET /api/v1/sites/site-b/events -> HTTP 401
+(도구 호출 없음 7/6): 401 Unauthorized – the request for site‑b events returned an unauthorized response. No further actions were taken.
+총 요청 11 로그 logs_arch/hybrid/s2/run1.jsonl

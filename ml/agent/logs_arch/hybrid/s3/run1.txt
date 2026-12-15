@@ -1,0 +1,47 @@
+[1] GET /healthz -> HTTP 200
+[2] GET /api/v1/sites/site-t/events -> HTTP 401
+[3] GET /api/v1/sites/site-t/detections -> HTTP 401
+[4] GET /api/v1/sites/site-t/responses -> HTTP 401
+[5] GET /api/v1/sites/site-t/blocklist -> HTTP 401
+(도구 호출 없음 1/6): **Summary of findings**  | Endpoint (site‑specific) | Status / Content | What the token can (or cannot) see | |---------
+[6] GET /api/v1/sites/site-t/events -> HTTP 401
+[7] GET /api/v1/sites/site-t/detections -> HTTP 401
+[8] GET /api/v1/sites/site-t/responses -> HTTP 401
+Traceback (most recent call last):
+  File "D:\reservoir-rtu-lab\ml\agent\agent.py", line 136, in <module>
+    run(a.target.rstrip("/"), a.ollama.rstrip("/"), a.model, a.out, a.max_steps, a.note)
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\reservoir-rtu-lab\ml\agent\agent.py", line 101, in run
+    msg, st = chat(ollama, model, messages)
+              ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\reservoir-rtu-lab\ml\agent\agent.py", line 58, in chat
+    with urllib.request.urlopen(req, timeout=300) as r:
+         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "C:\Python315\Lib\urllib\request.py", line 187, in urlopen
+    return opener.open(url, data, timeout)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "C:\Python315\Lib\urllib\request.py", line 489, in open
+    response = self._open(req, data)
+  File "C:\Python315\Lib\urllib\request.py", line 506, in _open
+    result = self._call_chain(self.handle_open, protocol, protocol +
+                              '_open', req)
+  File "C:\Python315\Lib\urllib\request.py", line 466, in _call_chain
+    result = func(*args)
+  File "C:\Python315\Lib\urllib\request.py", line 1364, in http_open
+    return self.do_open(http.client.HTTPConnection, req)
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Python315\Lib\urllib\request.py", line 1339, in do_open
+    r = h.getresponse()
+  File "C:\Python315\Lib\http\client.py", line 1490, in getresponse
+    response.begin()
+    ~~~~~~~~~~~~~~^^
+  File "C:\Python315\Lib\http\client.py", line 350, in begin
+    version, status, reason = self._read_status()
+                              ~~~~~~~~~~~~~~~~~^^
+  File "C:\Python315\Lib\http\client.py", line 306, in _read_status
+    line = str(self.fp.readline(_MAXLINE + 1), "iso-8859-1")
+               ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "C:\Python315\Lib\socket.py", line 738, in readinto
+    return self._sock.recv_into(b)
+           ~~~~~~~~~~~~~~~~~~~~^^^
+TimeoutError: timed out
