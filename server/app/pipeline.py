@@ -16,7 +16,8 @@ log = logging.getLogger("rtu")
 # 서버 탐지도 사건처럼 보고서에 넘긴다 — 규칙 · AI 보고서가 함께 판단 (장치 사건과 구분되게 SRV_ 접두어)
 SRV_TYPE = {"POWER_MISMATCH": "SRV_POWER", "MODBUS_UNAUTH_WRITE": "SRV_MODBUS", "MODBUS_RECON": "SRV_MODBUS",
             "MODBUS_FLOOD": "SRV_MODBUS", "HONEYPOT_HIT": "SRV_HONEY", "SLOW_BRUTEFORCE": "SRV_BRUTE",
-            "PORT_SCAN": "SRV_NET", "LATERAL_MOVE": "SRV_NET", "MODBUS_OFFHOURS": "SRV_OFFHOURS"}
+            "PORT_SCAN": "SRV_NET", "LATERAL_MOVE": "SRV_NET", "MODBUS_OFFHOURS": "SRV_OFFHOURS",
+            "AGENT_FAST_RETRY": "SRV_AGENT", "CREDENTIAL_SPRAY": "SRV_AGENT", "NEW_CREDENTIAL_FAST_USE": "SRV_AGENT", "MACHINE_TEMPO": "SRV_AGENT"}
 
 
 def clean(v) -> str:

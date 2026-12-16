@@ -28,7 +28,7 @@ from fastapi.routing import APIRoute
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import pipeline, respond
+from . import agent_tempo, pipeline, respond
 from . import mtls
 from .pipeline import clean
 from .bus import RedisBus
@@ -41,6 +41,8 @@ from .store_pg import PgStore
 log = logging.getLogger("rtu")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
+AGENT_FAIL_STATUSES = {401, 403, 404, 409, 429}   # 에이전트 속도 탐지에서 '실패'로 세는 응답 (인증 · 권한 · 없는 경로 · 재전송 · 속도 제한)
+SITE_IN_PATH = re.compile(r"/sites/([^/]+)/")
 MAX_BODY = 8 * 1024          # 장치 한 번 전송 최대 (사건 수십 건) — 큰 본문으로 서버 괴롭히기 차단
 MAX_EVENTS = 50
 
@@ -118,6 +120,30 @@ def create_app(store: StoreAPI | None = None, devices: dict | None = None, opera
                 app.state.bus.publish("detections", {"site_id": site_id, "det": det, "ts": time.time()})
             else:
                 pipeline.respond_to(app.state.store, site_id, det, time.time())
+
+    # 에이전트 속도 탐지 (agent_tempo.py, 12-16): 모든 요청의 출발지 · 성공 여부 · 토큰 지문을 보고, 경로의 사이트가 알려진 사이트면
+    # 그 사이트 탐지로 남기고 대응(출발지 차단 + 알림)한다. 사이트가 없는 경로의 탐지는 로그에만 남긴다(저장소를 부풀리지 않게).
+    app.state.tempo = agent_tempo.AgentTempo()
+    known_sites = {d.site_id for d in app.state.devices.values()} | {s for o in app.state.operators.values() for s in o.get("sites", [])}
+
+    @app.middleware("http")
+    async def agent_tempo_mw(request: Request, call_next):
+        resp = await call_next(request)
+        if request.url.path == "/healthz":
+            return resp
+        ip = request.headers.get("x-client-ip") or (request.client.host if request.client else "unknown")
+        dets = app.state.tempo.observe(ip, time.time(), resp.status_code not in AGENT_FAIL_STATUSES,
+                                       agent_tempo.token_fp(request.headers.get("authorization")))
+        m = SITE_IN_PATH.search(request.url.path)
+        site = m.group(1) if m and m.group(1) in known_sites else None
+        for det in dets:
+            log.warning("agent-tempo %s site=%s %s", det["kind"], clean(site or "-"), clean(det["detail"]))
+            if site and app.state.store.add_detection(site, det, dedupe_s=300):
+                if app.state.bus is not None:
+                    app.state.bus.publish("detections", {"site_id": site, "det": det, "ts": time.time()})
+                else:
+                    pipeline.respond_to(app.state.store, site, det, time.time())
+        return resp
 
     def operator_for(request: Request, site_id: str) -> dict:
         auth = request.headers.get("authorization", "")

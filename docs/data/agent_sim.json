@@ -1,0 +1,39 @@
+{
+  "runs": 20,
+  "kinds": [
+    "AGENT_FAST_RETRY",
+    "CREDENTIAL_SPRAY",
+    "NEW_CREDENTIAL_FAST_USE",
+    "MACHINE_TEMPO"
+  ],
+  "actors": {
+    "human_typo": {
+      "any": 0.0,
+      "AGENT_FAST_RETRY": 0.0,
+      "CREDENTIAL_SPRAY": 0.0,
+      "NEW_CREDENTIAL_FAST_USE": 0.0,
+      "MACHINE_TEMPO": 0.0
+    },
+    "device": {
+      "any": 0.0,
+      "AGENT_FAST_RETRY": 0.0,
+      "CREDENTIAL_SPRAY": 0.0,
+      "NEW_CREDENTIAL_FAST_USE": 0.0,
+      "MACHINE_TEMPO": 0.0
+    },
+    "agent_fast": {
+      "any": 1.0,
+      "AGENT_FAST_RETRY": 1.0,
+      "CREDENTIAL_SPRAY": 1.0,
+      "NEW_CREDENTIAL_FAST_USE": 1.0,
+      "MACHINE_TEMPO": 0.0
+    },
+    "agent_throttled": {
+      "any": 1.0,
+      "AGENT_FAST_RETRY": 0.0,
+      "CREDENTIAL_SPRAY": 1.0,
+      "NEW_CREDENTIAL_FAST_USE": 0.0,
+      "MACHINE_TEMPO": 0.0
+    }
+  }
+}

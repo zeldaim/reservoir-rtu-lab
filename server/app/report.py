@@ -69,6 +69,7 @@ SYSTEM_PROMPT = """너는 상수도 시설(무인 배수지) 보안 관제 분�
 - SRV_POWER: 서버가 수위 · 밸브로 계산한 전력과 계량 보고가 어긋남을 탐지 (계량 위조 · 제어 변조 · 설비 고장 의심)
 - SRV_NET: 네트워크 센서가 포트 스캔 또는 허용되지 않은 IT→OT 이동 시도를 탐지 (공격 준비 · 침해된 IT 구역 의심)
 - SRV_OFFHOURS: 허용된 출발지(관제 콘솔)가 정상 운전 시간 밖에 제어 명령을 씀 (계정 · PC 탈취 의심)
+- SRV_AGENT: 서버 API 에 사람이 낼 수 없는 속도의 요청 - 실패 뒤 즉시 재시도 · 토큰 뿌리기 · 실패 직후 새 토큰 성공 · 기계적으로 고른 간격 (자동화 · AI 에이전트 공격 의심)
 - SRV_OTHER: 그 밖의 서버 탐지 (종류는 detail 에 있다)
 - SRV_HONEY: 실제 서비스가 없는 허니팟(decoy) 포트에 접속함을 탐지 (정상 운영은 올 이유가 없는 포트 - 정찰/공격 의심이 거의 확실)
 
@@ -109,7 +110,7 @@ def risk_floor(events: list[dict]) -> str:
     c = Counter(e["type"] for e in events)
     if c["INTRUSION"]:
         return "critical"
-    if c["SRV_BRUTE"] or c["SRV_POWER"] or c["SRV_MODBUS"] or c["SRV_HONEY"] or c["SRV_NET"] or c["SRV_OFFHOURS"] or c["SRV_OTHER"] or c["LOCKOUT"]:
+    if c["SRV_BRUTE"] or c["SRV_POWER"] or c["SRV_MODBUS"] or c["SRV_HONEY"] or c["SRV_NET"] or c["SRV_OFFHOURS"] or c["SRV_AGENT"] or c["SRV_OTHER"] or c["LOCKOUT"]:
         return "high"
     if c["LEVEL_JUMP"] or c["ALARM"]:
         return "high"
@@ -156,6 +157,11 @@ def rules_report(events: list[dict]) -> dict:
         last = [e["detail"] for e in events if e["type"] == "SRV_OFFHOURS"][-1]
         cause = f"{last} — 허용된 출발지라 IP 검사를 통과했지만 평소 운전 시간 밖이다. 콘솔 계정 · PC 탈취 가능성"
         actions = ["운전원에게 직접 확인(그 시각에 명령했는지)", "해당 콘솔 점검 · 계정 잠금 검토", "펌프 · 밸브 실제 상태를 현장에서 확인"]
+    elif c["SRV_AGENT"]:
+        level, title, lcd = "high", "자동화된 API 공격 의심 (에이전트 속도)", "AGENT ATTACK?"
+        last = [e["detail"] for e in events if e["type"] == "SRV_AGENT"][-1]
+        cause = f"{last} — 사람이 낼 수 없는 속도의 시도. 자격 증명을 찾아 바로 쓰는 자동화 도구(AI 에이전트 포함) 가능성"
+        actions = ["출발지 IP 차단 유지 확인", "실패 뒤 성공한 토큰이 있으면 그 토큰 교체", "같은 시각 다른 사이트 · 서비스 로그 대조"]
     elif c["SRV_OTHER"]:
         level, title, lcd = "high", "서버 탐지 (분류되지 않음)", "SERVER ALERT"
         last = [e["detail"] for e in events if e["type"] == "SRV_OTHER"][-1]

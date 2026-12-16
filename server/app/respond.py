@@ -5,6 +5,8 @@
   PLANT_RELATION_BREAK → 현장 안전 모드 + 운전원 알림 (센서 값을 믿을 수 없는 동안 약품 투입 덮어쓰기 같은 쓰기를 막는다)
   PLANT_SENSOR_TAMPER  → 운전원 알림만 (고장일 수도 있어서 자동으로 막지 않는다)
   SLOW_BRUTEFORCE      → 알림 기록만 (NOTIFY). PIN 시도는 장치 현장 입력이라 서버가 막을 수단이 없다
+  AGENT_FAST_RETRY · CREDENTIAL_SPRAY · NEW_CREDENTIAL_FAST_USE · MACHINE_TEMPO (agent_tempo.py)
+                       → 출발지 차단 + 운전원 알림. 안전 모드는 걸지 않는다 (망 신호만으로 현장 쓰기를 멈추지 않는다)
 
 의미:
   차단     = 그 출발지 IP 의 Modbus 쓰기 요청을 게이트웨이가 거부한다 (읽기는 그대로).
@@ -29,6 +31,7 @@ from . import recon
 
 BLOCK_TTL_S = 15 * 60
 SAFE_TTL_S = 15 * 60
+AGENT_KINDS = ("AGENT_FAST_RETRY", "CREDENTIAL_SPRAY", "NEW_CREDENTIAL_FAST_USE", "MACHINE_TEMPO")   # agent_tempo.py
 SENSOR_ISOLATE_KINDS = ("PROCESS_MODEL_MISMATCH",)   # 이 탐지로 걸린 안전 모드는 장치에 '센서 격리'도 알린다 (summary.sensor_isolate)
 
 
@@ -78,6 +81,12 @@ def plan(det: dict) -> list[dict]:
         return [{"action": "BLOCK_SOURCE", "target": det.get("src_ip", "?"), "ttl": BLOCK_TTL_S,
                  "detail": f"IT → OT 이동 시도 → {det.get('src_ip')} 차단 {BLOCK_TTL_S // 60}분 (IT 구역 침해 의심 - 해당 PC 점검 필요)"},
                 {"action": "NOTIFY", "target": "operator", "ttl": 0, "detail": f"{det.get('detail', kind)}"}]
+    if kind in AGENT_KINDS:               # 12-16 - AI 에이전트 속도의 공격(FBI PSA261205 신호). 출발지 차단 + 알림, 안전 모드는 걸지 않는다:
+        # 공정 쪽 증거가 없는 망 신호만으로 현장 쓰기를 전부 멈추면, 보안 자동 대응이 설비 운전을 방해한다 (안전 계층과 분리)
+        extra = " → 이 토큰은 노출된 것으로 보고 교체할 것 (자동 폐기 기능은 없다)" if kind == "NEW_CREDENTIAL_FAST_USE" else ""
+        return [{"action": "BLOCK_SOURCE", "target": det.get("src_ip", "?"), "ttl": BLOCK_TTL_S,
+                 "detail": f"에이전트 속도 공격({kind}) → {det.get('src_ip')} 차단 {BLOCK_TTL_S // 60}분"},
+                {"action": "NOTIFY", "target": "operator", "ttl": 0, "detail": f"{det.get('detail', kind)}{extra}"}]
     if kind == "MODBUS_OFFHOURS":         # 3.26 - 허용된 출발지라 차단하지 않는다 (탈취 여부를 사람이 확인)
         return [{"action": "NOTIFY", "target": "operator", "ttl": 0,
                  "detail": f"{det.get('detail', kind)} → 운전원 확인 필요 (허용된 출발지라 자동 차단하지 않음)"}]
