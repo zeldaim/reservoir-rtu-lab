@@ -114,7 +114,7 @@ def test_committed_cpp_sbom_matches_the_current_firmware_sources():
     """rtu.ino · sensor_guard 복사본이 바뀌었는데 SBOM 을 다시 만들지 않으면 실패한다 (supply-chain/firmware/build_release.py 의 sbom_cpp)."""
     comps = json.loads((SBOM_DIR / "rtu-cpp.sbom.cdx.json").read_bytes())["components"]
     files = {c["name"]: c["hashes"][0]["content"] for c in comps if c["type"] == "file"}
-    assert set(files) == {"rtu.ino", "sensor_guard.c", "sensor_guard.h", "safety_types.h"}
+    assert set(files) == {"rtu.ino", "sensor_guard.c", "sensor_guard.h", "safety_types.h", "kwater_table.h"}
     for name, h in files.items():
         data = eu.lf((ROOT / "firmware" / "rtu" / name).read_bytes())
         assert hashlib.sha256(data).hexdigest() == h, f"{name} 이 SBOM 과 다르다 - SBOM 을 다시 만들 것"
