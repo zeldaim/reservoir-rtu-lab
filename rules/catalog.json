@@ -1,6 +1,6 @@
 {
  "version": 1,
- "note": "탐지 룰의 단일 목록. 코드(server/app)와 어긋나면 server/tests/test_rule_catalog.py 가 실패한다. Wazuh 룰은 이 파일에서 tools/gen_wazuh_rules.py 로 생성한다(손으로 고치지 않는다). sensor_events 의 maps_to 가 null 이면 서버 탐지 종류가 아닌 센서 전용 경보다(필드버스 CAN-IDS: 서버는 CAN_ALERT 를 사건으로만 저장하고 탐지 · 자동 대응은 아직 연결하지 않았다). attack_ics = ATT&CK for ICS 기법 번호(매핑은 작성자 판단).",
+ "note": "탐지 룰의 단일 목록. 코드(server/app)와 어긋나면 server/tests/test_rule_catalog.py 가 실패한다. Wazuh 룰은 이 파일에서 tools/gen_wazuh_rules.py 로 생성한다(손으로 고치지 않는다). sensor_events 의 maps_to 가 null 이면 서버 탐지 종류가 아닌 센서 전용 경보다(필드버스 CAN-IDS: 서버는 CAN_ALERT 를 사건으로만 저장하고 탐지 · 자동 대응은 아직 연결하지 않았다). attack_ics = ATT&CK for ICS 기법 번호(매핑은 작성자 판단). wazuh_id 가 있는 룰은 그 번호를 쓴다(서버 연속 구간 100100~100125 가 센서 고정 구간 100126 에 닿아 12-16 부터 100150~ 에 둔다).",
  "wazuh_id_base": 100100,
  "wazuh_sensor_id_base": 100126,
  "rules": [
@@ -332,6 +332,70 @@
     "NOTIFY"
    ],
    "wazuh_level": 9
+  },
+  {
+   "id": "RTU-024",
+   "kind": "AGENT_FAST_RETRY",
+   "title": "실패 뒤 기계 속도 재시도 (AI 에이전트 · 자동화)",
+   "emitted_in": "server/app/agent_tempo.py",
+   "input": [
+    "HTTP"
+   ],
+   "condition": "같은 출발지가 실패 응답 뒤 1초 안에 다시 요청 - 60초에 5회 이상",
+   "response": [
+    "BLOCK_SOURCE",
+    "NOTIFY"
+   ],
+   "wazuh_level": 10,
+   "wazuh_id": 100150
+  },
+  {
+   "id": "RTU-025",
+   "kind": "CREDENTIAL_SPRAY",
+   "title": "토큰 뿌리기",
+   "emitted_in": "server/app/agent_tempo.py",
+   "input": [
+    "HTTP"
+   ],
+   "condition": "같은 출발지가 5분에 서로 다른 토큰 5개 이상으로 실패",
+   "response": [
+    "BLOCK_SOURCE",
+    "NOTIFY"
+   ],
+   "wazuh_level": 12,
+   "wazuh_id": 100151
+  },
+  {
+   "id": "RTU-026",
+   "kind": "NEW_CREDENTIAL_FAST_USE",
+   "title": "찾은 토큰 즉시 사용",
+   "emitted_in": "server/app/agent_tempo.py",
+   "input": [
+    "HTTP"
+   ],
+   "condition": "서로 다른 토큰 2종류 이상으로 3번 이상 실패한 뒤 2초 안에 처음 보는 토큰으로 성공",
+   "response": [
+    "BLOCK_SOURCE",
+    "NOTIFY"
+   ],
+   "wazuh_level": 12,
+   "wazuh_id": 100152
+  },
+  {
+   "id": "RTU-027",
+   "kind": "MACHINE_TEMPO",
+   "title": "기계 박자 요청",
+   "emitted_in": "server/app/agent_tempo.py",
+   "input": [
+    "HTTP"
+   ],
+   "condition": "60초에 요청 20개 이상 · 간격 중앙값 1초 이하 · 간격 변동계수 0.2 이하",
+   "response": [
+    "BLOCK_SOURCE",
+    "NOTIFY"
+   ],
+   "wazuh_level": 8,
+   "wazuh_id": 100153
   }
  ],
  "sensor_events": [

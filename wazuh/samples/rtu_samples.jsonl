@@ -21,6 +21,10 @@
 {"expect_rule": 100120, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "PROCESS_MODEL_MISMATCH", "window": "sample", "detail": "sample"}}
 {"expect_rule": 100121, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "MODBUS_INJECTION", "window": "sample", "detail": "sample"}}
 {"expect_rule": 100122, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "RTU_COMM_LOSS", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100150, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "AGENT_FAST_RETRY", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100151, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "CREDENTIAL_SPRAY", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100152, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "NEW_CREDENTIAL_FAST_USE", "window": "sample", "detail": "sample"}}
+{"expect_rule": 100153, "log": {"ts": 1700000000.0, "source": "rtu-server", "site_id": "site-a", "kind": "MACHINE_TEMPO", "window": "sample", "detail": "sample"}}
 {"expect_rule": 100126, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "NET_SCAN", "detail": "sample"}}
 {"expect_rule": 100127, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "NET_LATERAL", "detail": "sample"}}
 {"expect_rule": 100128, "log": {"ts": 1700000000.0, "source": "ot-ids", "type": "MB_WRITE", "detail": "sample"}}
