@@ -211,6 +211,14 @@ python tools/run_all_tests.py        # 묶음별 통과 수 (필요한 패키지
 **다른 PC 에서:** `demo/` - Docker Desktop 만 있으면 `start.cmd`(또는 `cd demo && docker compose up -d --build`) 한 번으로 관제 앱 + 가상 테스트베드 + 지표 + Grafana 가 전부 뜬다. 
 **원격으로: `demo/tunnel.ps1`(열 때마다 토큰 · 장치 비밀을 무작위로). 자세히는 `demo/README.md` · 개발 문서 3.75.
 
+## 실제 관제에 연결하려면 (2026-12-17)
+주소만 바꾼다고 실제 정수장에 붙지 않는다. 단계는 `docs/실제연결_단계.md` 에 정리했다.
+
+1. **읽기 전용 어댑터** `adapter/historian_csv.py` - 현장 반출 CSV → 서명된 사건, 이어 보내기, 원본에는 쓰지 않음
+2. **섀도 모드** 서버 `SHADOW_MODE=1`(탐지 · 사건은 만들고 차단 · 알림은 안 함) · `adapter/shadow_eval.py`(성남 194시간: 화면 고정 pH 경고선이 평소 7.2% 울림)
+3. **개인 계정 · 2단계 인증(TOTP) · 역할(viewer / operator)** `server/app/accounts.py` - TLS · 비밀 관리 · 이중화는 아직
+4. 보안 심사 → 정식 협약 아래 시범 운영 (기관 승인 사항)
+
 ## 알려 둘 제약
 - 이 PC 는 Windows 애플리케이션 제어 정책이 ESP32 컴파일러를 막는다 — 실행은 Wokwi 에서 한다 (2026-11-22 실행 확인, 측정값은 `docs/archive/개발문서_초안.md` 3.2). 컴파일만은 WSL Ubuntu 의 `arduino-cli` 로 확인할 수 있다 (2026-12-03, `rtu.ino` 가 ESP32 코어 3.2.0 으로 컴파일됨).
 - Wokwi 웹의 가상 Wi-Fi 는 **인터넷으로만** 나간다. 내 PC(localhost)로 들어오는 Private Gateway 는 유료라, 3단계 서버 연결 방식(터널 등)은 따로 정한다.

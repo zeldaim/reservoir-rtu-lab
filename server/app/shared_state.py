@@ -26,6 +26,10 @@ class SharedState(Protocol):
     def session_put(self, key: str, value: str, ttl_s: int) -> None: ...
     def session_get(self, key: str) -> str | None: ...
     def session_del(self, key: str) -> None: ...
+    # 없을 때만 넣고 True, 이미 있으면 False - 검사와 표시를 한 번에 (2단계 인증 코드 재사용 막기, 동시 로그인 두 개가 같은 코드로 통과 못 하게)
+    def session_claim(self, key: str, ttl_s: int) -> bool: ...
+    # 실패 횟수 세기 (계정별 잠금). 창 안의 새 값을 돌려준다
+    def fail_incr(self, key: str, ttl_s: int) -> int: ...
 
 
 class SeqView:
@@ -76,6 +80,25 @@ class MemoryState:
     def session_del(self, key):
         with self._lock:
             getattr(self, "_sess", {}).pop(key, None)
+
+    def session_claim(self, key, ttl_s):
+        with self._lock:
+            now = time.time()
+            sess = self.__dict__.setdefault("_sess", {})
+            v = sess.get(key)
+            if v and v[1] > now:
+                return False
+            sess[key] = ("1", now + ttl_s)
+            return True
+
+    def fail_incr(self, key, ttl_s):
+        with self._lock:
+            now = time.time()
+            sess = self.__dict__.setdefault("_sess", {})
+            v = sess.get(key)
+            n = (int(v[0]) if v and v[1] > now else 0) + 1
+            sess[key] = (str(n), v[1] if v and v[1] > now else now + ttl_s)   # 창은 첫 실패부터 (계속 실패해도 늘지 않음)
+            return n
 
 
 # KEYS[1]=seq 해시 · KEYS[2]=채움 표시, ARGV: 장치 · 새 번호.  현재보다 크면 갱신하고 1, 아니면 0.
@@ -160,3 +183,13 @@ class RedisState:
 
     def session_del(self, key):
         self.r.delete(self._sess_prefix + key)
+
+    def session_claim(self, key, ttl_s):
+        return bool(self.r.set(self._sess_prefix + key, "1", nx=True, ex=int(ttl_s)))
+
+    def fail_incr(self, key, ttl_s):
+        k = self._sess_prefix + key
+        n = self.r.incr(k)
+        if int(n) == 1:
+            self.r.expire(k, int(ttl_s))
+        return int(n)

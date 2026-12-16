@@ -1,4 +1,4 @@
-# 통합 관제 앱 1.0.0 - 다른 PC 에서 명령 하나로
+# 통합 관제 앱 1.1.0 - 다른 PC 에서 명령 하나로
 
 버전은 `VERSION`, 바뀐 것은 `CHANGELOG.md`.
 
@@ -53,6 +53,23 @@
 | **점검 항목**<br><img src="../제출/부가_통합관제앱/img/console_app_checks.png" width="280"> | **보고서**<br><img src="../제출/부가_통합관제앱/img/console_app_report.png" width="280"> | **Grafana 정수장 보안 관제**<br><img src="../제출/부가_통합관제앱/img/console_app_grafana_plant.png" width="280"> |
 | **Grafana 배수지 RTU 상태**<br><img src="../제출/부가_통합관제앱/img/console_app_grafana_reservoir.png" width="280"> | **Grafana 필드버스 실시간 (공격 중)**<br><img src="../제출/부가_통합관제앱/img/console_app_grafana_fieldbus.png" width="280"> | **Prometheus 경보**<br><img src="../제출/부가_통합관제앱/img/console_app_prom_alerts.png" width="280"> |
 | **SCADA HMI (배수지)**<br><img src="../제출/부가_통합관제앱/img/console_app_scada.png" width="280"> | **정수장 공정 HMI (실제 수질)**<br><img src="../제출/부가_통합관제앱/img/console_app_plant_hmi.png" width="280"> | **필드버스 HMI (공격 중)**<br><img src="../제출/부가_통합관제앱/img/console_app_fieldbus_hmi.png" width="280"> |
+
+## 3-1. 실제 연결 준비 기능 (1.1.0)
+실제 관제에 붙이는 단계와 측정은 `docs/실제연결_단계.md`. 데모에서 켜 보는 법:
+
+**개인 계정 · 2단계 인증 · 역할** (기본은 꺼짐 - 토큰 로그인만)
+1. 계정 만들기: `cd server && python -m app.accounts new kim operator site-t` (조회 전용은 `viewer`)
+   → 처음 비밀번호 · 인증 앱 등록 주소(otpauth://) · `DEMO_ACCOUNTS=...` 한 줄이 나온다
+2. 그 한 줄을 `demo/.env` 에 넣고 `docker compose up -d api` → 로그인 화면에서 계정 · 비밀번호 · 인증 앱 6자리
+3. 조회 전용 계정은 사건 종결 · 차단 해제를 못 한다(“조회 전용 계정이라 바꿀 수 없습니다”). 5번 틀리면 15분 잠긴다.
+
+**섀도 모드** - `demo/.env` 에 `SHADOW_MODE=1` → `docker compose up -d api`. 탐지 · 사건은 그대로 생기고, 차단 · 안전 모드 · 알림은 하지 않는다(대응 기록에 `SHADOW` 로 '했을 대응'만).
+
+**읽기 전용 어댑터 · 섀도 측정** (파이썬 3.11+, numpy)
+```
+python adapter/historian_csv.py --source demo/data/kwater_seongnam.csv --map adapter/site_map.example.json --dry-run --limit 5
+python adapter/shadow_eval.py --source demo/data/kwater_seongnam.csv --map adapter/site_map.example.json
+```
 
 ## 4. 무엇이 떠 있나
 | 서비스 | 역할 | 주소 |

@@ -37,7 +37,10 @@ services:
       DEVICES: '[{"device_id":"rtu-ot","site_id":"site-t","token":"tok-rtu","secret":"${RTU_SECRET:-sec-rtu}"},{"device_id":"ids-router","site_id":"site-t","token":"tok-ids","secret":"${IDS_SECRET:-sec-ids}"},{"device_id":"plant-sim","site_id":"site-t","token":"tok-plant-sim","secret":"${PLANT_SECRET:-sec-plant-sim}"},{"device_id":"plant-mon","site_id":"site-t","token":"tok-plant-mon","secret":"${PLANT_MON_SECRET:-sec-plant-mon}"}]'
       # 화면 로그인용(DEMO_TOKEN) · 테스트베드 내부용(LAB_TOKEN) · 장치 비밀(*_SECRET). 기본값은 공개된 데모 값이라
       # 터널로 밖에 열 때는 전부 무작위로 바꾼다 (tunnel.ps1 이 해 준다 - 안 바꾸면 누구나 가짜 장치 사건을 넣을 수 있다)
-      OPERATORS: '[{"name":"데모 운전원","token":"${DEMO_TOKEN:-demo-operator}","sites":["site-t"]},{"name":"테스트베드","token":"${LAB_TOKEN:-op-lab}","sites":["site-t"]}]'
+      # 개인 계정(비밀번호 + 2단계 인증 · 역할, 실제 연결 3단계)은 기본으로 없다. 쓰려면 demo/.env 에 DEMO_ACCOUNTS 를 넣는다 (demo/README.md '개인 계정')
+      OPERATORS: '[{"name":"데모 운전원","token":"${DEMO_TOKEN:-demo-operator}","sites":["site-t"]},{"name":"테스트베드","token":"${LAB_TOKEN:-op-lab}","sites":["site-t"]}${DEMO_ACCOUNTS:-}]'
+      # 섀도 모드(실제 연결 2단계): 1 이면 탐지 · 사건은 만들되 차단 · 안전 모드 · 알림은 하지 않고 '했을 대응'만 기록
+      SHADOW_MODE: "${SHADOW_MODE:-0}"
       MODBUS_WRITERS: "192.168.20.20"
       MODBUS_NEVER_BLOCK: "192.168.20.20"
       OP_HOURS: "6-22"

@@ -64,6 +64,7 @@ async function api(method, path, body) {
   let data = null;
   try { data = await r.json(); } catch (_) { /* 본문 없음 */ }
   if (r.status === 401 && path !== "/api/v1/console/login") { showLogin(); throw new ApiError(401, "로그인이 필요합니다"); }
+  if (r.status === 403 && data && data.detail === "role") throw new ApiError(403, "조회 전용 계정이라 바꿀 수 없습니다");
   if (!r.ok) throw new ApiError(r.status, (data && (data.detail || data.error)) || `HTTP ${r.status}`);
   return data;
 }
@@ -79,13 +80,14 @@ function showLogin(msg) {
 
 $("login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const tok = $("token").value;
-  $("token").value = "";
+  const user = $("user").value.trim(), tok = $("token").value, otp = $("otp").value.trim();
+  $("token").value = ""; $("otp").value = "";
   try {
-    await api("POST", "/api/v1/console/login", { token: tok });
+    await api("POST", "/api/v1/console/login", user ? { user, password: tok, otp } : { token: tok });
     await start();
   } catch (err) {
-    $("login-err").textContent = err.status === 429 ? "시도가 너무 많습니다. 잠시 뒤 다시." : "토큰이 맞지 않습니다.";
+    $("login-err").textContent = err.status === 429 ? "시도가 너무 많습니다. 잠시 뒤 다시."
+      : (user ? "계정 · 비밀번호 · 인증 코드 중 맞지 않는 것이 있습니다." : "토큰이 맞지 않습니다.");
   }
 });
 
@@ -97,7 +99,7 @@ $("logout").addEventListener("click", async () => {
 async function start() {
   me = await api("GET", "/api/v1/console/me");
   $("login").hidden = true; $("app").hidden = false;
-  $("who").textContent = me.operator;
+  $("who").textContent = me.role === "viewer" ? `${me.operator} (조회 전용)` : me.operator;
   buildNav();
   await go();
   clearInterval(timer);

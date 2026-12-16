@@ -1,0 +1,83 @@
+{
+  "train_hours": 135,
+  "eval_hours": 59,
+  "site_warn_limits": {
+    "AIT-802": [
+      7.4978,
+      8.3991
+    ],
+    "AIT-801": [
+      -0.0074,
+      0.1126
+    ],
+    "AIT-803": [
+      0.437,
+      1.2087
+    ]
+  },
+  "hmi_warn_limits": {
+    "AIT-802": [
+      6.5,
+      8.0
+    ],
+    "AIT-801": [
+      null,
+      0.5
+    ],
+    "AIT-803": [
+      0.3,
+      3.0
+    ]
+  },
+  "rules": {
+    "BASELINE": {
+      "alert_hours": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.0611
+      ]
+    },
+    "REGULATORY": {
+      "alert_hours": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.0611
+      ],
+      "all": {
+        "alert_hours": 0,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.0194
+        ]
+      }
+    },
+    "HMI_WARN": {
+      "alert_hours": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.0611
+      ],
+      "all": {
+        "alert_hours": 14,
+        "rate": 0.0722,
+        "ci95": [
+          0.0435,
+          0.1175
+        ]
+      }
+    },
+    "SITE_WARN": {
+      "alert_hours": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.0611
+      ]
+    }
+  },
+  "all_hours": 194
+}

@@ -11,11 +11,15 @@
 <section id="login" hidden>
   <form id="login-form" class="card login">
     <h1>배수지 RTU 관제</h1>
-    <label for="token">운전원 토큰</label>
+    <label for="user">계정 (비우면 토큰 로그인)</label>
+    <input id="user" type="text" autocomplete="username">
+    <label for="token">비밀번호 또는 운전원 토큰</label>
     <input id="token" type="password" autocomplete="current-password" required>
+    <label for="otp">인증 앱 6자리 (2단계 인증을 켠 계정)</label>
+    <input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
     <button type="submit">로그인</button>
     <p id="login-err" class="err" role="alert"></p>
-    <p class="muted">토큰은 로그인에만 쓰고 저장하지 않습니다. 세션은 8시간 뒤 끝납니다.</p>
+    <p class="muted">비밀번호 · 토큰은 로그인에만 쓰고 저장하지 않습니다. 세션은 8시간 뒤 끝납니다.</p>
   </form>
 </section>
 

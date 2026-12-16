@@ -41,3 +41,7 @@ hw/can_ids/results.xml
 
 # 관제 앱 보고서 폴더 기본 마운트 (docker compose 가 만든다, 비어 있음)
 server/.reports/
+
+# 실제 연결 1단계 어댑터의 이어 보내기 상태 (현장마다 다름)
+adapter_state.json
+adapter_state.tmp

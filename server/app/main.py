@@ -28,7 +28,7 @@ from fastapi.routing import APIRoute
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import agent_tempo, cases, console, hub, pipeline, respond
+from . import accounts, agent_tempo, cases, console, hub, pipeline, respond
 from . import mtls
 from .pipeline import clean
 from .bus import RedisBus
@@ -55,7 +55,13 @@ def load_devices() -> dict[str, Device]:
 
 
 def load_operators() -> dict[str, dict]:
-    return {o["token"]: o for o in json.loads(os.environ.get("OPERATORS", "[]"))}
+    """토큰 항목만 (스크립트 · 기존 도구). 계정만 있는 항목(user · password_hash)은 load_accounts 로."""
+    return {o["token"]: o for o in json.loads(os.environ.get("OPERATORS", "[]")) if o.get("token")}
+
+
+def load_accounts() -> dict[str, dict]:
+    """개인 계정 (실제 연결 3단계, accounts.py). 사용자 이름 → 항목. 비밀번호 해시가 없는 항목은 계정이 아니다."""
+    return accounts.load(json.loads(os.environ.get("OPERATORS", "[]")))
 
 
 def make_state_store() -> StoreAPI:
@@ -66,7 +72,7 @@ def make_state_store() -> StoreAPI:
 
 def create_app(store: StoreAPI | None = None, devices: dict | None = None, operators: dict | None = None,
                ai_client=None, vuln_bola: bool | None = None, state: SharedState | None = None,
-               role: str | None = None, bus=None) -> FastAPI:
+               role: str | None = None, bus=None, user_accounts: dict | None = None) -> FastAPI:
     app = FastAPI(title="reservoir-rtu control server", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store = store if store is not None else make_state_store()
     # 역할: all(기본, 한 프로세스가 전부 - 로컬 · 시험) · ingest(장치 쪽 API) · operator(운전원 쪽 API) · report(보고서 내부 API)
@@ -77,6 +83,7 @@ def create_app(store: StoreAPI | None = None, devices: dict | None = None, opera
     app.state.role, app.state.bus = role, bus
     app.state.devices = devices if devices is not None else load_devices()
     app.state.operators = operators if operators is not None else load_operators()
+    app.state.accounts = user_accounts if user_accounts is not None else (load_accounts() if operators is None else {})
     # 워커 사이 공유 상태(장치별 마지막 일련번호 · 레이트 리밋). STATE_URL(redis://…)이 있으면 Redis, 없으면 프로세스 메모리.
     # DB(device_seq)가 기준이라 시작할 때 거기서 채운다 — Redis 가 비워졌어도 재전송 방어가 되살아난다.
     if state is None:
@@ -147,6 +154,7 @@ def create_app(store: StoreAPI | None = None, devices: dict | None = None, opera
 
     # 운전원 지문(토큰 해시 앞부분) → 운전원. 세션에는 토큰 원문 대신 이 지문만 담는다 (Redis 를 읽어도 토큰이 안 나온다).
     op_by_fp = {console.token_fp(t): o for t, o in app.state.operators.items()}
+    op_by_fp.update({accounts.fingerprint(u, o): o for u, o in app.state.accounts.items()})
 
     def operator_of(request: Request) -> dict:
         """운전원 확인: ① Bearer 토큰(스크립트 · 기존 도구) 또는 ② 관제 화면 세션 쿠키.
@@ -164,11 +172,13 @@ def create_app(store: StoreAPI | None = None, devices: dict | None = None, opera
                     raise HTTPException(403, "csrf")
         if op is None:
             raise HTTPException(401, "unauthorized")
+        if request.method not in accounts.READ_METHODS and not accounts.can_write(op):
+            raise HTTPException(403, "role")            # 조회 전용(viewer) 계정은 사건 처리 · 차단 해제 · 보고서 생성을 못 한다
         return op
 
     @app.post("/api/v1/console/login")
     async def console_login(request: Request):
-        """운전원 토큰 한 번 → 세션 쿠키(HttpOnly · Secure · SameSite=Strict, 8시간). 토큰은 브라우저 JS 에 남지 않는다."""
+        """운전원 토큰 또는 개인 계정(비밀번호 + 2단계 인증 코드) → 세션 쿠키(HttpOnly · Secure · SameSite=Strict, 8시간). 비밀번호 · 토큰은 브라우저 JS 에 남지 않는다."""
         ip = request.headers.get("x-client-ip") or (request.client.host if request.client else "unknown")
         # 로그인 CSRF 막기: 다른 사이트의 text/plain 폼으로 공격자 토큰 세션을 심지 못하게 (12-16 보안 검토)
         if request.headers.get(console.CSRF_HEADER) != "1" or not request.headers.get("content-type", "").startswith("application/json"):
@@ -176,18 +186,27 @@ def create_app(store: StoreAPI | None = None, devices: dict | None = None, opera
         if app.state.shared.rate_hit(ip, time.time()):       # 토큰 맞히기 반복 막기 (장치 수신과 같은 출발지 한도)
             return JSONResponse({"error": "rate_limited"}, status_code=429)
         try:
-            token = str(json.loads(await request.body())["token"])
+            body = json.loads(await request.body())
+            assert isinstance(body, dict)
+            if "user" in body:                                     # 개인 계정 (비밀번호 + 2단계 인증 코드)
+                user, pw, otp = str(body["user"]), str(body.get("password", "")), str(body.get("otp", ""))
+            else:                                                  # 기존 토큰 로그인
+                token = str(body["token"])
         except Exception:
             raise HTTPException(400, "bad body")
-        hit = next(((t, o) for t, o in app.state.operators.items() if hmac.compare_digest(t.encode(), token.encode())), None)
-        if hit is None:
+        if "user" in body:
+            op = accounts.login(app.state.accounts, app.state.shared, user, pw, otp)
+            fp = accounts.fingerprint(user, op) if op else None
+        else:
+            hit = next(((t, o) for t, o in app.state.operators.items() if hmac.compare_digest(t.encode(), token.encode())), None)
+            op, fp = (hit[1], console.token_fp(hit[0])) if hit else (None, None)
+        if op is None:
             log.warning("console login failed ip=%s", clean(ip))
             raise HTTPException(401, "unauthorized")
-        op = hit[1]
         sid = console.new_sid()
-        app.state.shared.session_put(console.sid_key(sid), console.token_fp(hit[0]), console.SESSION_S)
+        app.state.shared.session_put(console.sid_key(sid), fp, console.SESSION_S)
         log.info("console login op=%s ip=%s", clean(op.get("name", "?")), clean(ip))
-        resp = JSONResponse({"operator": op.get("name"), "sites": op.get("sites", [])})
+        resp = JSONResponse({"operator": op.get("name"), "sites": op.get("sites", []), "role": accounts.role_of(op)})
         resp.set_cookie(console.COOKIE, sid, max_age=console.SESSION_S, path="/", secure=True, httponly=True, samesite="strict")
         return resp
 
@@ -205,7 +224,7 @@ def create_app(store: StoreAPI | None = None, devices: dict | None = None, opera
     @app.get("/api/v1/console/me")
     def console_me(request: Request):
         op = operator_of(request)
-        return {"operator": op.get("name"), "sites": op.get("sites", []),
+        return {"operator": op.get("name"), "sites": op.get("sites", []), "role": accounts.role_of(op),
                 "plugins": app.state.plugins, "reports": hub.report_root() is not None}
 
     # ── 점검 · 보고서 (hub.py) ── 일일 보고서가 남긴 JSON 을 읽기만 한다. 사이트 단위가 아니라 시스템 전체라 로그인한 운전원이면 본다.

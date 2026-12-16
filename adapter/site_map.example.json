@@ -1,0 +1,7 @@
+{
+  "site": "reservoir-1",
+  "encoding": "utf-8",
+  "ts_column": "ts",
+  "filter": {"plant_name": "성남정수장", "use_kind": "생활정수"},
+  "tags": {"ph": "ph", "ntu": "turbidity_ntu", "cl": "chlorine_mgl"}
+}

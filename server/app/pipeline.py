@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import time
 
 from . import detect, grid, modbus_detect, plant_detect, respond
@@ -60,8 +61,20 @@ def detect_new(store, site_id: str, now: float) -> list[dict]:
     return new
 
 
+def shadow_mode() -> bool:
+    """섀도 모드(실제 연결 2단계, docs/실제연결_단계.md): 탐지 · 사건은 그대로 만들되 자동 대응(차단 · 안전 모드)과 알림은 하지 않는다.
+    새 현장에서 운전원 판정으로 규칙별 오탐률을 재는 동안 운영을 건드리지 않기 위해서다. 환경변수 SHADOW_MODE=1."""
+    return os.environ.get("SHADOW_MODE", "") == "1"
+
+
 def respond_to(store, site_id: str, det: dict, now: float) -> list[dict]:
-    """탐지 하나에 대한 자동 대응(7단계)을 실행하고 기록한다. 실행한 대응 목록을 돌려준다."""
+    """탐지 하나에 대한 자동 대응(7단계)을 실행하고 기록한다. 실행한 대응 목록을 돌려준다.
+    섀도 모드면 실행하지 않고 '했을 대응'만 SHADOW 기록으로 남긴다 (빈 목록을 돌려주므로 알림 스트림에도 안 간다)."""
+    if shadow_mode():
+        would = ", ".join(a["action"] for a in respond.plan(det)) or "없음"
+        store.add_response(site_id, "SHADOW", det.get("kind", "?"), f"섀도 모드: 실행 안 함 (했을 대응: {would})"[:200])
+        log.info("shadow site=%s kind=%s would=%s", clean(site_id), clean(det.get("kind")), clean(would))
+        return []
     acts = respond.apply(store, site_id, det, now)
     for act in acts:
         log.warning("response site=%s %s %s", clean(site_id), clean(act["action"]), clean(act["detail"]))

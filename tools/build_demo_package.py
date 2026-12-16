@@ -24,7 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PATHS = ["demo", "server", "testbed", "modbus", "plant", "fieldbus", "monitoring", "firmware/rtu_py",
          "smartgrid/plant_bridge.py", "smartgrid/mqtt_exporter.py", "smartgrid/mosquitto_acl",
-         "제출/부가_통합관제앱/img"]   # demo/README.md 의 화면 그림 (같은 상대 경로로 넣어 압축 안에서도 링크가 산다, 12-17)   # 데모 MQTT 경로 (12-17)   # demo/docker-compose.yml 이 쓰는 것
+         "제출/부가_통합관제앱/img", "adapter", "docs/실제연결_단계.md"]   # demo/README.md 의 화면 그림 (같은 상대 경로로 넣어 압축 안에서도 링크가 산다, 12-17)   # 데모 MQTT 경로 (12-17)   # demo/docker-compose.yml 이 쓰는 것
 EXCLUDE = ["*/tests/*", "*/test_*.py", "*/__pycache__/*", "*.pyc", "server/.env", "*/secrets.h", "*/secrets.py",
            "testbed/plc/*", "*.pcap", "*.mp4"]
 TOP = "rtu-control-app"                                       # 압축 안 최상위 폴더 이름 (저장소 이름을 쓰지 않는다)

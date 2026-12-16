@@ -21,6 +21,7 @@ SUITES = [
     ("server", "server/tests", "관제 서버 API · 탐지 규칙 · 대응 플레이북"),
     ("modbus", "modbus", "Modbus 게이트웨이 · 보안 사이드카 · 허니팟 · SCADA 화면"),
     ("plant", "plant", "정수장 공정 모델 · 센서 조작 · 관계 탐지 · 관제 모니터"),
+    ("adapter", "adapter", "실제 연결 1 · 2단계: 읽기 전용 어댑터(현장 반출 CSV → 서명 사건, 이어 보내기) · 섀도 모드 측정"),
     ("ml", "ml", "ML 평가 (요청 통계 · 에이전트 · 공정 관계)"),
     ("network", "network", "구역 분리 정책"),
     ("supply-chain", "supply-chain", "공급망 (SBOM · 서명)"),

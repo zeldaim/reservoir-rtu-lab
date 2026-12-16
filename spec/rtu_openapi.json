@@ -8,7 +8,7 @@
     "/api/v1/console/login": {
       "post": {
         "summary": "Console Login",
-        "description": "운전원 토큰 한 번 → 세션 쿠키(HttpOnly · Secure · SameSite=Strict, 8시간). 토큰은 브라우저 JS 에 남지 않는다.",
+        "description": "운전원 토큰 또는 개인 계정(비밀번호 + 2단계 인증 코드) → 세션 쿠키(HttpOnly · Secure · SameSite=Strict, 8시간). 비밀번호 · 토큰은 브라우저 JS 에 남지 않는다.",
         "operationId": "console_login_api_v1_console_login_post",
         "responses": {
           "200": {
