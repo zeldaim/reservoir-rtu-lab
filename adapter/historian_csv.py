@@ -25,6 +25,8 @@ import time
 import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))     # 스크립트로 실행해도 plant 패키지(기준선 탐지)를 찾게
+
 MAX_EVENTS = 50                                    # 서버 한 번 전송 최대 (server/app/main.py MAX_EVENTS)
 FIELDS = {"ph": "AIT-802", "ntu": "AIT-801", "cl": "AIT-803"}   # PLANT_TEL 글자 키 → 태그 (plant/rtu_feed.py 와 같은 모양)
 

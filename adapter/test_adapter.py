@@ -139,3 +139,13 @@ def test_mixed_time_formats_and_same_time_rows_at_batch_edge(tmp_path, monkeypat
     n = hc.run_once(src, m, hc.State(tmp_path / "st.json"), lambda evs, seq: got.append([e["detail"][:7] for e in evs]) or 200)
     assert n == 6 and [len(b) for b in got] == [3, 3]                          # 같은 시각 두 행은 같은 묶음
     assert hc.run_once(src, m, hc.State(tmp_path / "st.json"), lambda *a: 200) == 0
+
+
+def test_runs_as_script_from_any_folder(tmp_path):
+    """배포판에서 스크립트로 실행할 때 plant 를 못 찾던 문제 (12-17 패키지 확인에서 발견)."""
+    import subprocess
+    r = subprocess.run([sys.executable, str(ROOT / "adapter" / "historian_csv.py"), "--source", str(DATA), "--map", str(MAP),
+                        "--state", str(tmp_path / "st.json"), "--dry-run", "--limit", "1", "--baseline-train", "136"],
+                       cwd=tmp_path, capture_output=True, text=True, env={k: v for k, v in os.environ.items() if k != "PYTHONPATH"})
+    assert r.returncode == 0, r.stderr
+    assert '"PLANT_TEL"' in r.stdout
