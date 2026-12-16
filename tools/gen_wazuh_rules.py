@@ -45,8 +45,10 @@ def build(catalog: dict) -> tuple[str, str]:
     xml = ['<!-- 자동 생성: python tools/gen_wazuh_rules.py (원본 rules/catalog.json). 손으로 고치지 않는다. -->',
            '<group name="rtu,ot,">']
     samples: list[dict] = []
-    for i, r in enumerate(rules):
-        rid = base + i
+    seq = [r for r in rules if "wazuh_id" not in r]                 # 번호를 따로 안 정한 룰만 base 부터 차례로
+    ids = {id(r): (int(r["wazuh_id"]) if "wazuh_id" in r else base + seq.index(r)) for r in rules}
+    for r in rules:
+        rid = ids[id(r)]
         xml += [f'  <rule id="{rid}" level="{r["wazuh_level"]}">',
                 '    <decoded_as>json</decoded_as>',
                 field("source", "rtu-server"),
@@ -59,7 +61,10 @@ def build(catalog: dict) -> tuple[str, str]:
     # 센서 룰 번호는 고정 (catalog 의 wazuh_sensor_id_base). 예전에는 '서버 룰 수 + 10' 이라 서버 룰을 추가하면
     # 기존 센서 룰 번호가 전부 밀렸다 - Wazuh 쪽 알림 · 대시보드가 번호로 참조하면 깨진다 (2026-12-08 수정)
     sensor_base = int(catalog.get("wazuh_sensor_id_base", base + len(rules) + 10))
-    assert base + len(rules) <= sensor_base, f"서버 룰 {len(rules)}개가 센서 룰 번호 {sensor_base} 와 겹친다 - wazuh_sensor_id_base 를 옮길 것"
+    assert base + len(seq) <= sensor_base, f"서버 룰 {len(seq)}개가 센서 룰 번호 {sensor_base} 와 겹친다 - 새 룰에 wazuh_id 를 줄 것"
+    sensor_ids = set(range(sensor_base, sensor_base + len(sensors)))
+    assert len(set(ids.values())) == len(rules) and not sensor_ids & set(ids.values()), "wazuh_id 가 다른 룰 번호와 겹친다"
+    assert all(100100 <= v <= 100199 for v in ids.values()), "우리 룰 번호 구간(100100~100199) 밖"
     for j, s in enumerate(sensors):
         rid = sensor_base + j
         xml += [f'  <rule id="{rid}" level="{s["wazuh_level"]}">',

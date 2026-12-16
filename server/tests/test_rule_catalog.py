@@ -44,6 +44,7 @@ def test_every_kind_the_server_emits_is_in_the_catalog():
     emitted = set(re.findall(r'"kind":\s*"([A-Z_]+)"', ALL_SERVER_SRC))
     emitted |= set(re.findall(r'else "([A-Z_]+)"', ALL_SERVER_SRC))              # BOLA_LEAK / CROSS_SITE_DENIED 삼항
     emitted |= set(re.findall(r'_read_alerts\([^\n]*"MB_[A-Z]+",\s*"([A-Z_]+)"', ALL_SERVER_SRC))   # MODBUS_RECON / FLOOD
+    emitted |= set(re.findall(r'_det\("([A-Z_]+)"', ALL_SERVER_SRC))                  # agent_tempo.py (12-16 에 빠져 있던 것)
     assert emitted - {r["kind"] for r in RULES} == set(), "카탈로그에 없는 탐지 종류가 코드에 있다"
     assert {r["kind"] for r in RULES} - emitted == set(), "코드에 없는 탐지 종류가 카탈로그에 있다"
 
@@ -160,3 +161,16 @@ def test_sensor_rule_ids_do_not_shift_when_server_rules_are_added():
     except AssertionError:
         return
     raise AssertionError("서버 룰이 센서 번호 구간과 겹치는데 생성이 통과했다")
+
+
+def test_explicit_wazuh_ids_keep_existing_numbers():
+    """wazuh_id 를 준 룰(12-16 에이전트 룰)은 그 번호를 쓰고, 기존 서버 · 센서 룰 번호는 그대로다."""
+    xml, _ = gen.build(CATALOG)
+    assert _rule_id_for(xml, "SLOW_BRUTEFORCE") == 100100 and _rule_id_for(xml, "NET_SCAN") == 100126
+    assert [_rule_id_for(xml, k) for k in ("AGENT_FAST_RETRY", "CREDENTIAL_SPRAY", "NEW_CREDENTIAL_FAST_USE", "MACHINE_TEMPO")] == [100150, 100151, 100152, 100153]
+    clash = {**CATALOG, "rules": CATALOG["rules"] + [{**CATALOG["rules"][0], "kind": "X", "wazuh_id": 100126}]}
+    try:
+        gen.build(clash)
+    except AssertionError:
+        return
+    raise AssertionError("센서 룰 번호와 겹치는 wazuh_id 가 통과했다")

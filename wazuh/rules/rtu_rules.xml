@@ -161,6 +161,34 @@
     <description>RTU-023 통신 단절 - RTU 독립 안전 제어 전환 (RTU_COMM_LOSS)</description>
     <group>rtu_server,</group>
   </rule>
+  <rule id="100150" level="10">
+    <decoded_as>json</decoded_as>
+    <field name="source" type="pcre2">(?-i)^rtu-server$</field>
+    <field name="kind" type="pcre2">(?-i)^AGENT_FAST_RETRY$</field>
+    <description>RTU-024 실패 뒤 기계 속도 재시도 (AI 에이전트 · 자동화) (AGENT_FAST_RETRY)</description>
+    <group>rtu_server,</group>
+  </rule>
+  <rule id="100151" level="12">
+    <decoded_as>json</decoded_as>
+    <field name="source" type="pcre2">(?-i)^rtu-server$</field>
+    <field name="kind" type="pcre2">(?-i)^CREDENTIAL_SPRAY$</field>
+    <description>RTU-025 토큰 뿌리기 (CREDENTIAL_SPRAY)</description>
+    <group>rtu_server,</group>
+  </rule>
+  <rule id="100152" level="12">
+    <decoded_as>json</decoded_as>
+    <field name="source" type="pcre2">(?-i)^rtu-server$</field>
+    <field name="kind" type="pcre2">(?-i)^NEW_CREDENTIAL_FAST_USE$</field>
+    <description>RTU-026 찾은 토큰 즉시 사용 (NEW_CREDENTIAL_FAST_USE)</description>
+    <group>rtu_server,</group>
+  </rule>
+  <rule id="100153" level="8">
+    <decoded_as>json</decoded_as>
+    <field name="source" type="pcre2">(?-i)^rtu-server$</field>
+    <field name="kind" type="pcre2">(?-i)^MACHINE_TEMPO$</field>
+    <description>RTU-027 기계 박자 요청 (MACHINE_TEMPO)</description>
+    <group>rtu_server,</group>
+  </rule>
   <rule id="100126" level="8">
     <decoded_as>json</decoded_as>
     <field name="source" type="pcre2">(?-i)^ot-ids$</field>
