@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 
+import ast
 import fnmatch
 import io
 import re
@@ -33,7 +34,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 def mask_rules() -> list[tuple[str, str]]:
     src = (ROOT / "tools" / "collect_submission_code.py").read_text(encoding="utf-8")
     m = re.search(r"^MASK = (\[.*?\])\n", src, re.S | re.M)
-    return eval(m.group(1), {})                               # 같은 규칙을 그대로 (소스코드 모음과 어긋나지 않게)
+    return ast.literal_eval(m.group(1))                      # 같은 규칙을 그대로 - 값(목록 · 문자열)만 읽고 코드는 실행하지 않는다
 
 
 def main() -> int:
