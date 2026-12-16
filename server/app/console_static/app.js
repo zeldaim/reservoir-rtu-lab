@@ -201,7 +201,7 @@ function siteLevel(s) {
 
 function renderSites(ov) {
   $("sites").replaceChildren(...ov.sites.map((s) => {
-    const devs = s.devices.length ? s.devices.map((d) => badge(`${d.device_id} · ${d.state === "never" ? "수신 없음" : ago(d.last_seen)}`,
+    const devs = s.devices.length ? s.devices.map((d) => badge(`${d.device_id} · ${d.state === "never" ? "수신 없음" : ago(d.last_seen)}${d.state === "stale" ? " · 끊김 의심" : ""}`,
       d.state === "ok" ? "b-ok" : d.state === "stale" ? "b-bad" : "b-muted")) : [el("span", { class: "muted", text: "등록된 장치 없음" })];
     return el("article", { class: `card site ${siteLevel(s)}`, tabindex: "0", on: { click: () => openSite(s.site_id), keydown: (e) => e.key === "Enter" && openSite(s.site_id) } },
       el("div", { class: "row" }, el("h3", { text: s.site_id }), el("span", { class: "spacer" }),
