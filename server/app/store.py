@@ -98,7 +98,7 @@ class Store:
     def add_detection(self, site_id: str, det: dict, dedupe_s: float) -> bool:
         """같은 사이트 · 종류 · 창의 탐지가 dedupe_s 안에 있으면 남기지 않음. 새로 남겼으면 True."""
         now = time.time()
-        if self.db.execute("SELECT 1 FROM detections WHERE site_id=? AND kind=? AND win=? AND created_at>=?",
+        if dedupe_s > 0 and self.db.execute("SELECT 1 FROM detections WHERE site_id=? AND kind=? AND win=? AND created_at>=?",   # 0 = 늘 남김 (같은 시계 틱의 두 탐지를 중복으로 버리지 않게)
                            (site_id, det["kind"], det["window"], now - dedupe_s)).fetchone():
             return False
         with self.db:
