@@ -45,6 +45,10 @@ class Rtu(logic.Effects):
         self.process = logic.Process(self, cfg)
         self.env = logic.Environment(self, cfg)
         self.plant = logic.PlantSensors(self, cfg)
+        self.replay = None
+        if cfg.PLANT_SOURCE == "replay":                        # 실제 정수장 수질을 평소 값으로 (표는 쓸 때만 읽는다 - 메모리)
+            import kwater_table
+            self.replay = logic.PlantReplay(kwater_table.ROWS, cfg)
         self.intrusion = logic.Intrusion(self, self.access, cfg)
         self.access.on_auth = self.process.operator_ack       # 조작반 PIN 이 맞으면 센서 위조 래치도 푼다 (현장 운전원 확인)
         self.fw_confirmed = False
@@ -171,7 +175,7 @@ class Rtu(logic.Effects):
         last_tel = None
         while True:
             now = self.now()
-            self.plant.step(self.hal.plant_raw(), now)
+            self.plant.step(self.replay.raws(now) if self.replay else self.hal.plant_raw(), now)
             if self.c.PLANT_TEL_MS and (last_tel is None and now >= 3 * self.c.PLANT_MS or
                                         last_tel is not None and now - last_tel >= self.c.PLANT_TEL_MS):
                 tel = self.plant.telemetry()                 # 첫 값은 평균이 차는 몇 초 뒤에

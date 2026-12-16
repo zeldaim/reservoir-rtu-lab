@@ -8,10 +8,10 @@
 # 무엇이 뜨나 (전부 시뮬레이션 - 실제 시설 · 실제 장치 아님):
 #   관제 서버(api) + nginx     통합 관제 앱 · 장치 API. 브라우저에는 nginx(8090)만 열린다
 #   테스트베드 router · rtu · sidecar · hmi   OT/IT/공격망 3개 + 방화벽 라우터(nftables · IDS) + RTU 에뮬레이터 + Modbus 사이드카 + SCADA 화면(8095)
-#   plant-emu · plant-hmi      정수장 에뮬레이터(지표 + 센서 관계 모니터 - 깨지면 PLANT_REL 로 서버에 보고) · 정수장 공정 화면(8110)
+#   plant-emu · plant-hmi      정수장 에뮬레이터(지표 + 실제 수질 기준선 모니터 - 벗어나면 PLANT_BASE 로 서버에 보고) · 정수장 공정 화면(8110)
 #   mqtt · plant-bridge · mqtt-exporter   정수장 값 · 탐지 → MQTT(plant/#, 비밀번호 + ACL) → 스마트그리드 쪽 구독자 → 지표
 #   fieldbus                   가상 CAN 필드버스 실시간 화면(8097)
-#   plant-sim                  시험용 정수장 장치 - PLANT_TEL 사건을 30초마다 서명해서 서버로 (실제로는 ESP32 펌웨어가 보낸다)
+#   plant-sim                  시험용 정수장 장치 - 성남정수장 실제 수질(K-water)을 PLANT_TEL 로 30초마다 서명해서 서버로 (실제로는 ESP32 펌웨어가 보낸다)
 #   det-exporter · prometheus · grafana   서버 탐지 · 장치 사건 지표 → Prometheus(9090) → Grafana(3000, admin / GRAFANA_PASSWORD)
 #
 # 망: ot · it · atk 는 testbed/docker-compose.yml 과 같은 주소 · 같은 방화벽 규칙. 지표를 모으는 mgmt 망은 따로 둔다(관리망 - 사이드카는 지표 때문에만 붙는다).
@@ -108,9 +108,13 @@ services:
 
   plant-emu:
     <<: *node
-    # --monitor: 센서 관계가 깨지면 plant-mon 신원으로 서버에 보고 (Grafana '탐지 점수 vs 문턱'). --no-rtu-feed: plant-sim 의 고정에 가까운 값을
-    # 센서 값으로 쓰면 모델의 다른 센서와 안 맞아 관계 탐지가 늘 울렸다(12-17 실측 R3 z=+8.5) → 센서 값은 모델 그대로
-    command: python /repo/plant/plant_emulator.py --host 0.0.0.0 --port 5030 --metrics-port 9103 --scale 20 --monitor --rtu-url http://api:8000 --rtu-site site-t --no-rtu-feed --monitor-warmup 120
+    # 실제 정수장 수질이 '평소 값': plant-sim(펌웨어 PLANT_SOURCE=replay 와 같은 표)이 성남정수장 값을 30초마다 보내고, 이 에뮬레이터는
+    #   --rtu-url    장치가 보낸 pH · 탁도 · 염소를 센서 값으로 쓴다 (모델 < 재생 < 장치)
+    #   --replay     같은 시설의 실제 기록(demo/data/kwater_seongnam.csv) - 장치 값이 없을 때 쓰고, 앞 70% 로 기준선을 배운다
+    #   --monitor-real  지금 값이 그 시설의 평소 값(기준선)에서 벗어나면 plant-mon 신원으로 PLANT_BASE 보고 → 서버 PLANT_BASELINE_DEVIATION
+    # 센서 관계 모니터(--monitor)는 같이 못 쓴다: 실제 값과 모델의 다른 센서가 안 맞아 늘 울린다 (docs/REPLICATE.md 6).
+    # --monitor-warmup 120: 켜진 직후 공정이 자리 잡는 동안의 오탐 방지 (12-17)
+    command: python /repo/plant/plant_emulator.py --host 0.0.0.0 --port 5030 --metrics-port 9103 --scale 20 --rtu-url http://api:8000 --rtu-site site-t --replay /repo/demo/data/kwater_seongnam.csv --replay-plant 성남정수장 --replay-use 생활정수 --monitor-real --monitor-warmup 120
     environment: {PLANT_MON_ID: plant-mon, PLANT_MON_TOKEN: tok-plant-mon, PLANT_MON_SECRET: "${PLANT_MON_SECRET:-sec-plant-mon}", RTU_OPERATOR_TOKEN: "${LAB_TOKEN:-op-lab}"}
     depends_on: [api]
     networks: [mgmt]

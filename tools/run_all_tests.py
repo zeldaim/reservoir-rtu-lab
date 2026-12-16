@@ -32,6 +32,7 @@ SUITES = [
     ("serial", "tools/test_serial_frame.py", "시리얼 프레임 · 패리티 비트: 1비트 전부 검출 · 2비트 전부 놓침 · HMAC 은 잡음 (수업 10주차)"),
     ("calling", "tools/test_calling_programs.py", "다른 프로그램 부르기 규칙 (SQL · 셸 · eval · 명령줄 비밀값, LFD121 9장)"),
     ("kernel", "tools/kernel", "커널 분석 도구 (KEV 커널 CVE 판정 · Falco 경보 대조)"),
+    ("kwater", "tools/test_kwater_table.py", "실제 정수장 수질 재생 표: 파이썬 · C++ 펌웨어 · 데모 CSV 같은 값 · 재생 간격 같음 · ADC 레일 밖"),
     ("locks", "tools/test_check_locks.py", "requirements 와 잠금 파일 일치 (Dependabot PR 이 lock 을 안 고치는 경우)"),
     ("reports", "reports/test_reports.py", "일일 · 종합 보고서: 상태 규칙 · LLM 문장 검증 · 규칙 기반 대체 · 추세"),
 ]

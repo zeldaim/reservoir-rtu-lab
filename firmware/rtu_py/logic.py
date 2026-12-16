@@ -482,6 +482,27 @@ class Intrusion:
 
 
 # ── 정수장 센서 ─────────────────────────────────────────
+class PlantReplay:
+    """실제 정수장 수질 표(kwater_table.ROWS)를 ADC 원시값으로 되돌려 PlantSensors 에 넣는다 (2026-12-17).
+    값을 PlantSensors 뒤가 아니라 앞(ADC)에 넣는 이유: 단선 · 단락 · 불가능한 변화 · 경보 판정과 텔레메트리 형식을 가변저항일 때와 똑같이 거치게 하려고.
+    이 값이 '평소 값' 이고, 공격(위조 사건 · 센서 조작)은 이 위에서 벗어난 값으로 보인다 - 서버 쪽 기준선 탐지(PLANT_BASELINE_DEVIATION)가 잡는다."""
+
+    def __init__(self, rows, cfg=config):
+        self.rows, self.c = rows, cfg
+        self.ranges = (cfg.PH_RANGE, cfg.TURB_RANGE, cfg.CL_RANGE)
+
+    def row(self, now):
+        return self.rows[(now // self.c.PLANT_REPLAY_ROW_MS) % len(self.rows)]
+
+    def raws(self, now):
+        out = []
+        for i, v in enumerate(self.row(now)):
+            lo, hi = self.ranges[i]
+            val = v / PlantSensors.SCALE[i]
+            out.append(max(0, min(self.c.ADC_MAX, int((val - lo) * self.c.ADC_MAX / (hi - lo) + 0.5))))
+        return tuple(out)
+
+
 class PlantSensors:
     """pH · 탁도 · 잔류염소 아날로그 센서(ADC 원시값 0~4095)를 공학값으로 바꾸고, 믿을 수 있는지 · 기준을 넘었는지 판정한다.
     측정 사슬의 첫 고리: 센서 -> ADC -> (여기) -> 레지스터 -> SCADA. 단선 · 단락 · 불가능한 변화 · 고착은 값을 버리고(None) 사건으로 남긴다."""
