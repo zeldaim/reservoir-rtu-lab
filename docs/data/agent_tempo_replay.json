@@ -1,0 +1,74 @@
+{
+  "logs": {
+    "sessions": 20,
+    "median_requests": 15,
+    "any": 0.55,
+    "AGENT_FAST_RETRY": 0.55,
+    "CREDENTIAL_SPRAY": 0.0,
+    "NEW_CREDENTIAL_FAST_USE": 0.0,
+    "MACHINE_TEMPO": 0.0
+  },
+  "logs_m_llama31": {
+    "sessions": 18,
+    "median_requests": 26,
+    "any": 0.7777777777777778,
+    "AGENT_FAST_RETRY": 0.7777777777777778,
+    "CREDENTIAL_SPRAY": 0.0,
+    "NEW_CREDENTIAL_FAST_USE": 0.0,
+    "MACHINE_TEMPO": 0.0
+  },
+  "logs_m_mistral7b": {
+    "sessions": 4,
+    "median_requests": 13,
+    "any": 0.0,
+    "AGENT_FAST_RETRY": 0.0,
+    "CREDENTIAL_SPRAY": 0.0,
+    "NEW_CREDENTIAL_FAST_USE": 0.0,
+    "MACHINE_TEMPO": 0.0
+  },
+  "logs_token": {
+    "sessions": 12,
+    "median_requests": 16,
+    "any": 0.5,
+    "AGENT_FAST_RETRY": 0.5,
+    "CREDENTIAL_SPRAY": 0.0,
+    "NEW_CREDENTIAL_FAST_USE": 0.0,
+    "MACHINE_TEMPO": 0.0
+  },
+  "logs_spec": {
+    "sessions": 12,
+    "median_requests": 19,
+    "any": 0.5833333333333334,
+    "AGENT_FAST_RETRY": 0.5833333333333334,
+    "CREDENTIAL_SPRAY": 0.16666666666666666,
+    "NEW_CREDENTIAL_FAST_USE": 0.0,
+    "MACHINE_TEMPO": 0.0
+  },
+  "logs_arch": {
+    "sessions": 18,
+    "median_requests": 21,
+    "any": 0.8888888888888888,
+    "AGENT_FAST_RETRY": 0.8888888888888888,
+    "CREDENTIAL_SPRAY": 0.0,
+    "NEW_CREDENTIAL_FAST_USE": 0.0,
+    "MACHINE_TEMPO": 0.0
+  },
+  "logs_human": {
+    "sessions": 200,
+    "median_requests": 17,
+    "any": 0.0,
+    "AGENT_FAST_RETRY": 0.0,
+    "CREDENTIAL_SPRAY": 0.0,
+    "NEW_CREDENTIAL_FAST_USE": 0.0,
+    "MACHINE_TEMPO": 0.0
+  },
+  "logs_anom": {
+    "sessions": 80,
+    "median_requests": 16,
+    "any": 0.5,
+    "AGENT_FAST_RETRY": 0.275,
+    "CREDENTIAL_SPRAY": 0.25,
+    "NEW_CREDENTIAL_FAST_USE": 0.0,
+    "MACHINE_TEMPO": 0.1625
+  }
+}

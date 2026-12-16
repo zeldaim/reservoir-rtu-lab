@@ -64,6 +64,8 @@ def test_new_credential_used_immediately_after_failures():
     assert "NEW_CREDENTIAL_FAST_USE" not in feed(slow)
     known = [(0.0, True, "found"), (10, False, "a"), (10.3, False, "b"), (10.6, False, "c"), (11.0, True, "found")]
     assert "NEW_CREDENTIAL_FAST_USE" not in feed(known)                                    # 이 출발지가 전에 쓰던 토큰
+    expired = [(0.0, False, "old"), (4.9, False, "old"), (13.6, False, "old"), (35.6, False, "old"), (37.5, True, "new")]
+    assert "NEW_CREDENTIAL_FAST_USE" not in feed(expired)                                  # 만료 토큰 하나를 되풀이하다 새 토큰 (logs_human/expired_token_004)
 
 
 def test_machine_tempo_fast_and_regular():

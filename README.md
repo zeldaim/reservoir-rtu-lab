@@ -60,7 +60,7 @@ python tools/run_all_tests.py        # 묶음별 통과 수 (필요한 패키지
 | Wokwi: MicroPython 공유 로직 자가시험 32/32 (12-03), `rtu.ino` 위조 의심 래치 · PIN 해제 | `[수동]` | 자가시험은 시리얼 출력, 래치 · PIN 은 사용자 보고(로그 없음) |
 | 실제 Wazuh 매니저의 룰 동작, K-water 15일 · HAI 21.03 평가 | `[수동]` | `wazuh-logtest`, `plant/hai_eval.py` 등 한 번 실행한 결과 |
 | 12-13 변경(급변 1초 기준 · 무응답 안전 상태 · CAN 동기화)의 Wokwi 실행 | `[미확인]` | 호스트 시험만. 장치에서는 `ecu_selftest.py` 를 다시 돌려야 한다 |
-| 에이전트 → Wazuh 매니저 전송 · 알림, 실물 CAN · MCU · FPGA, 11-30 이후 MicroPython TLS | `[미확인]` | [시나리오 매트릭스](docs/시나리오_매트릭스.md) §4 |
+| 에이전트 → Wazuh 매니저 전송 · 알림, 실물 CAN · MCU · FPGA, 11-30 이후 MicroPython TLS(탐침 `tools/wokwi/tls_probe.py` 준비, 문서 3.70), Redis 호출자 인증서 이름 확인(8.2 미지원, 3.68), 외부 대형 모델 에이전트에 대한 속도 탐지(로컬 7B 기록만 재생, 3.69) | `[미확인]` | [시나리오 매트릭스](docs/시나리오_매트릭스.md) §4 |
 
 **장치 안전 판단의 알려진 한계** (C 는 `embedded-security/include/sensor_guard.h` 머리말에도 같은 내용):
 - **수위 고정(재생) 검사는 기본 꺼짐**(`LEVEL_FREEZE_MS = 0`) - Wokwi 에서는 사람이 슬라이더를 고정하므로 켜면 오탐이 난다. 출하 설정의 장치는 값을 고정해 재생하는 위조를 혼자서는 못 본다.

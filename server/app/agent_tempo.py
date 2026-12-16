@@ -7,6 +7,7 @@ PSA 가 든 신호: 결정이 빠르다 · 실패한 요청을 곧바로 다시 
   CREDENTIAL_SPRAY        한 출발지가 SPRAY_WINDOW_S 안에 서로 다른 토큰 SPRAY_N 개 이상으로 실패
   NEW_CREDENTIAL_FAST_USE 한 출발지가 실패 NEWCRED_FAILS 번 이상 뒤, 마지막 실패에서 NEWCRED_GAP_S 안에 그 출발지에서 처음 보는 토큰으로 성공
                           (사람이 토큰을 세 번 잘못 넣고 네 번째에 맞게 넣는 것과 가르는 것은 속도다 - 사람은 다시 입력하는 데 몇 초가 걸린다)
+                          그리고 실패한 토큰이 NEWCRED_DISTINCT 종류 이상 (만료된 토큰 하나를 되풀이하다 새 토큰을 붙여 넣는 사람은 제외 - 12-16 재생 실험)
   MACHINE_TEMPO           한 출발지의 최근 60초 요청이 TEMPO_N 개 이상이고 간격 중앙값 < TEMPO_MEDIAN_S, 변동계수 < TEMPO_CV
 
 규칙이다(ML 아님): 왜 잡혔는지 숫자로 말할 수 있다. 기준값은 PSA 의 정성적 설명과 이 레포의 정상 트래픽(장치 30초 주기 ·
@@ -25,7 +26,7 @@ MAX_OBS = 500                # 출발지마다 기억하는 요청 수 상한
 
 FAST_RETRY_S, FAST_RETRY_N = 1.0, 5
 SPRAY_WINDOW_S, SPRAY_N = 300.0, 5
-NEWCRED_FAILS, NEWCRED_WINDOW_S, NEWCRED_GAP_S = 3, 300.0, 2.0
+NEWCRED_FAILS, NEWCRED_WINDOW_S, NEWCRED_GAP_S, NEWCRED_DISTINCT = 3, 300.0, 2.0, 2
 TEMPO_WINDOW_S, TEMPO_N, TEMPO_MEDIAN_S, TEMPO_CV = 60.0, 20, 1.0, 0.2
 
 
@@ -73,7 +74,7 @@ class AgentTempo:
         if ok and fp and fp not in seen_ok:
             fails = [o for o in prev if not o[1] and t - o[0] <= NEWCRED_WINDOW_S]
             gap = t - fails[-1][0] if fails else None
-            if len(fails) >= NEWCRED_FAILS and gap <= NEWCRED_GAP_S:
+            if len(fails) >= NEWCRED_FAILS and gap <= NEWCRED_GAP_S and len({o[2] for o in fails}) >= NEWCRED_DISTINCT:
                 fails = len(fails)
                 out.append(_det("NEW_CREDENTIAL_FAST_USE", ip,
                                 f"실패 {fails}회 뒤 처음 보는 토큰(지문 {fp})으로 성공, 마지막 실패와 {gap:.2f}초",
