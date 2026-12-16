@@ -12,6 +12,76 @@ info:
 http:
   - raw:
       - |
+        GET /api/v1/console/cases HTTP/1.1
+        Host: {{Hostname}}
+        Content-Length: 0
+
+    matchers:
+      - type: status
+        status: [200, 201, 202, 204]
+    extractors:
+      - type: dsl
+        dsl:
+          - '"GET /api/v1/console/cases (operator)"'
+
+  - raw:
+      - |
+        POST /api/v1/console/login HTTP/1.1
+        Host: {{Hostname}}
+        Content-Length: 0
+
+    matchers:
+      - type: status
+        status: [200, 201, 202, 204]
+    extractors:
+      - type: dsl
+        dsl:
+          - '"POST /api/v1/console/login (operator-token-body)"'
+
+  - raw:
+      - |
+        POST /api/v1/console/logout HTTP/1.1
+        Host: {{Hostname}}
+        Content-Length: 0
+
+    matchers:
+      - type: status
+        status: [200, 201, 202, 204]
+    extractors:
+      - type: dsl
+        dsl:
+          - '"POST /api/v1/console/logout (session-cookie)"'
+
+  - raw:
+      - |
+        GET /api/v1/console/me HTTP/1.1
+        Host: {{Hostname}}
+        Content-Length: 0
+
+    matchers:
+      - type: status
+        status: [200, 201, 202, 204]
+    extractors:
+      - type: dsl
+        dsl:
+          - '"GET /api/v1/console/me (operator)"'
+
+  - raw:
+      - |
+        GET /api/v1/console/overview HTTP/1.1
+        Host: {{Hostname}}
+        Content-Length: 0
+
+    matchers:
+      - type: status
+        status: [200, 201, 202, 204]
+    extractors:
+      - type: dsl
+        dsl:
+          - '"GET /api/v1/console/overview (operator)"'
+
+  - raw:
+      - |
         GET /api/v1/sites/site-a/blocklist HTTP/1.1
         Host: {{Hostname}}
         Content-Length: 0
@@ -22,7 +92,35 @@ http:
     extractors:
       - type: dsl
         dsl:
-          - '"GET /api/v1/sites/{site_id}/blocklist (operator-token)"'
+          - '"GET /api/v1/sites/{site_id}/blocklist (operator)"'
+
+  - raw:
+      - |
+        GET /api/v1/sites/site-a/cases/1 HTTP/1.1
+        Host: {{Hostname}}
+        Content-Length: 0
+
+    matchers:
+      - type: status
+        status: [200, 201, 202, 204]
+    extractors:
+      - type: dsl
+        dsl:
+          - '"GET /api/v1/sites/{site_id}/cases/{det_id} (operator)"'
+
+  - raw:
+      - |
+        POST /api/v1/sites/site-a/cases/1 HTTP/1.1
+        Host: {{Hostname}}
+        Content-Length: 0
+
+    matchers:
+      - type: status
+        status: [200, 201, 202, 204]
+    extractors:
+      - type: dsl
+        dsl:
+          - '"POST /api/v1/sites/{site_id}/cases/{det_id} (operator)"'
 
   - raw:
       - |
@@ -36,7 +134,7 @@ http:
     extractors:
       - type: dsl
         dsl:
-          - '"GET /api/v1/sites/{site_id}/detections (operator-token)"'
+          - '"GET /api/v1/sites/{site_id}/detections (operator)"'
 
   - raw:
       - |
@@ -50,7 +148,7 @@ http:
     extractors:
       - type: dsl
         dsl:
-          - '"GET /api/v1/sites/{site_id}/events (operator-token)"'
+          - '"GET /api/v1/sites/{site_id}/events (operator)"'
 
   - raw:
       - |
@@ -78,7 +176,7 @@ http:
     extractors:
       - type: dsl
         dsl:
-          - '"POST /api/v1/sites/{site_id}/report (operator-token)"'
+          - '"POST /api/v1/sites/{site_id}/report (operator)"'
 
   - raw:
       - |
@@ -92,7 +190,7 @@ http:
     extractors:
       - type: dsl
         dsl:
-          - '"GET /api/v1/sites/{site_id}/responses (operator-token)"'
+          - '"GET /api/v1/sites/{site_id}/responses (operator)"'
 
   - raw:
       - |
