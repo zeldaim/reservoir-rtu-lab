@@ -73,7 +73,9 @@ def test_compose_publishes_only_nginx_on_loopback():
     text = (ROOT / "server" / "docker-compose.yml").read_text(encoding="utf-8")
     ports = re.findall(r'ports:\s*\["([^"]+)"\]', text)
     assert ports == ["127.0.0.1:8090:80"]                                # C4/C11: 밖으로 게시되는 포트는 nginx 하나, 루프백만
-    assert "api:" in text and text.split("api:")[1].split("nginx:")[0].count("ports") == 0   # api 는 게시 포트 없음
+    api_section = text.split("\n  api:")[1].split("\n  nginx:")[0]
+    # api 는 게시 포트 없음. 'ports:' 키를 찾는다 - 글자 'ports' 를 세면 'reports' 같은 낱말까지 걸린다(12-16 보고서 폴더 마운트 때 오탐)
+    assert re.search(r"^\s+ports\s*:", api_section, re.M) is None
 
 
 def test_nginx_forwards_only_api_and_healthz():
