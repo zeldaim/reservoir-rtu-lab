@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>배수지 RTU 관제</title>
+<link rel="stylesheet" href="/console/app.css">
+<script src="/console/app.js" defer></script>
+</head>
+<body>
+<section id="login" hidden>
+  <form id="login-form" class="card login">
+    <h1>배수지 RTU 관제</h1>
+    <label for="token">운전원 토큰</label>
+    <input id="token" type="password" autocomplete="current-password" required>
+    <button type="submit">로그인</button>
+    <p id="login-err" class="err" role="alert"></p>
+    <p class="muted">토큰은 로그인에만 쓰고 저장하지 않습니다. 세션은 8시간 뒤 끝납니다.</p>
+  </form>
+</section>
+
+<div id="app" hidden>
+  <header class="top">
+    <h1>배수지 RTU 관제</h1>
+    <nav id="links"></nav>
+    <span class="spacer"></span>
+    <span id="refreshed" class="muted"></span>
+    <span id="who"></span>
+    <button id="logout" class="ghost">로그아웃</button>
+  </header>
+
+  <main>
+    <section>
+      <h2>사이트 상태</h2>
+      <div id="sites" class="grid"></div>
+    </section>
+
+    <section>
+      <div class="row">
+        <h2>사건</h2>
+        <span class="spacer"></span>
+        <label class="muted" for="filter">보기</label>
+        <select id="filter">
+          <option value="open">열린 사건</option>
+          <option value="new">새 사건</option>
+          <option value="ack">확인됨</option>
+          <option value="closed">종결</option>
+          <option value="all">전체</option>
+        </select>
+        <select id="window">
+          <option value="1440">24시간</option>
+          <option value="10080">7일</option>
+          <option value="43200">30일</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table id="cases">
+          <thead><tr><th>시각</th><th>사이트</th><th>종류</th><th>내용</th><th>상태</th><th>담당</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p id="cases-empty" class="muted" hidden>해당하는 사건이 없습니다.</p>
+    </section>
+  </main>
+
+  <aside id="panel" class="panel" hidden>
+    <div class="row"><h2 id="panel-title"></h2><span class="spacer"></span><button id="panel-close" class="ghost" aria-label="닫기">닫기</button></div>
+    <div id="panel-body"></div>
+  </aside>
+</div>
+</body>
+</html>

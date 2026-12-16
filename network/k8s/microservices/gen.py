@@ -110,6 +110,17 @@ http {
       proxy_read_timeout 120s;
     }
     location = /healthz { proxy_pass https://ingest; }
+    # 관제 화면은 operator 가 낸다 (server/nginx.conf 와 같은 헤더 - location 안 add_header 는 server 단을 물려받지 않는다)
+    location /console {
+      limit_req zone=perip burst=20 nodelay;
+      proxy_pass https://operator;
+      proxy_set_header X-Client-IP $client;
+      proxy_hide_header Content-Security-Policy;
+      add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" always;
+      add_header X-Content-Type-Options "nosniff" always;
+      add_header X-Frame-Options "DENY" always;
+      add_header Referrer-Policy "no-referrer" always;
+    }
     location / { return 404; }
   }
 }

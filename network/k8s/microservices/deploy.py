@@ -255,6 +255,39 @@ def e2e():
         why8 = "no match in usermap" in kc("-n", NS, "logs", pgpod, "--since=2m")
         print(f"⑧ 같은 CA 의 맵에 없는 인증서(CN=postgres) → PostgreSQL: {got8} (거부여야 함, ⑥ 의 operator 는 통과) / 서버의 usermap 거부 기록: {why8}")
         ok &= got8 != "1" and why8
+
+        # ⑨ 관제 화면 (2026-12-16): 게이트웨이 → operator 로 화면 파일 · 로그인 · 사건 처리까지.
+        #    세션은 Redis(operator 파드가 여러 개여도 유지), 사건 상태는 PostgreSQL. 쿠키로 쓰는 요청은 전용 헤더 없으면 403(CSRF).
+        def raw(method, path, headers=None, body=None):
+            r = urllib.request.Request(base + path, data=body, headers={**(headers or {}), **fresh_ip()}, method=method)
+            try:
+                x = urllib.request.urlopen(r, timeout=20)
+                return x.status, x.headers, x.read()
+            except urllib.error.HTTPError as e:
+                return e.code, e.headers, e.read()
+        c_page, h_page, b_page = raw("GET", "/console/")
+        csps = h_page.get_all("Content-Security-Policy") or []
+        page_ok = c_page == 200 and "배수지 RTU 관제".encode() in b_page and len(csps) == 1 and "script-src 'self'" in csps[0]
+        c_login, h_login, _ = raw("POST", "/api/v1/console/login", {"Content-Type": "application/json"}, json.dumps({"token": op["token"]}).encode())
+        set_cookie = h_login.get("Set-Cookie", "")
+        cookie = set_cookie.split(";", 1)[0]
+        cookie_ok = c_login == 200 and cookie.startswith("__Host-rtu_console=") and all(f in set_cookie.lower() for f in ("httponly", "secure", "samesite=strict"))
+        CK = {"Cookie": cookie}
+        c_ov, _, b_ov = raw("GET", "/api/v1/console/overview", CK)
+        c_cs, _, b_cs = raw("GET", "/api/v1/console/cases?status=all", CK)
+        rows = json.loads(b_cs).get("cases", []) if c_cs == 200 else []
+        target = next((r for r in rows if r["case"]["status"] == "new"), None)
+        c_csrf = c_ack = None
+        if target:
+            url = f"/api/v1/sites/{target['site_id']}/cases/{target['id']}"
+            ack = json.dumps({"action": "ack", "note": "e2e"}).encode()
+            c_csrf = raw("POST", url, {**CK, "Content-Type": "application/json"}, ack)[0]
+            c_ack = raw("POST", url, {**CK, "Content-Type": "application/json", "X-RTU-Console": "1"}, ack)[0]
+        raw("POST", "/api/v1/console/logout", {**CK, "X-RTU-Console": "1"})
+        c_after = raw("GET", "/api/v1/console/me", CK)[0]
+        print(f"⑨ 관제 화면: 페이지 {c_page}(CSP {len(csps)}개 · 화면용={page_ok}) · 로그인 {c_login}(쿠키 속성={cookie_ok}) · 개요 {c_ov} · "
+              f"사건 {len(rows)}건 · 헤더 없는 쿠키 쓰기 {c_csrf}(403 이어야) · 확인 {c_ack} · 로그아웃 뒤 {c_after}(401 이어야)")
+        ok &= page_ok and cookie_ok and c_ov == 200 and target is not None and c_csrf == 403 and c_ack == 200 and c_after == 401
     finally:
         pf.terminate()
     print("결과:", "모두 통과" if ok else "실패 있음")

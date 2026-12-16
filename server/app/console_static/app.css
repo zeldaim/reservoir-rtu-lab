@@ -1,0 +1,66 @@
+:root {
+  --bg: #0f1419; --card: #182029; --line: #2a3542; --text: #e3e8ee; --muted: #8b98a7;
+  --ok: #3fb37f; --warn: #e0a42f; --bad: #e5534b; --info: #4c9be8; --accent: #4c9be8;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root { --bg: #f4f6f8; --card: #fff; --line: #d8dee5; --text: #18202a; --muted: #5d6b7a; color-scheme: light; }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, "Malgun Gothic", sans-serif; }
+h1 { font-size: 18px; margin: 0; }
+h2 { font-size: 15px; margin: 0 0 10px; }
+button, select, input, textarea { font: inherit; color: inherit; }
+button { background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+button.ghost { background: transparent; border: 1px solid var(--line); color: var(--text); }
+button.danger { background: var(--bad); }
+button:disabled { opacity: .5; cursor: default; }
+select, input, textarea { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.muted { color: var(--muted); }
+.err { color: var(--bad); min-height: 1.5em; }
+.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.spacer { flex: 1; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+
+.login { max-width: 360px; margin: 12vh auto; display: flex; flex-direction: column; gap: 10px; }
+.login h1 { margin-bottom: 8px; }
+
+.top { display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--card); position: sticky; top: 0; z-index: 2; flex-wrap: wrap; }
+.top nav a { color: var(--accent); margin-right: 10px; text-decoration: none; }
+main { padding: 16px; display: flex; flex-direction: column; gap: 24px; max-width: 1400px; margin: 0 auto; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.site { cursor: pointer; display: flex; flex-direction: column; gap: 8px; border-left: 4px solid var(--ok); }
+.site.warn { border-left-color: var(--warn); }
+.site.bad { border-left-color: var(--bad); }
+.site h3 { margin: 0; font-size: 15px; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }
+.stats b { display: block; font-size: 20px; }
+.stats span { font-size: 12px; color: var(--muted); }
+.devs { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; border: 1px solid currentColor; white-space: nowrap; }
+.b-ok { color: var(--ok); } .b-warn { color: var(--warn); } .b-bad { color: var(--bad); } .b-info { color: var(--info); } .b-muted { color: var(--muted); }
+
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: 12px; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: rgba(76, 155, 232, .08); }
+tbody tr.new td:first-child { box-shadow: inset 3px 0 var(--bad); }
+td.detail { max-width: 520px; overflow-wrap: anywhere; }
+td.time { white-space: nowrap; }
+
+.panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 100vw); background: var(--card); border-left: 1px solid var(--line); padding: 16px; overflow-y: auto; z-index: 3; box-shadow: -8px 0 24px rgba(0,0,0,.3); }
+.panel h3 { font-size: 14px; margin: 18px 0 8px; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; overflow-wrap: anywhere; }
+.log { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.log li { border-left: 2px solid var(--line); padding-left: 8px; }
+.actions { display: flex; flex-direction: column; gap: 8px; }
+.actions textarea { min-height: 60px; resize: vertical; }
+.list { list-style: none; padding: 0; margin: 0; }
+.list li { display: flex; gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+pre.report { white-space: pre-wrap; background: var(--bg); padding: 10px; border-radius: 6px; max-height: 320px; overflow: auto; }

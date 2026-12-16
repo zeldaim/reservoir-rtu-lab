@@ -1,0 +1,210 @@
+"""관제 화면 API 시험 — 여러 사이트 개요 · 사건 처리 · 사이트 권한."""
+import os
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+os.environ["RTU_AUTOSTART"] = "0"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.cases import CaseError, next_state  # noqa: E402
+from app.main import create_app  # noqa: E402
+from app.security import Device  # noqa: E402
+from app.store import Store  # noqa: E402
+
+DEVS = [Device("rtu-a1", "site-a", "tok-a1", b"s"), Device("rtu-b1", "site-b", "tok-b1", b"s")]
+OPS = {"op-a": {"name": "운전원A", "token": "op-a", "sites": ["site-a"]},
+       "op-ab": {"name": "관제B", "token": "op-ab", "sites": ["site-a", "site-b"]}}
+H = {"A": {"Authorization": "Bearer op-a"}, "AB": {"Authorization": "Bearer op-ab"}}
+
+
+@pytest.fixture
+def client(tmp_path):
+    return TestClient(create_app(store=Store(tmp_path / "t.db"), devices={d.token: d for d in DEVS}, operators=OPS))
+
+
+def det(client, site, detail="x"):
+    client.app.state.store.add_detection(site, {"kind": "K", "window": detail, "detail": detail}, dedupe_s=0)
+    return client.app.state.store.case_queue(site, 0)[0]["id"]
+
+
+def test_overview_needs_operator(client):
+    assert client.get("/api/v1/console/overview").status_code == 401
+    assert client.get("/api/v1/console/overview", headers={"Authorization": "Bearer tok-a1"}).status_code == 401   # 장치 토큰은 운전원 아님
+
+
+def test_overview_lists_only_own_sites(client):
+    det(client, "site-b")
+    client.app.state.store.add_events("site-a", "rtu-a1", 1, [{"t": 1, "type": "BOOT", "detail": ""}])
+    a = client.get("/api/v1/console/overview", headers=H["A"]).json()
+    assert [s["site_id"] for s in a["sites"]] == ["site-a"]
+    assert a["sites"][0]["devices"] == [{"device_id": "rtu-a1", "last_seen": pytest.approx(time.time(), abs=60), "state": "ok"}]
+    ab = client.get("/api/v1/console/overview", headers=H["AB"]).json()
+    b = next(s for s in ab["sites"] if s["site_id"] == "site-b")
+    assert b["devices"][0]["state"] == "never" and b["new_cases"] == 1 and b["open_cases"] == 1
+
+
+def test_cases_merge_sites_and_filter(client):
+    ia, ib = det(client, "site-a", "a"), det(client, "site-b", "b")
+    rows = client.get("/api/v1/console/cases", headers=H["AB"]).json()["cases"]
+    assert {r["site_id"] for r in rows} == {"site-a", "site-b"}
+    assert [r["site_id"] for r in client.get("/api/v1/console/cases", headers=H["A"]).json()["cases"]] == ["site-a"]
+    r = client.post(f"/api/v1/sites/site-b/cases/{ib}", headers=H["AB"], json={"action": "close", "resolution": "test"})
+    assert r.status_code == 200 and r.json()["status"] == "closed"
+    open_ = client.get("/api/v1/console/cases", headers=H["AB"]).json()["cases"]
+    assert [x["id"] for x in open_] == [ia]                              # 기본은 열린 사건만
+    assert len(client.get("/api/v1/console/cases?status=all", headers=H["AB"]).json()["cases"]) == 2
+    assert client.get("/api/v1/console/cases?status=bogus", headers=H["AB"]).status_code == 400
+
+
+def test_case_update_other_site_forbidden_and_recorded(client):
+    ib = det(client, "site-b")
+    r = client.post(f"/api/v1/sites/site-b/cases/{ib}", headers=H["A"], json={"action": "ack"})
+    assert r.status_code == 403                                          # 운전원A 는 site-b 담당 아님
+    kinds = [c["det"]["kind"] for c in client.app.state.store.case_queue("site-b", 0)]
+    assert "CROSS_SITE_DENIED" in kinds                                  # 당한 사이트 쪽에 기록 (기존 BOLA 방어와 같은 길)
+
+
+def test_case_id_from_other_site_is_404(client):
+    ib = det(client, "site-b")
+    assert client.post(f"/api/v1/sites/site-a/cases/{ib}", headers=H["AB"], json={"action": "ack"}).status_code == 404
+    assert client.get(f"/api/v1/sites/site-a/cases/{ib}", headers=H["AB"]).status_code == 404
+
+
+def test_case_rules_via_api(client):
+    ia = det(client, "site-a")
+    url = f"/api/v1/sites/site-a/cases/{ia}"
+    assert client.post(url, headers=H["A"], json={"action": "close"}).status_code == 400            # 판정 없음
+    assert client.post(url, headers=H["A"], json={"action": "nuke"}).status_code == 400
+    assert client.post(url, headers=H["A"], content=b"not json").status_code == 400
+    assert client.post(url, headers=H["A"], json={"action": "ack"}).status_code == 200
+    assert client.post(url, headers=H["A"], json={"action": "ack"}).status_code == 409             # 두 번 확인
+    assert client.post(url, headers=H["A"], json={"action": "note", "note": "x" * 501}).status_code == 400
+    c = client.get(url, headers=H["A"]).json()
+    assert c["case"]["status"] == "ack" and c["log"][0]["operator"] == "운전원A"
+
+
+@pytest.mark.parametrize("cur,action,kw,want", [
+    (None, "ack", {}, "ack"),
+    (None, "close", {"resolution": "benign"}, "closed"),
+    ({"status": "ack", "assignee": "A", "resolution": None}, "assign", {"assignee": "B"}, "ack"),
+    ({"status": "closed", "assignee": "A", "resolution": "test"}, "reopen", {}, "ack"),
+    ({"status": "closed", "assignee": "A", "resolution": "test"}, "note", {"note": "추가"}, "closed"),
+])
+def test_next_state_allowed(cur, action, kw, want):
+    assert next_state(cur, action, "op", **kw)[0]["status"] == want
+
+
+@pytest.mark.parametrize("cur,action,kw", [
+    ({"status": "ack"}, "ack", {}),
+    ({"status": "closed"}, "assign", {"assignee": "B"}),
+    ({"status": "closed"}, "close", {"resolution": "test"}),
+    (None, "reopen", {}),
+    (None, "note", {}),
+    (None, "assign", {"assignee": "  "}),
+    (None, "close", {"resolution": "maybe"}),
+])
+def test_next_state_rejected(cur, action, kw):
+    with pytest.raises(CaseError):
+        next_state(cur, action, "op", **kw)
+
+
+# ── 관제 화면 로그인 (세션 쿠키) ──
+@pytest.fixture
+def web(tmp_path):
+    """https 로 부른다 — 세션 쿠키가 Secure 라서 http 로는 브라우저(그리고 httpx)가 다시 보내지 않는다."""
+    return TestClient(create_app(store=Store(tmp_path / "w.db"), devices={d.token: d for d in DEVS}, operators=OPS),
+                      base_url="https://testserver")
+
+
+CSRF = {"X-RTU-Console": "1"}
+
+
+def test_login_sets_hardened_cookie(web):
+    r = web.post("/api/v1/console/login", json={"token": "op-ab"})
+    assert r.status_code == 200 and r.json()["operator"] == "관제B"
+    sc = r.headers["set-cookie"].lower()
+    assert sc.startswith("__host-rtu_console=") and "httponly" in sc and "secure" in sc and "samesite=strict" in sc and "path=/" in sc
+    assert "op-ab" not in r.headers["set-cookie"]                         # 토큰 원문은 쿠키에 없다
+    assert web.get("/api/v1/console/me").json()["sites"] == ["site-a", "site-b"]
+    assert web.get("/api/v1/console/overview").status_code == 200
+
+
+def test_login_wrong_token(web):
+    assert web.post("/api/v1/console/login", json={"token": "nope"}).status_code == 401
+    assert web.post("/api/v1/console/login", content=b"{").status_code == 400
+    assert web.get("/api/v1/console/me").status_code == 401
+
+
+def test_login_is_rate_limited(web):
+    codes = [web.post("/api/v1/console/login", json={"token": f"g{i}"}, headers={"X-Client-IP": "7.7.7.7"}).status_code for i in range(40)]
+    assert 429 in codes and codes[0] == 401
+
+
+def test_cookie_write_needs_csrf_header(web):
+    web.post("/api/v1/console/login", json={"token": "op-a"})
+    ia = det(web, "site-a")
+    url = f"/api/v1/sites/site-a/cases/{ia}"
+    assert web.post(url, json={"action": "ack"}).status_code == 403                 # 쿠키만 있고 전용 헤더 없음 = 다른 사이트가 만든 요청
+    assert web.post(url, json={"action": "ack"}, headers=CSRF).status_code == 200
+    assert web.delete("/api/v1/sites/site-a/safe_mode").status_code == 403         # 기존 운전원 API 도 같은 규칙
+    assert web.delete("/api/v1/sites/site-a/safe_mode", headers=CSRF).status_code == 200
+
+
+def test_cookie_session_keeps_site_scope(web):
+    web.post("/api/v1/console/login", json={"token": "op-a"})
+    assert web.get("/api/v1/sites/site-b/events").status_code == 403
+
+
+def test_logout_kills_session_server_side(web):
+    web.post("/api/v1/console/login", json={"token": "op-a"})
+    sid = web.cookies.get("__Host-rtu_console")
+    assert web.post("/api/v1/console/logout").status_code == 200
+    web.cookies.set("__Host-rtu_console", sid, domain="testserver")              # 훔쳐 둔 쿠키를 다시 써도
+    assert web.get("/api/v1/console/me").status_code == 401                        # 서버에서 지웠으니 안 된다
+
+
+def test_forged_cookie_rejected(web):
+    web.cookies.set("__Host-rtu_console", "made-up", domain="testserver")
+    assert web.get("/api/v1/console/me").status_code == 401
+
+
+def test_session_stores_hash_not_sid(web):
+    web.post("/api/v1/console/login", json={"token": "op-a"})
+    sid = web.cookies.get("__Host-rtu_console")
+    sess = web.app.state.shared._sess
+    assert sid not in sess and all("op-a" not in v[0] for v in sess.values())
+
+
+def test_static_console_served_with_csp(web):
+    r = web.get("/console/")
+    assert r.status_code == 200 and "배수지 RTU 관제" in r.text
+    csp = r.headers["content-security-policy"]
+    assert "script-src 'self'" in csp and "unsafe-inline" not in csp and "frame-ancestors 'none'" in csp
+    assert web.get("/console/app.js").headers["content-type"].startswith("text/javascript")
+    assert web.get("/console/..%2Fmain.py").status_code == 404
+    assert web.get("/console/main.py").status_code == 404
+    assert web.get("/console", follow_redirects=False).status_code == 308
+
+
+def test_console_js_never_uses_innerhtml():
+    """탐지 내용은 공격자 문자열이다 — 화면 코드가 HTML 로 해석하는 길을 쓰지 않는지 소스에서 확인."""
+    src = (Path(__file__).resolve().parents[1] / "app" / "console_static" / "app.js").read_text(encoding="utf-8")
+    for bad in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function"):
+        assert bad not in src, bad
+
+
+def test_console_routes_not_in_openapi(web):
+    paths = web.app.openapi()["paths"]
+    assert not any(p.startswith("/console") for p in paths)
+    assert "/api/v1/console/overview" in paths
+
+
+def test_console_routes_only_on_operator_role(tmp_path):
+    app = create_app(store=Store(tmp_path / "i.db"), devices={d.token: d for d in DEVS}, operators=OPS, role="ingest")
+    c = TestClient(app, base_url="https://testserver")
+    assert c.get("/console/").status_code == 404 and c.post("/api/v1/console/login", json={"token": "op-a"}).status_code == 404

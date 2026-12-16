@@ -31,7 +31,7 @@ def test_bom_is_cyclonedx_services_with_auth_on_every_api():
     apis = bom["services"][0]["services"]
     assert len(apis) == len(apibom.AUTH)
     unauth = [s["name"] for s in apis if not s["authenticated"]]
-    assert unauth == ["GET /healthz"]                       # 인증 없는 API 는 이것 하나뿐이어야 한다
+    assert sorted(unauth) == ["GET /console", "GET /console/", "GET /console/{name}", "GET /healthz"]   # 인증 없음 = 살아 있음 + 정적 화면 파일(데이터 없음)뿐
     lowering = [s["name"] for s in apis if s["name"].startswith("DELETE")]
-    assert all(dict((p["name"], p["value"]) for p in s["properties"])["rtu:auth"] == "operator-token"
+    assert all(dict((p["name"], p["value"]) for p in s["properties"])["rtu:auth"] == "operator"
                for s in apis if s["name"] in lowering)

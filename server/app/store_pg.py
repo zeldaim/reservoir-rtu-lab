@@ -12,7 +12,8 @@ import re
 import threading
 import time
 
-from .store import MAX_DETAIL, MAX_TYPE, Store
+from .cases import next_state
+from .store import MAX_DETAIL, MAX_TYPE, Store, _case_row
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS events (
@@ -43,6 +44,16 @@ CREATE TABLE IF NOT EXISTS responses (
   action TEXT NOT NULL, target TEXT NOT NULL, detail TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_resp_site_time ON responses(site_id, created_at);
+CREATE TABLE IF NOT EXISTS cases (
+  det_id BIGINT PRIMARY KEY, site_id TEXT NOT NULL, status TEXT NOT NULL, assignee TEXT, resolution TEXT,
+  updated_at DOUBLE PRECISION NOT NULL
+);
+CREATE TABLE IF NOT EXISTS case_log (
+  id BIGSERIAL PRIMARY KEY, det_id BIGINT NOT NULL, site_id TEXT NOT NULL, created_at DOUBLE PRECISION NOT NULL,
+  operator TEXT NOT NULL, action TEXT NOT NULL, note TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_caselog_det ON case_log(det_id);
+CREATE INDEX IF NOT EXISTS ix_events_site_dev ON events(site_id, device_id, received_at);
 """
 
 
@@ -172,6 +183,44 @@ class PgStore:
                                 "ORDER BY id", (site_id, since))
         return [{"created_at": r[0], "action": r[1], "target": r[2], "detail": r[3]} for r in cur.fetchall()]
 
+    # ── 관제 사건 처리 (cases.py 규칙, store.Store 와 같은 계약) ──
+    _CASE_SELECT = ("SELECT d.id, d.created_at, d.detail_json, COALESCE(c.status, 'new'), c.assignee, c.resolution, c.updated_at"
+                    " FROM detections d LEFT JOIN cases c ON c.det_id = d.id")
+
+    def case_queue(self, site_id, since, limit=200) -> list[dict]:
+        cur = self.conn.execute(self._CASE_SELECT + " WHERE d.site_id=%s AND d.created_at>=%s ORDER BY d.id DESC LIMIT %s",  # calling-ok: 고정 문자열 두 개를 이어 붙임(값은 자리표시자)
+                                (site_id, since, limit))
+        return [_case_row(site_id, r) for r in cur.fetchall()]
+
+    def case(self, site_id, det_id) -> dict | None:
+        r = self.conn.execute(self._CASE_SELECT + " WHERE d.site_id=%s AND d.id=%s", (site_id, det_id)).fetchone()  # calling-ok: 고정 문자열 두 개를 이어 붙임(값은 자리표시자)
+        if r is None:
+            return None
+        log = self.conn.execute("SELECT created_at, operator, action, note FROM case_log WHERE det_id=%s ORDER BY id", (det_id,)).fetchall()
+        return {**_case_row(site_id, r), "log": [{"created_at": x[0], "operator": x[1], "action": x[2], "note": x[3]} for x in log]}
+
+    def update_case(self, site_id, det_id, operator, action, assignee=None, resolution=None, note="") -> dict | None:
+        with self.conn.transaction():
+            # 같은 사건을 두 운전원이 동시에 바꿀 때 순서대로 (둘 다 new 를 보고 둘 다 ack 하는 일 방지)
+            self.conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"case\x1f{int(det_id)}",))
+            if self.conn.execute("SELECT 1 FROM detections WHERE site_id=%s AND id=%s", (site_id, det_id)).fetchone() is None:
+                return None
+            r = self.conn.execute("SELECT status, assignee, resolution FROM cases WHERE det_id=%s", (det_id,)).fetchone()
+            new, log_note = next_state(None if r is None else {"status": r[0], "assignee": r[1], "resolution": r[2]},
+                                       action, operator, assignee, resolution, note)
+            now = time.time()
+            self.conn.execute("INSERT INTO cases(det_id, site_id, status, assignee, resolution, updated_at) VALUES (%s,%s,%s,%s,%s,%s)"
+                              " ON CONFLICT(det_id) DO UPDATE SET status=EXCLUDED.status, assignee=EXCLUDED.assignee,"
+                              " resolution=EXCLUDED.resolution, updated_at=EXCLUDED.updated_at",
+                              (det_id, site_id, new["status"], new["assignee"], new["resolution"], now))
+            self.conn.execute("INSERT INTO case_log(det_id, site_id, created_at, operator, action, note) VALUES (%s,%s,%s,%s,%s,%s)",
+                              (det_id, site_id, now, operator, action, log_note))
+        return {**new, "updated_at": now}
+
+    def device_last_seen(self, site_id) -> dict[str, float]:
+        return dict(self.conn.execute("SELECT device_id, MAX(received_at) FROM events WHERE site_id=%s GROUP BY device_id",
+                                      (site_id,)).fetchall())
+
 
 def _retry_once(fn):
     """연결이 끊긴 것(DB 파드 재시작 · 네트워크 순간 단절)이면 연결을 버리고 한 번만 다시 해 본다.
@@ -188,5 +237,6 @@ def _retry_once(fn):
 
 
 for _name in ("last_seq", "add_events", "events", "add_detection", "detections", "save_report", "latest_report", "add_block",
-              "active_blocks", "remove_block", "set_safe_mode", "safe_mode", "clear_safe_mode", "add_response", "responses"):
+              "active_blocks", "remove_block", "set_safe_mode", "safe_mode", "clear_safe_mode", "add_response", "responses",
+              "case_queue", "case", "update_case", "device_last_seen"):
     setattr(PgStore, _name, _retry_once(getattr(PgStore, _name)))

@@ -8,6 +8,8 @@ import threading
 import time
 from pathlib import Path
 
+from .cases import next_state
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS events (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -37,6 +39,16 @@ CREATE TABLE IF NOT EXISTS responses (
   action TEXT NOT NULL, target TEXT NOT NULL, detail TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_resp_site_time ON responses(site_id, created_at);
+CREATE TABLE IF NOT EXISTS cases (
+  det_id INTEGER PRIMARY KEY, site_id TEXT NOT NULL, status TEXT NOT NULL, assignee TEXT, resolution TEXT,
+  updated_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS case_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, det_id INTEGER NOT NULL, site_id TEXT NOT NULL, created_at REAL NOT NULL,
+  operator TEXT NOT NULL, action TEXT NOT NULL, note TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_caselog_det ON case_log(det_id);
+CREATE INDEX IF NOT EXISTS ix_events_site_dev ON events(site_id, device_id, received_at);
 """
 
 MAX_TYPE, MAX_DETAIL = 16, 64        # 장치 펌웨어의 Event 구조와 같은 크기 (넘치면 잘라서 저장)
@@ -164,3 +176,51 @@ class Store:
         cur = self.db.execute("SELECT created_at, action, target, detail FROM responses WHERE site_id=? AND created_at>=? "
                               "ORDER BY id", (site_id, since))
         return [{"created_at": r[0], "action": r[1], "target": r[2], "detail": r[3]} for r in cur]
+
+    # ── 관제 사건 처리 (cases.py 규칙) ──
+    def case_queue(self, site_id: str, since: float, limit: int = 200) -> list[dict]:
+        """창 안의 탐지를 최신순으로, 처리 상태(없으면 new)를 붙여서."""
+        cur = self.db.execute("SELECT d.id, d.created_at, d.detail_json, COALESCE(c.status, 'new'), c.assignee, c.resolution, c.updated_at"
+                              " FROM detections d LEFT JOIN cases c ON c.det_id = d.id"
+                              " WHERE d.site_id=? AND d.created_at>=? ORDER BY d.id DESC LIMIT ?", (site_id, since, limit))
+        return [_case_row(site_id, r) for r in cur]
+
+    def case(self, site_id: str, det_id: int) -> dict | None:
+        r = self.db.execute("SELECT d.id, d.created_at, d.detail_json, COALESCE(c.status, 'new'), c.assignee, c.resolution, c.updated_at"
+                            " FROM detections d LEFT JOIN cases c ON c.det_id = d.id WHERE d.site_id=? AND d.id=?",
+                            (site_id, det_id)).fetchone()
+        if r is None:
+            return None
+        log = self.db.execute("SELECT created_at, operator, action, note FROM case_log WHERE det_id=? ORDER BY id", (det_id,))
+        return {**_case_row(site_id, r), "log": [{"created_at": x[0], "operator": x[1], "action": x[2], "note": x[3]} for x in log]}
+
+    _case_lock = threading.Lock()
+
+    def update_case(self, site_id: str, det_id: int, operator: str, action: str, assignee: str | None = None,
+                    resolution: str | None = None, note: str = "") -> dict | None:
+        """탐지가 이 사이트 것이 아니면 None. 규칙 위반은 cases.CaseError. 상태와 기록은 한 트랜잭션."""
+        with self._case_lock:                            # 읽고-판단하고-쓰기가 같은 프로세스 스레드끼리 겹치지 않게
+            if self.db.execute("SELECT 1 FROM detections WHERE site_id=? AND id=?", (site_id, det_id)).fetchone() is None:
+                return None
+            r = self.db.execute("SELECT status, assignee, resolution FROM cases WHERE det_id=?", (det_id,)).fetchone()
+            new, log_note = next_state(None if r is None else {"status": r[0], "assignee": r[1], "resolution": r[2]},
+                                       action, operator, assignee, resolution, note)
+            now = time.time()
+            with self.db:
+                self.db.execute("INSERT INTO cases(det_id, site_id, status, assignee, resolution, updated_at) VALUES (?,?,?,?,?,?)"
+                                " ON CONFLICT(det_id) DO UPDATE SET status=excluded.status, assignee=excluded.assignee,"
+                                " resolution=excluded.resolution, updated_at=excluded.updated_at",
+                                (det_id, site_id, new["status"], new["assignee"], new["resolution"], now))
+                self.db.execute("INSERT INTO case_log(det_id, site_id, created_at, operator, action, note) VALUES (?,?,?,?,?,?)",
+                                (det_id, site_id, now, operator, action, log_note))
+        return {**new, "updated_at": now}
+
+    def device_last_seen(self, site_id: str) -> dict[str, float]:
+        """장치별 마지막 수신 시각 — 관제 화면의 '장치가 살아 있나'."""
+        return dict(self.db.execute("SELECT device_id, MAX(received_at) FROM events WHERE site_id=? GROUP BY device_id", (site_id,)))
+
+
+def _case_row(site_id: str, r) -> dict:
+    """탐지 본문(det)과 처리 상태(case)를 따로 둔다 — 탐지에 'status' 같은 같은 이름 키가 있어서(인증 거부의 HTTP 코드) 섞으면 덮어쓴다."""
+    return {"id": r[0], "site_id": site_id, "created_at": r[1], "det": json.loads(r[2]),
+            "case": {"status": r[3], "assignee": r[4], "resolution": r[5], "updated_at": r[6]}}

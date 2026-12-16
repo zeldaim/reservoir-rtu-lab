@@ -200,3 +200,43 @@ def test_pg_event_and_seq_are_one_transaction():
         assert s.last_seq() == {} and s.events("s1", 0) == []
     finally:
         s.drop_schema()
+
+
+# ── 관제 사건 처리 (cases.py) ──
+def test_case_lifecycle(st):
+    from app.cases import CaseError
+    st.add_detection("s1", {"kind": "K", "window": "w", "status": 401, "detail": "a"}, dedupe_s=0)
+    st.add_detection("s1", {"kind": "K", "window": "w", "detail": "b"}, dedupe_s=0)
+    q = st.case_queue("s1", 0)
+    assert [c["det"]["detail"] for c in q] == ["b", "a"]                  # 최신순
+    assert all(c["case"]["status"] == "new" for c in q)
+    assert q[1]["det"]["status"] == 401                                  # 탐지 본문의 같은 이름 키가 처리 상태에 덮이지 않는다
+    did = q[1]["id"]
+    assert st.update_case("s1", did, "A", "ack")["assignee"] == "A"     # 확인한 사람이 담당
+    with pytest.raises(CaseError):
+        st.update_case("s1", did, "B", "ack")                           # 이미 확인됨
+    with pytest.raises(CaseError):
+        st.update_case("s1", did, "A", "close")                         # 판정 없이 종결 안 됨
+    r = st.update_case("s1", did, "A", "close", resolution="false_positive", note="점검 작업")
+    assert r["status"] == "closed" and r["resolution"] == "false_positive"
+    assert st.update_case("s1", did, "B", "reopen")["status"] == "ack"
+    c = st.case("s1", did)
+    assert [x["action"] for x in c["log"]] == ["ack", "close", "reopen"] and "점검 작업" in c["log"][1]["note"]
+    assert c["case"]["resolution"] is None                               # 다시 열면 판정은 지운다
+
+
+def test_case_is_site_scoped(st):
+    st.add_detection("s1", {"kind": "K", "window": "w", "detail": "a"}, dedupe_s=0)
+    did = st.case_queue("s1", 0)[0]["id"]
+    assert st.case("s2", did) is None                                    # 다른 사이트 이름으로는 안 보이고
+    assert st.update_case("s2", did, "X", "ack") is None                 # 못 바꾼다
+    assert st.case_queue("s1", 0)[0]["case"]["status"] == "new"
+
+
+def test_device_last_seen(st):
+    assert st.device_last_seen("s1") == {}
+    st.add_events("s1", "d1", 1, [{"t": 1, "type": "T", "detail": ""}])
+    st.add_events("s1", "d2", 1, [{"t": 1, "type": "T", "detail": ""}])
+    st.add_events("s2", "d9", 1, [{"t": 1, "type": "T", "detail": ""}])
+    seen = st.device_last_seen("s1")
+    assert set(seen) == {"d1", "d2"} and all(abs(v - time.time()) < 60 for v in seen.values())

@@ -10,6 +10,7 @@ RedisState   - 여러 워커 · 여러 서비스가 같이 본다. 번호 갱신
 from __future__ import annotations
 
 import threading
+import time
 import uuid
 from typing import Protocol
 
@@ -21,6 +22,10 @@ class SharedState(Protocol):
     def claim_seq(self, device_id: str, seq: int) -> bool: ...        # 현재보다 크면 올리고 True (원자적)
     def rollback_seq(self, device_id: str, seq: int, prev: int) -> None: ...  # 저장 실패 시 seq 를 prev 로 되돌림
     def rate_hit(self, ip: str, now: float) -> bool: ...              # 거부해야 하면 True
+    # 관제 화면 로그인 세션 (키 = 세션 ID 의 해시, 값 = 짧은 문자열). 만료는 저장하는 쪽이 정한다.
+    def session_put(self, key: str, value: str, ttl_s: int) -> None: ...
+    def session_get(self, key: str) -> str | None: ...
+    def session_del(self, key: str) -> None: ...
 
 
 class SeqView:
@@ -57,6 +62,20 @@ class MemoryState:
     def rate_hit(self, ip, now):
         with self._lock:
             return ratelimit.hit(self._hits, ip, now)
+
+    def session_put(self, key, value, ttl_s):
+        with self._lock:
+            now = time.time()
+            self._sess = {k: v for k, v in getattr(self, "_sess", {}).items() if v[1] > now}   # 만료된 것 정리
+            self._sess[key] = (value, now + ttl_s)
+
+    def session_get(self, key):
+        v = getattr(self, "_sess", {}).get(key)
+        return v[0] if v and v[1] > time.time() else None
+
+    def session_del(self, key):
+        with self._lock:
+            getattr(self, "_sess", {}).pop(key, None)
 
 
 # KEYS[1]=seq 해시 · KEYS[2]=채움 표시, ARGV: 장치 · 새 번호.  현재보다 크면 갱신하고 1, 아니면 0.
@@ -96,6 +115,7 @@ class RedisState:
         import redis                                    # Redis 를 안 쓰는 환경(시험 · 로컬)에서는 import 도 안 한다
         self.r = client or redis.Redis.from_url(url, decode_responses=True, socket_timeout=2)
         self._seq_key, self._rate_prefix, self._seeded_key = f"{prefix}:seq", f"{prefix}:rate:", f"{prefix}:seq:seeded"
+        self._sess_prefix = f"{prefix}:sess:"
         self.source = None            # () -> {장치: 마지막 번호}. 보통 DB(device_seq). Redis 가 비워지면 여기서 다시 채운다
         self._claim = self.r.register_script(_CLAIM)
         self._rollback = self.r.register_script(_ROLLBACK)
@@ -131,3 +151,12 @@ class RedisState:
     def rate_hit(self, ip, now):
         n = self._rate(keys=[self._rate_prefix + ip], args=[now, ratelimit.WINDOW_S, uuid.uuid4().hex])
         return int(n) > ratelimit.MAX_HITS
+
+    def session_put(self, key, value, ttl_s):
+        self.r.set(self._sess_prefix + key, value, ex=int(ttl_s))
+
+    def session_get(self, key):
+        return self.r.get(self._sess_prefix + key)
+
+    def session_del(self, key):
+        self.r.delete(self._sess_prefix + key)

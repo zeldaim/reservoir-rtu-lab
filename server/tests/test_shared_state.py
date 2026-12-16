@@ -6,6 +6,7 @@ MemoryState 와 RedisState 가 같은 계약 시험을 받는다. Redis 가 없�
 import os
 import sys
 import threading
+import time
 import uuid
 
 import pytest
@@ -173,3 +174,24 @@ def test_redis_wipe_does_not_reopen_replay_window():
     for k in s.r.scan_iter(match=f"{prefix}:*"):
         s.r.delete(k)
     assert s.last_seq("d1") == 8                        # 읽기도 DB 기준으로 되살아난다
+
+
+def test_console_session_roundtrip_and_expiry(state):
+    assert state.session_get("k") is None
+    state.session_put("k", "fp1", ttl_s=60)
+    assert state.session_get("k") == "fp1"
+    state.session_del("k")
+    assert state.session_get("k") is None
+    state.session_put("short", "fp2", ttl_s=1)
+    time.sleep(1.3)
+    assert state.session_get("short") is None                  # 만료되면 사라진다 (Redis 는 EX, 메모리는 시각 비교)
+
+
+@NEED_REDIS
+def test_console_session_shared_between_workers():
+    prefix = "t" + uuid.uuid4().hex[:8]
+    a, b = RedisState(REDIS_URL, prefix), RedisState(REDIS_URL, prefix)
+    a.session_put("k", "fp", ttl_s=60)
+    assert b.session_get("k") == "fp"                          # 워커 A 에서 로그인 → 워커 B 에서도 유효
+    b.session_del("k")
+    assert a.session_get("k") is None                          # 로그아웃도 모든 워커에 바로

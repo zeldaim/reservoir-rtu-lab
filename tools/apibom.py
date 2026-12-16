@@ -29,13 +29,24 @@ AUTH = {
     ("GET", "/healthz"): ("none", "anyone", "public", "살아 있는지"),
     ("POST", "/api/v1/sites/{site_id}/events"): ("device-hmac", "device", "operational", "장치 → 서버 사건 (토큰 + HMAC 서명 + 시각 + 일련번호)"),
     ("GET", "/api/v1/sites/{site_id}/summary"): ("device-token", "device", "operational", "장치 LCD 한 줄 · 안전 모드"),
-    ("GET", "/api/v1/sites/{site_id}/events"): ("operator-token", "operator", "operational", "운전원 사건 조회 (자기 사이트만)"),
-    ("GET", "/api/v1/sites/{site_id}/blocklist"): ("operator-token", "operator", "security", "차단 목록 · 안전 모드 (게이트웨이 · 방화벽이 읽음)"),
-    ("DELETE", "/api/v1/sites/{site_id}/blocklist/{ip}"): ("operator-token", "operator", "security", "차단 해제 (안전을 낮추는 동작)"),
-    ("DELETE", "/api/v1/sites/{site_id}/safe_mode"): ("operator-token", "operator", "security", "안전 모드 해제 (안전을 낮추는 동작)"),
-    ("GET", "/api/v1/sites/{site_id}/responses"): ("operator-token", "operator", "security", "자동 대응 기록"),
-    ("GET", "/api/v1/sites/{site_id}/detections"): ("operator-token", "operator", "security", "탐지 기록"),
-    ("POST", "/api/v1/sites/{site_id}/report"): ("operator-token", "operator", "operational", "AI · 규칙 사고 보고서 만들기"),
+    ("GET", "/api/v1/sites/{site_id}/events"): ("operator", "operator", "operational", "운전원 사건 조회 (자기 사이트만)"),
+    ("GET", "/api/v1/sites/{site_id}/blocklist"): ("operator", "operator", "security", "차단 목록 · 안전 모드 (게이트웨이 · 방화벽이 읽음)"),
+    ("DELETE", "/api/v1/sites/{site_id}/blocklist/{ip}"): ("operator", "operator", "security", "차단 해제 (안전을 낮추는 동작)"),
+    ("DELETE", "/api/v1/sites/{site_id}/safe_mode"): ("operator", "operator", "security", "안전 모드 해제 (안전을 낮추는 동작)"),
+    ("GET", "/api/v1/sites/{site_id}/responses"): ("operator", "operator", "security", "자동 대응 기록"),
+    ("GET", "/api/v1/sites/{site_id}/detections"): ("operator", "operator", "security", "탐지 기록"),
+    ("POST", "/api/v1/sites/{site_id}/report"): ("operator", "operator", "operational", "AI · 규칙 사고 보고서 만들기"),
+    # 관제 화면 (2026-12-16). operator = Bearer 운전원 토큰 또는 관제 화면 세션 쿠키(쓰기는 X-RTU-Console 헤더 필수 - CSRF)
+    ("POST", "/api/v1/console/login"): ("operator-token-body", "operator", "security", "운전원 토큰 → 세션 쿠키 (출발지 속도 제한)"),
+    ("POST", "/api/v1/console/logout"): ("session-cookie", "operator", "security", "세션 서버에서 지우기"),
+    ("GET", "/api/v1/console/me"): ("operator", "operator", "operational", "로그인한 운전원 · 담당 사이트 · 바로가기"),
+    ("GET", "/api/v1/console/overview"): ("operator", "operator", "operational", "담당 사이트 전부의 장치 · 안전 모드 · 차단 · 사건 수"),
+    ("GET", "/api/v1/console/cases"): ("operator", "operator", "security", "담당 사이트 전부의 사건 목록 (상태로 거르기)"),
+    ("GET", "/api/v1/sites/{site_id}/cases/{det_id}"): ("operator", "operator", "security", "사건 하나 + 처리 기록"),
+    ("POST", "/api/v1/sites/{site_id}/cases/{det_id}"): ("operator", "operator", "security", "사건 확인 · 담당 · 종결(판정 필수) · 다시 열기 · 메모"),
+    ("GET", "/console"): ("none", "anyone", "public", "관제 화면으로 넘기기"),
+    ("GET", "/console/"): ("none", "anyone", "public", "관제 화면 HTML (데이터 없음, 정적)"),
+    ("GET", "/console/{name}"): ("none", "anyone", "public", "관제 화면 JS · CSS (허용 목록 3개, 정적)"),
 }
 # 시연용 취약 경로 (LAB_VULN_BOLA=1 일 때만 생김) - 기본 BOM 에는 없어야 한다
 LAB_ONLY = {("GET", "/api/v0/sites/{site_id}/events")}
@@ -88,7 +99,7 @@ def build(found: list[tuple[str, str]], version: str) -> dict:
                      "component": {"type": "application", "bom-ref": "rtu-control-server", "name": "reservoir-rtu control server", "version": version},
                      "tools": {"components": [{"type": "application", "name": "tools/apibom.py"}]}},
         "services": [{"bom-ref": "rtu-control-api", "name": "rtu-control-api", "description": "무인 배수지 RTU 관제 서버 API (nginx 뒤)",
-                      "endpoints": ["/api/v1/", "/healthz"], "authenticated": True, "x-trust-boundary": True, "services": services}],
+                      "endpoints": ["/api/v1/", "/healthz", "/console/"], "authenticated": True, "x-trust-boundary": True, "services": services}],
     }
 
 

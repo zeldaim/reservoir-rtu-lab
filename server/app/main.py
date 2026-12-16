@@ -28,7 +28,7 @@ from fastapi.routing import APIRoute
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import agent_tempo, pipeline, respond
+from . import agent_tempo, cases, console, pipeline, respond
 from . import mtls
 from .pipeline import clean
 from .bus import RedisBus
@@ -145,11 +145,67 @@ def create_app(store: StoreAPI | None = None, devices: dict | None = None, opera
                     pipeline.respond_to(app.state.store, site, det, time.time())
         return resp
 
-    def operator_for(request: Request, site_id: str) -> dict:
+    # 운전원 지문(토큰 해시 앞부분) → 운전원. 세션에는 토큰 원문 대신 이 지문만 담는다 (Redis 를 읽어도 토큰이 안 나온다).
+    op_by_fp = {console.token_fp(t): o for t, o in app.state.operators.items()}
+
+    def operator_of(request: Request) -> dict:
+        """운전원 확인: ① Bearer 토큰(스크립트 · 기존 도구) 또는 ② 관제 화면 세션 쿠키.
+        쿠키는 브라우저가 알아서 붙이므로, 쿠키로 상태를 바꾸는 요청은 전용 헤더가 있어야 받는다 (다른 사이트가 만든 폼 · 요청 = CSRF 차단)."""
         auth = request.headers.get("authorization", "")
-        op = app.state.operators.get(auth[7:].strip()) if auth.startswith("Bearer ") else None
+        if auth.startswith("Bearer "):
+            op = app.state.operators.get(auth[7:].strip())
+        else:
+            op = None
+            sid = request.cookies.get(console.COOKIE)
+            fp = app.state.shared.session_get(console.sid_key(sid)) if sid else None
+            if fp is not None:
+                op = op_by_fp.get(fp)
+                if op is not None and request.method not in ("GET", "HEAD") and request.headers.get(console.CSRF_HEADER) != "1":
+                    raise HTTPException(403, "csrf")
         if op is None:
             raise HTTPException(401, "unauthorized")
+        return op
+
+    @app.post("/api/v1/console/login")
+    async def console_login(request: Request):
+        """운전원 토큰 한 번 → 세션 쿠키(HttpOnly · Secure · SameSite=Strict, 8시간). 토큰은 브라우저 JS 에 남지 않는다."""
+        ip = request.headers.get("x-client-ip") or (request.client.host if request.client else "unknown")
+        if app.state.shared.rate_hit(ip, time.time()):       # 토큰 맞히기 반복 막기 (장치 수신과 같은 출발지 한도)
+            return JSONResponse({"error": "rate_limited"}, status_code=429)
+        try:
+            token = str(json.loads(await request.body())["token"])
+        except Exception:
+            raise HTTPException(400, "bad body")
+        hit = next(((t, o) for t, o in app.state.operators.items() if hmac.compare_digest(t.encode(), token.encode())), None)
+        if hit is None:
+            log.warning("console login failed ip=%s", clean(ip))
+            raise HTTPException(401, "unauthorized")
+        op = hit[1]
+        sid = console.new_sid()
+        app.state.shared.session_put(console.sid_key(sid), console.token_fp(hit[0]), console.SESSION_S)
+        log.info("console login op=%s ip=%s", clean(op.get("name", "?")), clean(ip))
+        resp = JSONResponse({"operator": op.get("name"), "sites": op.get("sites", [])})
+        resp.set_cookie(console.COOKIE, sid, max_age=console.SESSION_S, path="/", secure=True, httponly=True, samesite="strict")
+        return resp
+
+    @app.post("/api/v1/console/logout")
+    def console_logout(request: Request):
+        sid = request.cookies.get(console.COOKIE)
+        if sid:
+            app.state.shared.session_del(console.sid_key(sid))
+        resp = JSONResponse({"ok": True})
+        resp.delete_cookie(console.COOKIE, path="/", secure=True, httponly=True, samesite="strict")
+        return resp
+
+    @app.get("/api/v1/console/me")
+    def console_me(request: Request):
+        op = operator_of(request)
+        return {"operator": op.get("name"), "sites": op.get("sites", []), "links": console.links()}
+
+    console.mount_static(app)
+
+    def operator_for(request: Request, site_id: str) -> dict:
+        op = operator_of(request)
         if site_id not in op.get("sites", []):            # 객체 단위 권한 — 다른 사이트 조회 막기 (5단계 BOLA 시연의 '고친 쪽')
             record_cross_site(op, site_id, allowed=False, path=request.url.path)
             raise HTTPException(403, "forbidden")
@@ -264,6 +320,76 @@ def create_app(store: StoreAPI | None = None, devices: dict | None = None, opera
     def get_detections(site_id: str, request: Request, minutes: int = 1440):
         operator_for(request, site_id)
         return {"detections": app.state.store.detections(site_id, time.time() - max(1, min(minutes, 10080)) * 60)}
+
+    # ── 관제 화면 API (cases.py) ── 운전원이 맡은 사이트 전부를 한 번에 보고, 탐지를 사건으로 처리한다.
+    #   사이트 목록은 요청에서 받지 않고 운전원 설정(op["sites"])에서만 꺼낸다 — 남의 사이트가 섞일 길이 없다.
+    STALE_S = 600                                      # 장치가 이만큼 조용하면 '끊김 의심' (장치 heartbeat 보다 넉넉하게)
+
+    @app.get("/api/v1/console/overview")
+    def console_overview(request: Request):
+        op, now = operator_of(request), time.time()
+        out = []
+        for site in op.get("sites", []):
+            seen = app.state.store.device_last_seen(site)
+            known = sorted({d.device_id for d in app.state.devices.values() if d.site_id == site} | set(seen))
+            queue = app.state.store.case_queue(site, now - 7 * 86400, limit=500)
+            rep = app.state.store.latest_report(site)
+            out.append({
+                "site_id": site,
+                "devices": [{"device_id": d, "last_seen": seen.get(d),
+                             "state": "never" if d not in seen else ("stale" if now - seen[d] > STALE_S else "ok")} for d in known],
+                "safe_mode": app.state.store.safe_mode(site),
+                "blocked": len(app.state.store.active_blocks(site)),
+                "open_cases": sum(1 for c in queue if c["case"]["status"] != "closed"),
+                "new_cases": sum(1 for c in queue if c["case"]["status"] == "new"),
+                "risk_level": rep["risk_level"] if rep else None,
+                "report_at": rep["created_at"] if rep else None,
+            })
+        return {"operator": op.get("name"), "now": now, "stale_s": STALE_S, "sites": out}
+
+    @app.get("/api/v1/console/cases")
+    def console_cases(request: Request, status: str = "open", minutes: int = 1440):
+        op = operator_of(request)
+        if status not in ("open", "all", *cases.STATUSES):
+            raise HTTPException(400, "bad status")
+        since = time.time() - max(1, min(minutes, 43200)) * 60
+        rows = [c for site in op.get("sites", []) for c in app.state.store.case_queue(site, since)]
+        if status == "open":
+            rows = [c for c in rows if c["case"]["status"] != "closed"]
+        elif status != "all":
+            rows = [c for c in rows if c["case"]["status"] == status]
+        rows.sort(key=lambda c: c["created_at"], reverse=True)
+        return {"cases": rows[:300]}
+
+    @app.get("/api/v1/sites/{site_id}/cases/{det_id}")
+    def get_case(site_id: str, det_id: int, request: Request):
+        operator_for(request, site_id)
+        c = app.state.store.case(site_id, det_id)
+        if c is None:
+            raise HTTPException(404, "no such case")
+        return c
+
+    @app.post("/api/v1/sites/{site_id}/cases/{det_id}")
+    async def post_case(site_id: str, det_id: int, request: Request):
+        op = operator_for(request, site_id)
+        try:
+            body = json.loads(await request.body() or b"{}")
+            assert isinstance(body, dict)
+            action = str(body["action"])
+            assignee, resolution = body.get("assignee"), body.get("resolution")
+            assert assignee is None or isinstance(assignee, str)
+            assert resolution is None or isinstance(resolution, str)
+            note = str(body.get("note", ""))
+        except Exception:
+            raise HTTPException(400, "bad body")
+        try:
+            r = app.state.store.update_case(site_id, det_id, op.get("name", "?"), action, assignee, resolution, note)
+        except cases.CaseError as e:
+            raise HTTPException(e.status, e.reason)
+        if r is None:
+            raise HTTPException(404, "no such case")
+        log.info("case site=%s id=%s action=%s by=%s -> %s", clean(site_id), det_id, clean(action), clean(op.get("name", "?")), r["status"])
+        return r
 
     @app.post("/api/v1/sites/{site_id}/report")
     def post_report(site_id: str, request: Request, minutes: int = 60):

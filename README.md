@@ -182,6 +182,14 @@ python tools/run_all_tests.py        # 묶음별 통과 수 (필요한 패키지
 
 장치 쪽 동작: 사건을 0.3초 모아 최대 10건씩 보냄 · 실패(401 · 429 · 5xx · 연결)는 그 묶음을 들고 1→2→…30초 간격으로 다시 · 다시 보내도 안 되는 거절(400 · 403 · 409 · 413)은 버림(장치 `log` 에는 남음) · 보낼 때마다 새 번호 · 새 시각 · 새 서명. **연결 재사용:** Wokwi 에서 TLS 핸드셰이크가 11~12초(Cloudflare 가 약 17초에 끊음)라 한 번 맺은 연결을 계속 쓰고, 사건이 없으면 30초마다 `/healthz` 로 연결을 살려 둠 — STAT `net_conn_new`(새 연결 수) · `net_ping`(유지 요청 수)로 확인. 신뢰 목록 앞에 중간 인증서 WE1 을 넣어 무거운 P-384 확인을 건너뜀. 서버 인증서는 `ca_roots.h` 의 루트 CA 로 확인 (`setInsecure` 안 씀, 다시 만들기 `python server/tools/make_ca_roots.py`).
 
+## 관제 화면 (2026-12-16)
+맡은 사이트 전부의 장치 상태 · 안전 모드 · 차단 · 사건을 한 화면에서 보고, 탐지를 사건으로 확인 · 담당 · 종결(판정 필수)한다.
+- 주소: compose 는 `http://127.0.0.1:8090/console/`, kind 는 게이트웨이 `/console/`. 운전원 토큰으로 로그인하면 HttpOnly 세션 쿠키(8시간)로 바뀐다.
+- 바로가기(Grafana · 점검 보고서 등): `server/.env` 에 `CONSOLE_LINKS=[{"name":"Grafana","url":"http://…"}]`
+- 설계 · 보안 판단 · 확인 결과: `docs/archive/개발문서_초안.md` 3.72
+
+![관제 화면](docs/img/console_overview.png)
+
 ## 알려 둘 제약
 - 이 PC 는 Windows 애플리케이션 제어 정책이 ESP32 컴파일러를 막는다 — 실행은 Wokwi 에서 한다 (2026-11-22 실행 확인, 측정값은 `docs/archive/개발문서_초안.md` 3.2). 컴파일만은 WSL Ubuntu 의 `arduino-cli` 로 확인할 수 있다 (2026-12-03, `rtu.ino` 가 ESP32 코어 3.2.0 으로 컴파일됨).
 - Wokwi 웹의 가상 Wi-Fi 는 **인터넷으로만** 나간다. 내 PC(localhost)로 들어오는 Private Gateway 는 유료라, 3단계 서버 연결 방식(터널 등)은 따로 정한다.
