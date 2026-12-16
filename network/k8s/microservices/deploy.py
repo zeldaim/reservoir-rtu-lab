@@ -268,7 +268,7 @@ def e2e():
         c_page, h_page, b_page = raw("GET", "/console/")
         csps = h_page.get_all("Content-Security-Policy") or []
         page_ok = c_page == 200 and "배수지 RTU 관제".encode() in b_page and len(csps) == 1 and "script-src 'self'" in csps[0]
-        c_login, h_login, _ = raw("POST", "/api/v1/console/login", {"Content-Type": "application/json"}, json.dumps({"token": op["token"]}).encode())
+        c_login, h_login, _ = raw("POST", "/api/v1/console/login", {"Content-Type": "application/json", "X-RTU-Console": "1"}, json.dumps({"token": op["token"]}).encode())
         set_cookie = h_login.get("Set-Cookie", "")
         cookie = set_cookie.split(";", 1)[0]
         cookie_ok = c_login == 200 and cookie.startswith("__Host-rtu_console=") and all(f in set_cookie.lower() for f in ("httponly", "secure", "samesite=strict"))

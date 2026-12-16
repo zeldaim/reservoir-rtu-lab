@@ -170,6 +170,9 @@ def create_app(store: StoreAPI | None = None, devices: dict | None = None, opera
     async def console_login(request: Request):
         """운전원 토큰 한 번 → 세션 쿠키(HttpOnly · Secure · SameSite=Strict, 8시간). 토큰은 브라우저 JS 에 남지 않는다."""
         ip = request.headers.get("x-client-ip") or (request.client.host if request.client else "unknown")
+        # 로그인 CSRF 막기: 다른 사이트의 text/plain 폼으로 공격자 토큰 세션을 심지 못하게 (12-16 보안 검토)
+        if request.headers.get(console.CSRF_HEADER) != "1" or not request.headers.get("content-type", "").startswith("application/json"):
+            raise HTTPException(403, "csrf")
         if app.state.shared.rate_hit(ip, time.time()):       # 토큰 맞히기 반복 막기 (장치 수신과 같은 출발지 한도)
             return JSONResponse({"error": "rate_limited"}, status_code=429)
         try:
@@ -190,6 +193,8 @@ def create_app(store: StoreAPI | None = None, devices: dict | None = None, opera
 
     @app.post("/api/v1/console/logout")
     def console_logout(request: Request):
+        if request.headers.get(console.CSRF_HEADER) != "1":      # 다른 사이트가 강제로 로그아웃시키지 못하게
+            raise HTTPException(403, "csrf")
         sid = request.cookies.get(console.COOKIE)
         if sid:
             app.state.shared.session_del(console.sid_key(sid))
@@ -332,7 +337,7 @@ def create_app(store: StoreAPI | None = None, devices: dict | None = None, opera
         for site in op.get("sites", []):
             seen = app.state.store.device_last_seen(site)
             known = sorted({d.device_id for d in app.state.devices.values() if d.site_id == site} | set(seen))
-            queue = app.state.store.case_queue(site, now - 7 * 86400, limit=500)
+            counts = app.state.store.case_counts(site)
             rep = app.state.store.latest_report(site)
             out.append({
                 "site_id": site,
@@ -340,8 +345,8 @@ def create_app(store: StoreAPI | None = None, devices: dict | None = None, opera
                              "state": "never" if d not in seen else ("stale" if now - seen[d] > STALE_S else "ok")} for d in known],
                 "safe_mode": app.state.store.safe_mode(site),
                 "blocked": len(app.state.store.active_blocks(site)),
-                "open_cases": sum(1 for c in queue if c["case"]["status"] != "closed"),
-                "new_cases": sum(1 for c in queue if c["case"]["status"] == "new"),
+                "open_cases": counts["new"] + counts["ack"],
+                "new_cases": counts["new"],
                 "risk_level": rep["risk_level"] if rep else None,
                 "report_at": rep["created_at"] if rep else None,
             })
@@ -352,12 +357,17 @@ def create_app(store: StoreAPI | None = None, devices: dict | None = None, opera
         op = operator_of(request)
         if status not in ("open", "all", *cases.STATUSES):
             raise HTTPException(400, "bad status")
-        since = time.time() - max(1, min(minutes, 43200)) * 60
-        rows = [c for site in op.get("sites", []) for c in app.state.store.case_queue(site, since)]
-        if status == "open":
-            rows = [c for c in rows if c["case"]["status"] != "closed"]
-        elif status != "all":
-            rows = [c for c in rows if c["case"]["status"] == status]
+        sites = op.get("sites", [])
+        if status in ("open", "new", "ack"):
+            # 처리 안 된 사건은 시간 창 없이 SQL 에서 먼저 거른다 - 오래됐거나 탐지 폭주에 묻혀도 목록에서 빠지지 않게
+            rows = [c for site in sites for c in app.state.store.open_cases(site)]
+            if status != "open":
+                rows = [c for c in rows if c["case"]["status"] == status]
+        else:
+            since = time.time() - max(1, min(minutes, 43200)) * 60
+            rows = [c for site in sites for c in app.state.store.case_queue(site, since)]
+            if status == "closed":
+                rows = [c for c in rows if c["case"]["status"] == "closed"]
         rows.sort(key=lambda c: c["created_at"], reverse=True)
         return {"cases": rows[:300]}
 

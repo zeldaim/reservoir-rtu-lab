@@ -192,6 +192,17 @@ class PgStore:
                                 (site_id, since, limit))
         return [_case_row(site_id, r) for r in cur.fetchall()]
 
+    def open_cases(self, site_id, limit=500) -> list[dict]:
+        cur = self.conn.execute("SELECT d.id, d.created_at, d.detail_json, COALESCE(c.status, 'new'), c.assignee, c.resolution, c.updated_at"
+                                " FROM detections d LEFT JOIN cases c ON c.det_id = d.id"
+                                " WHERE d.site_id=%s AND COALESCE(c.status, 'new') <> 'closed' ORDER BY d.id DESC LIMIT %s", (site_id, limit))
+        return [_case_row(site_id, r) for r in cur.fetchall()]
+
+    def case_counts(self, site_id) -> dict[str, int]:
+        cur = self.conn.execute("SELECT COALESCE(c.status, 'new'), COUNT(*) FROM detections d LEFT JOIN cases c ON c.det_id = d.id"
+                                " WHERE d.site_id=%s GROUP BY COALESCE(c.status, 'new')", (site_id,))
+        return {"new": 0, "ack": 0, "closed": 0, **{k: int(v) for k, v in cur.fetchall()}}
+
     def case(self, site_id, det_id) -> dict | None:
         r = self.conn.execute(self._CASE_SELECT + " WHERE d.site_id=%s AND d.id=%s", (site_id, det_id)).fetchone()  # calling-ok: 고정 문자열 두 개를 이어 붙임(값은 자리표시자)
         if r is None:
@@ -238,5 +249,5 @@ def _retry_once(fn):
 
 for _name in ("last_seq", "add_events", "events", "add_detection", "detections", "save_report", "latest_report", "add_block",
               "active_blocks", "remove_block", "set_safe_mode", "safe_mode", "clear_safe_mode", "add_response", "responses",
-              "case_queue", "case", "update_case", "device_last_seen"):
+              "case_queue", "open_cases", "case_counts", "case", "update_case", "device_last_seen"):
     setattr(PgStore, _name, _retry_once(getattr(PgStore, _name)))

@@ -240,3 +240,16 @@ def test_device_last_seen(st):
     st.add_events("s2", "d9", 1, [{"t": 1, "type": "T", "detail": ""}])
     seen = st.device_last_seen("s1")
     assert set(seen) == {"d1", "d2"} and all(abs(v - time.time()) < 60 for v in seen.values())
+
+
+def test_open_cases_and_counts_ignore_window(st):
+    for i in range(5):
+        st.add_detection("s1", {"kind": "K", "window": f"w{i}", "detail": str(i)}, dedupe_s=0)
+    ids = [c["id"] for c in st.case_queue("s1", 0)]                      # 최신순 4,3,2,1,0
+    st.update_case("s1", ids[0], "A", "close", resolution="test")
+    st.update_case("s1", ids[1], "A", "ack")
+    assert [c["id"] for c in st.open_cases("s1")] == ids[1:]             # 종결만 빠지고 최신순
+    assert [c["id"] for c in st.open_cases("s1", limit=2)] == ids[1:3]
+    assert st.case_counts("s1") == {"new": 3, "ack": 1, "closed": 1}
+    assert st.case_counts("other") == {"new": 0, "ack": 0, "closed": 0}
+    assert st.open_cases("other") == []

@@ -20,6 +20,7 @@ DEVS = [Device("rtu-a1", "site-a", "tok-a1", b"s"), Device("rtu-b1", "site-b", "
 OPS = {"op-a": {"name": "운전원A", "token": "op-a", "sites": ["site-a"]},
        "op-ab": {"name": "관제B", "token": "op-ab", "sites": ["site-a", "site-b"]}}
 H = {"A": {"Authorization": "Bearer op-a"}, "AB": {"Authorization": "Bearer op-ab"}}
+CSRF = {"X-RTU-Console": "1"}
 
 
 @pytest.fixture
@@ -121,11 +122,10 @@ def web(tmp_path):
                       base_url="https://testserver")
 
 
-CSRF = {"X-RTU-Console": "1"}
 
 
 def test_login_sets_hardened_cookie(web):
-    r = web.post("/api/v1/console/login", json={"token": "op-ab"})
+    r = web.post("/api/v1/console/login", headers=CSRF, json={"token": "op-ab"})
     assert r.status_code == 200 and r.json()["operator"] == "관제B"
     sc = r.headers["set-cookie"].lower()
     assert sc.startswith("__host-rtu_console=") and "httponly" in sc and "secure" in sc and "samesite=strict" in sc and "path=/" in sc
@@ -135,18 +135,18 @@ def test_login_sets_hardened_cookie(web):
 
 
 def test_login_wrong_token(web):
-    assert web.post("/api/v1/console/login", json={"token": "nope"}).status_code == 401
-    assert web.post("/api/v1/console/login", content=b"{").status_code == 400
+    assert web.post("/api/v1/console/login", headers=CSRF, json={"token": "nope"}).status_code == 401
+    assert web.post("/api/v1/console/login", headers={**CSRF, "Content-Type": "application/json"}, content=b"{").status_code == 400
     assert web.get("/api/v1/console/me").status_code == 401
 
 
 def test_login_is_rate_limited(web):
-    codes = [web.post("/api/v1/console/login", json={"token": f"g{i}"}, headers={"X-Client-IP": "7.7.7.7"}).status_code for i in range(40)]
+    codes = [web.post("/api/v1/console/login", json={"token": f"g{i}"}, headers={**CSRF, "X-Client-IP": "7.7.7.7"}).status_code for i in range(40)]
     assert 429 in codes and codes[0] == 401
 
 
 def test_cookie_write_needs_csrf_header(web):
-    web.post("/api/v1/console/login", json={"token": "op-a"})
+    web.post("/api/v1/console/login", headers=CSRF, json={"token": "op-a"})
     ia = det(web, "site-a")
     url = f"/api/v1/sites/site-a/cases/{ia}"
     assert web.post(url, json={"action": "ack"}).status_code == 403                 # 쿠키만 있고 전용 헤더 없음 = 다른 사이트가 만든 요청
@@ -156,14 +156,14 @@ def test_cookie_write_needs_csrf_header(web):
 
 
 def test_cookie_session_keeps_site_scope(web):
-    web.post("/api/v1/console/login", json={"token": "op-a"})
+    web.post("/api/v1/console/login", headers=CSRF, json={"token": "op-a"})
     assert web.get("/api/v1/sites/site-b/events").status_code == 403
 
 
 def test_logout_kills_session_server_side(web):
-    web.post("/api/v1/console/login", json={"token": "op-a"})
+    web.post("/api/v1/console/login", headers=CSRF, json={"token": "op-a"})
     sid = web.cookies.get("__Host-rtu_console")
-    assert web.post("/api/v1/console/logout").status_code == 200
+    assert web.post("/api/v1/console/logout", headers=CSRF).status_code == 200
     web.cookies.set("__Host-rtu_console", sid, domain="testserver")              # 훔쳐 둔 쿠키를 다시 써도
     assert web.get("/api/v1/console/me").status_code == 401                        # 서버에서 지웠으니 안 된다
 
@@ -174,7 +174,7 @@ def test_forged_cookie_rejected(web):
 
 
 def test_session_stores_hash_not_sid(web):
-    web.post("/api/v1/console/login", json={"token": "op-a"})
+    web.post("/api/v1/console/login", headers=CSRF, json={"token": "op-a"})
     sid = web.cookies.get("__Host-rtu_console")
     sess = web.app.state.shared._sess
     assert sid not in sess and all("op-a" not in v[0] for v in sess.values())
@@ -207,4 +207,29 @@ def test_console_routes_not_in_openapi(web):
 def test_console_routes_only_on_operator_role(tmp_path):
     app = create_app(store=Store(tmp_path / "i.db"), devices={d.token: d for d in DEVS}, operators=OPS, role="ingest")
     c = TestClient(app, base_url="https://testserver")
-    assert c.get("/console/").status_code == 404 and c.post("/api/v1/console/login", json={"token": "op-a"}).status_code == 404
+    assert c.get("/console/").status_code == 404 and c.post("/api/v1/console/login", headers=CSRF, json={"token": "op-a"}).status_code == 404
+
+
+def test_login_and_logout_need_csrf_header(web):
+    """다른 사이트의 text/plain 폼으로 공격자 세션 심기(로그인 CSRF) · 강제 로그아웃을 막는다."""
+    assert web.post("/api/v1/console/login", json={"token": "op-a"}).status_code == 403              # 헤더 없음
+    assert web.post("/api/v1/console/login", headers={**CSRF, "Content-Type": "text/plain"},
+                    content=b'{"token":"op-a"}').status_code == 403                                      # 폼이 보낼 수 있는 형식
+    assert web.post("/api/v1/console/login", headers=CSRF, json={"token": "op-a"}).status_code == 200
+    assert web.post("/api/v1/console/logout").status_code == 403
+    assert web.get("/api/v1/console/me").status_code == 200                                            # 세션 그대로
+
+
+def test_open_cases_not_pushed_out_by_flood(client):
+    """탐지를 대량으로 쏟아내도 처리 안 된 옛 사건이 '열린 사건'에서 빠지지 않는다 (12-16 보안 검토)."""
+    st = client.app.state.store
+    st.add_detection("site-a", {"kind": "REAL", "window": "real", "detail": "진짜 경보"}, dedupe_s=0)
+    real = st.case_queue("site-a", 0)[0]["id"]
+    for i in range(260):
+        did = det(client, "site-a", f"noise{i}")
+        st.update_case("site-a", did, "x", "close", resolution="test")
+    st.db.execute("UPDATE detections SET created_at = created_at - 40 * 86400 WHERE id = ?", (real,)); st.db.commit()   # 창 밖으로 오래됨
+    ids = [c["id"] for c in client.get("/api/v1/console/cases", headers=H["A"]).json()["cases"]]
+    assert ids == [real]
+    ov = client.get("/api/v1/console/overview", headers=H["A"]).json()["sites"][0]
+    assert ov["open_cases"] == 1 and ov["new_cases"] == 1

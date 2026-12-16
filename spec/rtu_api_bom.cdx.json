@@ -2,9 +2,9 @@
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
   "version": 1,
-  "serialNumber": "urn:uuid:95cda4d9-7a8f-4ab5-b5ce-11cd233a5ca6",
+  "serialNumber": "urn:uuid:c43ebd3a-3bcd-4d77-8043-bad0d9559146",
   "metadata": {
-    "timestamp": "2026-12-16T06:15:02Z",
+    "timestamp": "2026-12-16T06:46:35Z",
     "component": {
       "type": "application",
       "bom-ref": "rtu-control-server",

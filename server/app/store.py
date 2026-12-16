@@ -185,6 +185,20 @@ class Store:
                               " WHERE d.site_id=? AND d.created_at>=? ORDER BY d.id DESC LIMIT ?", (site_id, since, limit))
         return [_case_row(site_id, r) for r in cur]
 
+    def open_cases(self, site_id: str, limit: int = 500) -> list[dict]:
+        """종결 안 된 사건 전부(시간 창 없음) 최신순. 창 안 최근 N건을 먼저 자르고 거르면, 탐지를 대량으로 쏟아내
+        진짜 경보를 목록 밖으로 밀어낼 수 있다 (12-16 보안 검토) - 그래서 거르기를 SQL 안에서 먼저 한다."""
+        cur = self.db.execute("SELECT d.id, d.created_at, d.detail_json, COALESCE(c.status, 'new'), c.assignee, c.resolution, c.updated_at"
+                              " FROM detections d LEFT JOIN cases c ON c.det_id = d.id"
+                              " WHERE d.site_id=? AND COALESCE(c.status, 'new') <> 'closed' ORDER BY d.id DESC LIMIT ?", (site_id, limit))
+        return [_case_row(site_id, r) for r in cur]
+
+    def case_counts(self, site_id: str) -> dict[str, int]:
+        """상태별 사건 수 (잘라내지 않은 진짜 개수)."""
+        cur = self.db.execute("SELECT COALESCE(c.status, 'new'), COUNT(*) FROM detections d LEFT JOIN cases c ON c.det_id = d.id"
+                              " WHERE d.site_id=? GROUP BY COALESCE(c.status, 'new')", (site_id,))
+        return {"new": 0, "ack": 0, "closed": 0, **dict(cur)}
+
     def case(self, site_id: str, det_id: int) -> dict | None:
         r = self.db.execute("SELECT d.id, d.created_at, d.detail_json, COALESCE(c.status, 'new'), c.assignee, c.resolution, c.updated_at"
                             " FROM detections d LEFT JOIN cases c ON c.det_id = d.id WHERE d.site_id=? AND d.id=?",
