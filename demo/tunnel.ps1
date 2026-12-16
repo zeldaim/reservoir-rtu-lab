@@ -25,6 +25,9 @@ $env:LAB_TOKEN = New-Token
 $env:RTU_SECRET = New-Token
 $env:IDS_SECRET = New-Token
 $env:PLANT_SECRET = New-Token
+$env:PLANT_MON_SECRET = New-Token
+$env:MQTT_BRIDGE_PASSWORD = New-Token
+$env:MQTT_VIEWER_PASSWORD = New-Token
 
 docker compose up -d                           # 새 토큰 · 비밀로 다시 만든다 (사건 기록은 남는다)
 docker compose --profile tunnel up -d tunnel
