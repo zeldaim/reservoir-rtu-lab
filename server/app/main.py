@@ -361,7 +361,9 @@ def create_app(store: StoreAPI | None = None, devices: dict | None = None, opera
     # ── 관제 화면 API (cases.py) ── 운전원이 맡은 사이트 전부를 한 번에 보고, 탐지를 사건으로 처리한다.
     #   사이트 목록은 요청에서 받지 않고 운전원 설정(op["sites"])에서만 꺼낸다 — 남의 사이트가 섞일 길이 없다.
     KIND_RE = re.compile(r"[A-Z0-9_]{1,64}")         # 탐지 종류 이름 모양 (거르기 값 검사)
-    STALE_S = 600                                      # 장치가 이만큼 조용하면 '끊김 의심' (장치 heartbeat 보다 넉넉하게)
+    # 장치가 이만큼 조용하면 '끊김 의심'. 장치는 30초마다 보고(LEVEL_TEL · PLANT_TEL · IDS_ALIVE)하고 끊겨도 30초 안에 다시 붙으려 한다
+    # (NET_BACKOFF_MAX) → 보고 4번을 연달아 놓친 120초. 예전 600초는 20번을 놓쳐야 알아서 RTU 가 죽어도 10분 동안 '정상' 이었다 (12-16 실측).
+    STALE_S = float(os.environ.get("CONSOLE_STALE_S", "120"))
 
     @app.get("/api/v1/console/overview")
     def console_overview(request: Request):

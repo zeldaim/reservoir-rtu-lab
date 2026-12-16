@@ -45,6 +45,7 @@ WRITE_FCS = {5, 6, 15, 16}
 SCAN_PORTS, SCAN_WINDOW_S, SCAN_REPORT_S = 8, 10.0, 30.0       # 10초에 서로 다른 포트 8개 이상 -> 스캔, 같은 출발지는 30초에 한 번만 보고
 RATE_WINDOW_S, RATE_MAX = 10.0, 100                              # 10초에 100건 넘게 = 정상 SCADA(초당 2건)의 5배 넘음
                                                                  # (40 은 시나리오의 SCADA 콘솔 확인 읽기까지 겹쳐 허용된 콘솔에서 오탐 - 12-08)
+ALIVE_S = float(os.environ.get("IDS_ALIVE_S", "30"))                # 이 간격으로 서버에 살아 있음 보고 (관제 화면 끊김 판정, 서버 CONSOLE_STALE_S 보다 짧게)
 SLOW_S, NORESP_S = 0.5, 3.0                                      # 응답 0.5초 초과 = 느림, 3초 안에 없음 = 무응답
 BAL_WINDOW_S, BAL_TOL_CM = 15.0, 6.0                             # 15초 동안 수위 변화와 유량 적분의 차가 6cm 넘으면 물질수지 위반
 BAL_MAX_GAP_S = 2.5                                              # 표본 사이가 이보다 벌어지면 그 창은 판정하지 않는다 (아래 _balance)
@@ -320,10 +321,11 @@ def main() -> None:
         while True:
             ev = reports.get()
             ok = gw_mod.post_with_retry(lambda e: gw_mod.post_event(url, secrets, e), ev)
-            print("보고" if ok else "보고 실패", ev["type"], ev["detail"], flush=True)
+            if ev["type"] != "IDS_ALIVE" or not ok:                           # 살아 있음 보고는 실패할 때만 찍는다 (로그가 넘치지 않게)
+                print("보고" if ok else "보고 실패", ev["type"], ev["detail"], flush=True)
 
     threading.Thread(target=reporter, daemon=True).start()
-    last_stat = time.time()
+    last_stat = last_alive = time.time()
     while True:
         try:
             frame, addr = sock.recvfrom(65535)
@@ -338,6 +340,9 @@ def main() -> None:
             with log_path.open("a", encoding="utf-8") as f:                    # Wazuh 용 JSON 줄
                 f.write(json.dumps({"ts": now, "source": "ot-ids", **ev}, ensure_ascii=False) + "\n")
             reports.put(ev)
+        if now - last_alive >= ALIVE_S:                                       # 공격이 없으면 보고가 없어서 'IDS 가 죽음' 과 구별이 안 됐다 (12-16)
+            last_alive = now                                                   # 같은 큐로 보낸다 - 보고 스레드 하나가 차례로 보내야 X-Seq 가 겹치지 않는다
+            reports.put({"type": "IDS_ALIVE", "detail": "up"})
         if now - last_stat >= 5.0:                                             # 5초마다 커널 손실 확인 (읽으면 0 으로 돌아간다)
             last_stat = now
             got, drops = struct.unpack("II", sock.getsockopt(SOL_PACKET, PACKET_STATISTICS, 8))

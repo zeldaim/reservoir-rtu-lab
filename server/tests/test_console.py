@@ -49,6 +49,18 @@ def test_overview_lists_only_own_sites(client):
     assert b["devices"][0]["state"] == "never" and b["new_cases"] == 1 and b["open_cases"] == 1
 
 
+def test_overview_marks_device_stale_after_four_missed_reports(client):
+    st = client.app.state.store
+    st.add_events("site-a", "rtu-a1", 1, [{"t": 1, "type": "LEVEL_TEL", "detail": ""}])
+    with st.db:
+        st.db.execute("UPDATE events SET received_at = received_at - 100")  # 100초 전 = 보고 3번 놓침 → 아직 정상
+    o = client.get("/api/v1/console/overview", headers=H["A"]).json()
+    assert o["stale_s"] == 120 and o["sites"][0]["devices"][0]["state"] == "ok"
+    with st.db:
+        st.db.execute("UPDATE events SET received_at = received_at - 30")   # 130초 전 → 끊김 의심
+    assert client.get("/api/v1/console/overview", headers=H["A"]).json()["sites"][0]["devices"][0]["state"] == "stale"
+
+
 def test_cases_merge_sites_and_filter(client):
     ia, ib = det(client, "site-a", "a"), det(client, "site-b", "b")
     rows = client.get("/api/v1/console/cases", headers=H["AB"]).json()["cases"]
