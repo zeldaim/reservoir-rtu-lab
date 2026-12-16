@@ -13,4 +13,5 @@ scrape_configs:
     static_configs: [{targets: ["det-exporter:9105"]}]
   - job_name: fieldbus-live
     static_configs: [{targets: ["fieldbus:9106"]}]
-  # mqtt-exporter(9104)는 넣지 않았다 - 스마트그리드 쪽 MQTT 경로는 smartgrid/ 실습(TLS 브로커 · 인증)이 따로 있다
+  - job_name: mqtt-exporter            # 스마트그리드 쪽 구독자가 MQTT 로 받은 정수장 값 (12-17 데모에 추가 - TLS 판은 smartgrid/)
+    static_configs: [{targets: ["mqtt-exporter:9104"]}]

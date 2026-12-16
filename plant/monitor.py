@@ -40,8 +40,10 @@ def build_real(series, train_frac: float = 0.7):
 
 class PlantMonitor:
     def __init__(self, post, detector: RelationDetector, threshold: float, window: int = 6, cooldown_s: float = 60.0, clock=time.time,
-                 event_type: str = "PLANT_REL"):
+                 event_type: str = "PLANT_REL", warmup_s: float = 0.0):
         self.post, self.det, self.thr, self.window, self.cooldown_s, self.clock = post, detector, threshold, window, cooldown_s, clock
+        # 켜진 직후 공정이 초기 상태에서 자리 잡는 동안은 보고하지 않는다 - 데모를 켤 때마다 관계 깨짐 오탐 1건(점수 9.7)이 남았다 (12-17)
+        self.quiet_until = clock() + warmup_s
         self.event_type = event_type
         self.recent: deque = deque(maxlen=window)
         self.last_post = -1e12
@@ -58,7 +60,7 @@ class PlantMonitor:
         rows = list(self.recent)
         self.last_score = float(self.det.scores(rows, window=self.window)[-1])
         now = self.clock()
-        if self.last_score <= self.thr or now - self.last_post < self.cooldown_s:
+        if self.last_score <= self.thr or now - self.last_post < self.cooldown_s or now < self.quiet_until:
             return False
         self.last_post = now
         self.reports += 1

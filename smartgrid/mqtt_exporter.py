@@ -66,6 +66,7 @@ def main() -> int:
     ap.add_argument("--port", type=int, default=8883)
     ap.add_argument("--ca", default=os.environ.get("MQTT_CA", ""))
     ap.add_argument("--metrics-port", type=int, default=9104)
+    ap.add_argument("--metrics-host", default="127.0.0.1", help="지표를 열 주소 (컨테이너에서 Prometheus 가 긁으려면 0.0.0.0)")
     a = ap.parse_args()
     st = State()
     c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="mqtt-exporter")
@@ -87,7 +88,7 @@ def main() -> int:
 
         def log_message(self, *x):
             pass
-    threading.Thread(target=ThreadingHTTPServer(("127.0.0.1", a.metrics_port), H).serve_forever, daemon=True).start()
+    threading.Thread(target=ThreadingHTTPServer((a.metrics_host, a.metrics_port), H).serve_forever, daemon=True).start()
     c.connect(a.host, a.port, 30)
     c.loop_forever()
     return 0
