@@ -10,7 +10,7 @@
   demo/data/kwater_seongnam.csv     데모 정수장 에뮬레이터의 기준선 (--replay · --monitor-real)
 
 값은 정수로 둔다 (pH ×100 · 탁도 ×1000 · 염소 ×100) - 펌웨어 레지스터 배율과 같다 (logic.PlantSensors.SCALE).
-출처: 한국수자원공사 정수장 수질 정보 (공공데이터포털 data.go.kr), aquaflow-pipeline 이 매시간 모은 것을 CSV 로 내보낸 것.
+출처: 한국수자원공사 정수장 수질 정보 (공공데이터포털 data.go.kr), 매시간 모은 것을 CSV 로 내보낸 것.
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ PY = ROOT / "firmware" / "rtu_py" / "kwater_table.py"
 H = ROOT / "firmware" / "rtu" / "kwater_table.h"
 CSV_OUT = ROOT / "demo" / "data" / "kwater_seongnam.csv"
 PLANT, USE = "성남정수장", "생활정수"
-SOURCE = "한국수자원공사 정수장 수질 정보 (공공데이터포털 data.go.kr) - aquaflow-pipeline 수집"
+SOURCE = "한국수자원공사 정수장 수질 정보 (공공데이터포털 data.go.kr)"
 COLS = ["ts", "plant_name", "plant_code", "use_kind", "ph", "turbidity_ntu", "chlorine_mgl", "flags"]
 
 
