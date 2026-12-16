@@ -274,7 +274,7 @@ def main() -> None:
         with lock:
             return build_state(read)
     print(f"정수장 SCADA 화면: http://127.0.0.1:{a.port}  ({mode} · 읽기 전용 · 시뮬레이션)", flush=True)
-    page = PAGE if a.demo else PAGE.replace(FOOT_SIM, FOOT_MODBUS)        # Modbus 로 읽으면 수질 3종은 장치 · 실제 기록 값일 수 있다 (12-17)
+    page = PAGE if a.demo else PAGE.replace(FOOT_SIM, FOOT_MODBUS).replace("· 모든 값은 시뮬레이션</div>", "· 공정 값은 시뮬레이션 · 수질 3종은 받은 값</div>")        # Modbus 로 읽으면 수질 3종은 장치 · 실제 기록 값일 수 있다 (12-17)
     ThreadingHTTPServer((a.bind, a.port), make_handler(get_state, page)).serve_forever()
 
 
