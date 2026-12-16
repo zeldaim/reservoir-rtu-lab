@@ -33,7 +33,7 @@ sys.path.insert(0, str(FW))
 
 # 업데이트로 바꿀 수 있는 파일 (updater.PROTECTED 에 있는 것 · 비밀값 · 시험은 뺀다)
 UPDATABLE = ["main.py", "config.py", "compat.py", "logic.py", "sign.py", "netclient.py", "transport.py",
-             "hal.py", "lcd1602.py", "ca_roots.py"]
+             "hal.py", "lcd1602.py", "ca_roots.py", "kwater_table.py"]      # kwater_table: 실제 정수장 수질 재생 표 (12-17)
 BASELINE_ONLY = ["updater.py", "ecdsa_p256.py", "fw_pubkey.py"]       # 신뢰 기준 · 검증기: SBOM 에는 들어가지만 업데이트 묶음에는 못 들어간다
 MICROPYTHON = "v1.28.0"                                               # Wokwi MicroPython 시리얼 배너에서 본 값 (firmware/rtu_py/README.md) - 장치에서 측정한 것이 아니라 시뮬레이터가 보여준 값
 RUNTIME_NOTE = "Wokwi 시리얼 배너 (2026-11-29). 실제 보드의 버전은 별도 확인 필요"
@@ -120,7 +120,7 @@ def _cpp_versions() -> dict[str, str]:
     return out
 
 
-CPP_SOURCES = ["rtu.ino", "sensor_guard.c", "sensor_guard.h", "safety_types.h"]      # 스케치 폴더 안의 우리 소스 (sensor_guard · safety_types 는 embedded-security 의 복사본)
+CPP_SOURCES = ["rtu.ino", "sensor_guard.c", "sensor_guard.h", "safety_types.h", "kwater_table.h"]      # 스케치 폴더 안의 우리 소스 (sensor_guard · safety_types 는 embedded-security 의 복사본)
 VERSION_EVIDENCE = "arduino-cli 1.6.0 · esp32 코어 3.2.0 으로 컴파일해 확인한 버전 (firmware/rtu/libraries.versions.txt, WSL 2026-12-03). Wokwi 가 실제로 받는 버전과 같다는 보장은 없다"
 
 
