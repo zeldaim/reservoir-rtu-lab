@@ -42,6 +42,16 @@
    python attack_plant_spoof.py
    ```
 
+### 화면 (2026-12-17, 왼쪽 메뉴 순서)
+이 데모를 그대로 찍은 것. 그림을 누르면 크게 보인다.
+
+| | | |
+|---|---|---|
+| **관제 · 개요**<br><img src="../제출/부가_통합관제앱/img/console_app_overview.png" width="280"> | **관제 · 사건 (필터: 전체)**<br><img src="../제출/부가_통합관제앱/img/console_app_cases.png" width="280"> | **관제 · 규칙별 오탐률**<br><img src="../제출/부가_통합관제앱/img/console_app_rules.png" width="280"> |
+| **점검 항목**<br><img src="../제출/부가_통합관제앱/img/console_app_checks.png" width="280"> | **보고서**<br><img src="../제출/부가_통합관제앱/img/console_app_report.png" width="280"> | **Grafana 정수장 보안 관제**<br><img src="../제출/부가_통합관제앱/img/console_app_grafana_plant.png" width="280"> |
+| **Grafana 배수지 RTU 상태**<br><img src="../제출/부가_통합관제앱/img/console_app_grafana_reservoir.png" width="280"> | **Grafana 필드버스 실시간 (공격 중)**<br><img src="../제출/부가_통합관제앱/img/console_app_grafana_fieldbus.png" width="280"> | **Prometheus 경보**<br><img src="../제출/부가_통합관제앱/img/console_app_prom_alerts.png" width="280"> |
+| **SCADA HMI (배수지)**<br><img src="../제출/부가_통합관제앱/img/console_app_scada.png" width="280"> | **정수장 공정 HMI (실제 수질)**<br><img src="../제출/부가_통합관제앱/img/console_app_plant_hmi.png" width="280"> | **필드버스 HMI (공격 중)**<br><img src="../제출/부가_통합관제앱/img/console_app_fieldbus_hmi.png" width="280"> |
+
 ## 4. 무엇이 떠 있나
 | 서비스 | 역할 | 주소 |
 |---|---|---|
