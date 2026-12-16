@@ -79,7 +79,7 @@
    "description": "장치가 마지막으로 보고한 수위. 장치는 30초마다(LEVEL_TEL, 12-10 추가) 그리고 제어가 바뀔 때(170cm 이상 배수 · 50cm 이하 급수) · 경보 · 급변 때 수위를 보낸다. 위 = RTU 가 서버에 보고한 값, 아래 = SCADA 가 Modbus 로 읽을 때 RTU 가 돌려준 값(사이드카가 응답에서 꺼냄). 두 길이 따로라 크게 다르면 보고 지연 · 한쪽 위조를 의심한다.",
    "options": {
     "showThresholdMarkers": true,
-    "showThresholdLabels": true
+    "showThresholdLabels": false
    }
   },
   {
