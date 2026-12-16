@@ -4,7 +4,8 @@
   python plant/plant_hmi.py --modbus-port 5030 --port 8110       실제 Modbus 로 plant_emulator.py 를 읽는다
   python plant/plant_hmi.py --demo --port 8110                   에뮬레이터를 같은 프로세스 안에서 돌린다 (Modbus 없이 화면 확인용)
   python plant/plant_hmi.py --demo --demo-attack --port 8110     시작하자마자 석회 과투입(올즈마형)을 걸어 둔 시연
-화면의 모든 값은 시뮬레이션이다 (plant/model.py). 실제 정수장 데이터가 아니다 - 화면에도 그렇게 표시한다.
+--demo 에서는 모든 값이 시뮬레이션이다 (plant/model.py). Modbus 로 읽을 때 정수 pH · 탁도 · 잔류염소는 에뮬레이터가 받은 값
+(장치가 보낸 값 또는 실제 정수장 기록 재생 - 데모 패키지는 성남정수장 공공데이터)이고 나머지 공정 값은 시뮬레이션이다. 화면 아래에도 그렇게 표시한다.
 경보 기준은 시험용 설정값이다(탁도 · pH · 잔류염소는 정수 수질 관리에서 흔히 보는 항목이지만 이 값들이 법정 기준과 같다고 주장하지 않는다).
 """
 from __future__ import annotations
@@ -196,13 +197,17 @@ tick();setInterval(tick,1000);
 </script></body></html>"""
 
 
-def make_handler(get_state):
+FOOT_SIM = "값은 시뮬레이션이며 실제 정수장 데이터가 아니다"
+FOOT_MODBUS = "공정 · 장비 값은 시뮬레이션 · 정수 pH · 탁도 · 잔류염소는 에뮬레이터가 받은 값(장치 보고 또는 실제 정수장 기록 재생)"
+
+
+def make_handler(get_state, page=PAGE):
     class H(BaseHTTPRequestHandler):
         def do_GET(self):
             if self.path == "/state":
                 body, ctype = json.dumps(get_state(), ensure_ascii=False).encode(), "application/json; charset=utf-8"
             elif self.path in ("/", "/index.html"):
-                body, ctype = PAGE.encode(), "text/html; charset=utf-8"
+                body, ctype = page.encode(), "text/html; charset=utf-8"
             else:
                 self.send_error(404)
                 return
@@ -269,7 +274,8 @@ def main() -> None:
         with lock:
             return build_state(read)
     print(f"정수장 SCADA 화면: http://127.0.0.1:{a.port}  ({mode} · 읽기 전용 · 시뮬레이션)", flush=True)
-    ThreadingHTTPServer((a.bind, a.port), make_handler(get_state)).serve_forever()
+    page = PAGE if a.demo else PAGE.replace(FOOT_SIM, FOOT_MODBUS).replace("· 모든 값은 시뮬레이션</div>", "· 공정 값은 시뮬레이션 · 수질 3종은 받은 값</div>")        # Modbus 로 읽으면 수질 3종은 장치 · 실제 기록 값일 수 있다 (12-17)
+    ThreadingHTTPServer((a.bind, a.port), make_handler(get_state, page)).serve_forever()
 
 
 if __name__ == "__main__":
