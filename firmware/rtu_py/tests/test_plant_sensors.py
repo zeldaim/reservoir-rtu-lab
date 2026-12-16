@@ -127,3 +127,49 @@ def test_plant_task_sends_telemetry_event():
     run_rtu(rtu, scn, 0.6)
     tel = [e for e in rtu.elog.items if e[1] == "PLANT_TEL"]
     assert tel and tel[0][2] == "ph=7.00 ntu=0.366 cl=0.59"     # FakeHal 기본 원시값 (2048, 300, 480)
+
+
+# ── 실제 정수장 수질 재생 (PLANT_SOURCE = "replay", 2026-12-17) ──
+def test_replay_turns_real_rows_back_into_the_same_values():
+    import kwater_table
+    cfg = make_cfg(PLANT_AVG_N=1, PLANT_REPLAY_ROW_MS=30000)
+    rp = logic.PlantReplay(kwater_table.ROWS, cfg)
+    ps, fx = mk(PLANT_AVG_N=1)
+    for k in (0, 1, 50, len(kwater_table.ROWS) - 1):
+        ps.step(rp.raws(k * 30000), k * 30000)
+        ph, ntu, cl = kwater_table.ROWS[k]
+        assert abs(ps.values[0] - ph / 100) < 0.005 and abs(ps.values[1] - ntu / 1000) < 0.002 and abs(ps.values[2] - cl / 100) < 0.005
+    assert fx.events == []                                   # 실제 평소 값은 단선 · 경보 · 불가능한 변화로 잡히지 않는다
+    assert rp.row(len(kwater_table.ROWS) * 30000) == kwater_table.ROWS[0]     # 끝나면 처음부터
+
+
+def test_replay_whole_table_raises_no_sensor_event():
+    """194시간 전부 1초씩 흘려도 PSENS_ERR · PLANT_JMP · PLANT_ALM 이 하나도 안 나온다 (실제 값이 오탐을 만들지 않는다)."""
+    import kwater_table
+    cfg = make_cfg(PLANT_REPLAY_ROW_MS=5000)
+    rp = logic.PlantReplay(kwater_table.ROWS, cfg)
+    ps, fx = mk()
+    for t in range(0, len(kwater_table.ROWS) * 5000, 1000):
+        ps.step(rp.raws(t), t)
+    assert fx.events == []
+
+
+def test_plant_task_sends_real_values_in_replay_mode():
+    import asyncio
+    import kwater_table
+    import main
+    from test_main_smoke import Cfg, FakeHal, run as run_rtu
+
+    class C(Cfg):
+        PLANT_MS = 50
+        PLANT_TEL_MS = 100
+        PLANT_SOURCE = "replay"
+        PLANT_REPLAY_ROW_MS = 10 ** 9                       # 시험 동안 첫 행만
+    rtu = main.Rtu(FakeHal(), cfg=C, out=lambda *_: None)
+
+    async def scn():
+        await asyncio.sleep(0.1)
+    run_rtu(rtu, scn, 0.6)
+    tel = [e[2] for e in rtu.elog.items if e[1] == "PLANT_TEL"]
+    ph, ntu, cl = kwater_table.ROWS[0]
+    assert tel and tel[0] == "ph=%.2f ntu=%.3f cl=%.2f" % (ph / 100, ntu / 1000, cl / 100)    # 가변저항(FakeHal) 값이 아니라 실제 값

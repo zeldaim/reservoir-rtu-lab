@@ -52,6 +52,17 @@
 #define USE_ECU_CORE 1
 #endif
 
+// 1 이면 정수장 센서 3종(pH · 탁도 · 염소)을 가변저항 대신 실제 정수장 수질 표(kwater_table.h, K-water 공공데이터)로 재생한다 (2026-12-17).
+// 표 값을 ADC 원시값으로 되돌려 같은 판정(단선 · 단락 · 불가능한 변화 · 경보)과 PLANT_TEL 을 거친다 - MicroPython 의 PLANT_SOURCE = "replay" 와 같다.
+// 이 값이 '평소 값' 이고, 공격(위조 사건 · 센서 조작)은 이 위에서 벗어난 값으로 보여 서버의 기준선 탐지(PLANT_BASELINE_DEVIATION)가 잡는다.
+#ifndef PLANT_SOURCE_REPLAY
+#define PLANT_SOURCE_REPLAY 0
+#endif
+#if PLANT_SOURCE_REPLAY
+#include "kwater_table.h"
+const uint32_t PLANT_REPLAY_ROW_MS = 30000;            // 표 한 행(실제 1시간)을 30초 동안 - 텔레메트리 한 번에 한 시간씩 (파이썬과 같은 값)
+#endif
+
 // 진단용: 1 이면 서버 인증서 확인을 끔(setInsecure). TLS 가 느린 원인이 인증서 체인 확인인지 가르는 한 번짜리 시험.
 // 끝나면 반드시 0 으로 — 확인을 끄면 가짜 서버에 사건을 보내도 모른다 (서명 · 일련번호는 그대로라 위조 · 재전송은 막힘)
 #ifndef NET_TLS_INSECURE_TEST
@@ -1000,9 +1011,16 @@ void plantTask(void*) {
     float dt = lastAt ? (now - lastAt) / 1000.0f : 0;
     lastAt = now;
     for (int i = 0; i < 3; i++) {
+#if PLANT_SOURCE_REPLAY
+      const float scale[3] = {100.0f, 1000.0f, 100.0f};    // 표 배율 (pH x100 · 탁도 x1000 · 염소 x100)
+      float val = KWATER_TABLE[(now / PLANT_REPLAY_ROW_MS) % KWATER_ROWS][i] / scale[i];
+      int r = (int)(val * ADC_MAX_RAW / PLANT_HI[i] + 0.5f);
+      buf[i][cnt % PLANT_AVG_N] = r < 0 ? 0 : (r > ADC_MAX_RAW ? ADC_MAX_RAW : r);
+#else
       long sum = 0;
       for (int k = 0; k < 8; k++) sum += analogRead(pins[i]);
       buf[i][cnt % PLANT_AVG_N] = sum / 8;
+#endif
     }
     cnt++;
     int n = cnt < PLANT_AVG_N ? cnt : PLANT_AVG_N;
