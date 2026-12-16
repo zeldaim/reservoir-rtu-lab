@@ -44,9 +44,13 @@ def table(title, expr, pos, desc):
                                                                    "indexByName": {"Value": 0}}}])
 
 
+LEVEL_SRC = [{"expr": 'rtu_level_cm{job="rtu-server-detections"}', "legendFormat": "RTU 보고값 (서버)"},
+             {"expr": 'rtu_level_cm{job="rtu-sidecar"}', "legendFormat": "Modbus 응답값 (사이드카)"}]   # 이름 없으면 rtu_level_cm{instance=...} 로 보였다 (12-17)
+
+
 panels = [
-    panel("수위 (마지막 보고, cm)", "gauge", (0, 0, 6, 8), [{"expr": "rtu_level_cm", "instant": True}],
-          "장치가 마지막으로 보고한 수위. 장치는 제어가 바뀔 때(170cm 이상 배수 · 50cm 이하 급수) · 경보 · 급변 때만 수위를 보낸다.",
+    panel("수위 (마지막 보고, cm)", "gauge", (0, 0, 6, 8), [{**t, "instant": True} for t in LEVEL_SRC],
+          "장치가 마지막으로 보고한 수위. 장치는 30초마다(LEVEL_TEL, 12-10 추가) 그리고 제어가 바뀔 때(170cm 이상 배수 · 50cm 이하 급수) · 경보 · 급변 때 수위를 보낸다. 위 = RTU 가 서버에 보고한 값, 아래 = SCADA 가 Modbus 로 읽을 때 RTU 가 돌려준 값(사이드카가 응답에서 꺼냄). 두 길이 따로라 크게 다르면 보고 지연 · 한쪽 위조를 의심한다.",
           {"unit": "suffix: cm", "min": 0, "max": 200, "thresholds": LEVEL_STEPS, "noValue": "보고 없음"},
           options={"showThresholdMarkers": True, "showThresholdLabels": True}),
     panel("유출 밸브", "stat", (6, 0, 3, 4), [{"expr": "rtu_valve_open", "instant": True}], "마지막 CONTROL 사건",
@@ -69,8 +73,8 @@ panels = [
           "사건을 오래 모아 봐야 보이는 것만 서버가 탐지한다 (예: 장치 잠금 기준 밑으로 천천히 시도 → 30분 10회 SLOW_BRUTEFORCE)",
           {"noValue": "탐지 없음", "thresholds": steps((None, "green"), (1, "red"))},
           options={"colorMode": "background", "graphMode": "none", "textMode": "value_and_name"}),
-    panel("수위 추이 - 보고된 값만 (제어가 바뀔 때 · 경보 · 급변 때 갱신)", "timeseries", (0, 8, 14, 8),
-          [{"expr": "rtu_level_cm", "legendFormat": "수위 (보고값)"}],
+    panel("수위 추이 - 보고된 값 (30초마다 + 제어 변경 · 경보 · 급변 때)", "timeseries", (0, 8, 14, 8),
+          LEVEL_SRC,
           "연속 측정이 아니다: 보고 사이에는 직전 값을 계단처럼 이어 그린다. 점선 = 하한 50 · 상한 170 · 넘침 190",
           {"unit": "suffix: cm", "min": 0, "max": 200, "thresholds": steps((None, "transparent"), (50, "orange"), (170, "orange"), (190, "red")),
            "custom": {"lineInterpolation": "stepAfter", "thresholdsStyle": {"mode": "dashed"}, "lineWidth": 2}}),
