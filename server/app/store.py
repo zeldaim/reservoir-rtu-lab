@@ -178,19 +178,21 @@ class Store:
         return [{"created_at": r[0], "action": r[1], "target": r[2], "detail": r[3]} for r in cur]
 
     # ── 관제 사건 처리 (cases.py 규칙) ──
-    def case_queue(self, site_id: str, since: float, limit: int = 200) -> list[dict]:
-        """창 안의 탐지를 최신순으로, 처리 상태(없으면 new)를 붙여서."""
+    def case_queue(self, site_id: str, since: float, limit: int = 200, kind: str | None = None) -> list[dict]:
+        """창 안의 탐지를 최신순으로, 처리 상태(없으면 new)를 붙여서. kind 를 주면 그 규칙만 (SQL 안에서 - 자른 뒤 거르지 않게)."""
         cur = self.db.execute("SELECT d.id, d.created_at, d.detail_json, COALESCE(c.status, 'new'), c.assignee, c.resolution, c.updated_at"
                               " FROM detections d LEFT JOIN cases c ON c.det_id = d.id"
-                              " WHERE d.site_id=? AND d.created_at>=? ORDER BY d.id DESC LIMIT ?", (site_id, since, limit))
+                              " WHERE d.site_id=? AND d.created_at>=? AND d.kind = COALESCE(?, d.kind) ORDER BY d.id DESC LIMIT ?",
+                              (site_id, since, kind, limit))
         return [_case_row(site_id, r) for r in cur]
 
-    def open_cases(self, site_id: str, limit: int = 500) -> list[dict]:
+    def open_cases(self, site_id: str, limit: int = 500, kind: str | None = None) -> list[dict]:
         """종결 안 된 사건 전부(시간 창 없음) 최신순. 창 안 최근 N건을 먼저 자르고 거르면, 탐지를 대량으로 쏟아내
         진짜 경보를 목록 밖으로 밀어낼 수 있다 (12-16 보안 검토) - 그래서 거르기를 SQL 안에서 먼저 한다."""
         cur = self.db.execute("SELECT d.id, d.created_at, d.detail_json, COALESCE(c.status, 'new'), c.assignee, c.resolution, c.updated_at"
                               " FROM detections d LEFT JOIN cases c ON c.det_id = d.id"
-                              " WHERE d.site_id=? AND COALESCE(c.status, 'new') <> 'closed' ORDER BY d.id DESC LIMIT ?", (site_id, limit))
+                              " WHERE d.site_id=? AND COALESCE(c.status, 'new') <> 'closed' AND d.kind = COALESCE(?, d.kind)"
+                              " ORDER BY d.id DESC LIMIT ?", (site_id, kind, limit))
         return [_case_row(site_id, r) for r in cur]
 
     def case_counts(self, site_id: str) -> dict[str, int]:
@@ -198,6 +200,12 @@ class Store:
         cur = self.db.execute("SELECT COALESCE(c.status, 'new'), COUNT(*) FROM detections d LEFT JOIN cases c ON c.det_id = d.id"
                               " WHERE d.site_id=? GROUP BY COALESCE(c.status, 'new')", (site_id,))
         return {"new": 0, "ack": 0, "closed": 0, **dict(cur)}
+
+    def verdict_stats(self, site_id: str, since: float) -> list[tuple]:
+        """규칙(kind) · 상태 · 판정별 탐지 수 - cases.rule_quality 의 입력."""
+        return [tuple(r) for r in self.db.execute(
+            "SELECT d.kind, COALESCE(c.status, 'new'), c.resolution, COUNT(*) FROM detections d LEFT JOIN cases c ON c.det_id = d.id"
+            " WHERE d.site_id=? AND d.created_at>=? GROUP BY d.kind, COALESCE(c.status, 'new'), c.resolution", (site_id, since))]
 
     def case(self, site_id: str, det_id: int) -> dict | None:
         r = self.db.execute("SELECT d.id, d.created_at, d.detail_json, COALESCE(c.status, 'new'), c.assignee, c.resolution, c.updated_at"

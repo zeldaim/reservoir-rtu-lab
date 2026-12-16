@@ -253,3 +253,19 @@ def test_open_cases_and_counts_ignore_window(st):
     assert st.case_counts("s1") == {"new": 3, "ack": 1, "closed": 1}
     assert st.case_counts("other") == {"new": 0, "ack": 0, "closed": 0}
     assert st.open_cases("other") == []
+
+
+def test_verdict_stats_and_kind_filter(st):
+    for k, n in (("A", 3), ("B", 2)):
+        for i in range(n):
+            st.add_detection("s1", {"kind": k, "window": f"{k}{i}", "detail": ""}, dedupe_s=0)
+    st.add_detection("s2", {"kind": "A", "window": "x", "detail": ""}, dedupe_s=0)
+    a_ids = [c["id"] for c in st.case_queue("s1", 0, kind="A")]
+    assert len(a_ids) == 3 and len(st.case_queue("s1", 0, kind="B")) == 2 and st.case_queue("s1", 0, kind="Z") == []
+    st.update_case("s1", a_ids[0], "op", "close", resolution="false_positive")
+    st.update_case("s1", a_ids[1], "op", "close", resolution="true_positive")
+    assert [c["id"] for c in st.open_cases("s1", kind="A")] == [a_ids[2]]
+    assert len(st.open_cases("s1")) == 3                                  # kind 없으면 전부
+    got = sorted(st.verdict_stats("s1", 0), key=lambda r: (r[0], r[1], r[2] or ""))
+    assert got == [("A", "closed", "false_positive", 1), ("A", "closed", "true_positive", 1), ("A", "new", None, 1), ("B", "new", None, 2)]
+    assert st.verdict_stats("s1", time.time() + 60) == []                 # 기간 밖

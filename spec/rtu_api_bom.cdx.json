@@ -2,9 +2,9 @@
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
   "version": 1,
-  "serialNumber": "urn:uuid:c43ebd3a-3bcd-4d77-8043-bad0d9559146",
+  "serialNumber": "urn:uuid:4be9053d-c16c-4ed8-8696-9716dd0d4379",
   "metadata": {
-    "timestamp": "2026-12-16T06:46:35Z",
+    "timestamp": "2026-12-16T07:07:15Z",
     "component": {
       "type": "application",
       "bom-ref": "rtu-control-server",
@@ -36,7 +36,7 @@
         {
           "bom-ref": "api:GET /api/v1/console/cases",
           "name": "GET /api/v1/console/cases",
-          "description": "담당 사이트 전부의 사건 목록 (상태로 거르기)",
+          "description": "담당 사이트 전부의 사건 목록 (상태 · 규칙으로 거르기)",
           "endpoints": [
             "/api/v1/console/cases"
           ],
@@ -208,6 +208,44 @@
             {
               "name": "rtu:path",
               "value": "/api/v1/console/overview"
+            },
+            {
+              "name": "rtu:auth",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:caller",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:site-scoped",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "bom-ref": "api:GET /api/v1/console/rule_quality",
+          "name": "GET /api/v1/console/rule_quality",
+          "description": "판정 기반 규칙별 오탐률 (담당 사이트, site 를 주면 그 사이트만)",
+          "endpoints": [
+            "/api/v1/console/rule_quality"
+          ],
+          "authenticated": true,
+          "x-trust-boundary": true,
+          "data": [
+            {
+              "flow": "bi-directional",
+              "classification": "security"
+            }
+          ],
+          "properties": [
+            {
+              "name": "rtu:method",
+              "value": "GET"
+            },
+            {
+              "name": "rtu:path",
+              "value": "/api/v1/console/rule_quality"
             },
             {
               "name": "rtu:auth",

@@ -22,7 +22,7 @@ const RISK_KO = { critical: "심각", high: "높음", medium: "보통", low: "�
 const risk = (lv) => (lv ? badge(`위험 ${RISK_KO[lv] || lv}`, RISK_CLS[lv] || "b-info") : null);
 
 const $ = (id) => document.getElementById(id);
-let me = null, timer = null;
+let me = null, timer = null, kindFilter = null;
 
 // el("tag", {class, text, on:{click}}, ...children) — 문자열 자식은 텍스트 노드로만 들어간다
 function el(tag, attrs, ...kids) {
@@ -95,12 +95,15 @@ async function start() {
 
 // ── 개요 · 사건 목록 (10초마다) ──
 async function refresh() {
-  const [ov, cs] = await Promise.all([
+  const kq = kindFilter ? `&kind=${encodeURIComponent(kindFilter)}` : "";
+  const [ov, cs, rq] = await Promise.all([
     api("GET", "/api/v1/console/overview"),
-    api("GET", `/api/v1/console/cases?status=${encodeURIComponent($("filter").value)}&minutes=${encodeURIComponent($("window").value)}`),
+    api("GET", `/api/v1/console/cases?status=${encodeURIComponent($("filter").value)}&minutes=${encodeURIComponent($("window").value)}${kq}`),
+    api("GET", `/api/v1/console/rule_quality?days=${encodeURIComponent($("rq-days").value)}`),
   ]);
   renderSites(ov);
   renderCases(cs.cases);
+  renderRules(rq);
   $("refreshed").textContent = "갱신 " + new Date().toLocaleTimeString("ko-KR", { hour12: false });
   const newCount = ov.sites.reduce((a, s) => a + s.new_cases, 0);
   document.title = (newCount ? `(${newCount}) ` : "") + "배수지 RTU 관제";
@@ -143,6 +146,53 @@ function renderCases(rows) {
 }
 
 $("filter").addEventListener("change", () => refresh().catch(() => {}));
+$("rq-days").addEventListener("change", () => refresh().catch(() => {}));
+$("kind-clear").addEventListener("click", () => setKind(null));
+
+// ── 규칙별 오탐률 ──
+const pct = (x) => (x == null ? "-" : `${Math.round(x * 100)}%`);
+
+function setKind(kind) {
+  kindFilter = kind;
+  $("kind-chip").hidden = !kind;
+  $("kind-chip-text").textContent = kind ? `규칙: ${KIND_KO[kind] || kind}` : "";
+  refresh().catch(() => {});
+  if (kind) $("cases").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+// 오탐률 막대: 한 계열이라 색 하나(강조색) · 범례 없음. 값은 글자(본문 색)로 따로 적고, 가는 선이 95% 구간.
+function fpMeter(r) {
+  if (r.fp_rate == null) return el("span", { class: "muted", text: r.open ? "판정 없음" : "-" });
+  const [lo, hi] = r.fp_ci;
+  const tip = `오탐 ${r.false_positive} / 판정 ${r.judged} = ${pct(r.fp_rate)} · 95% 구간 ${pct(lo)}~${pct(hi)}`;
+  const fill = el("span", { class: "fill" });
+  fill.style.width = `${Math.max(r.fp_rate * 100, r.fp_rate > 0 ? 2 : 0).toFixed(1)}%`;
+  const ci = el("span", { class: "ci" });
+  ci.style.left = `${(lo * 100).toFixed(1)}%`;
+  ci.style.width = `${((hi - lo) * 100).toFixed(1)}%`;
+  return el("div", { class: "meter-cell", title: tip },
+    el("div", { class: "meter", role: "img", "aria-label": tip }, fill, ci),
+    el("span", { class: "meter-val", text: pct(r.fp_rate) }),
+    r.small_sample ? badge("표본 적음", "b-muted") : null);
+}
+
+function renderRules(rq) {
+  $("rules-empty").hidden = rq.rules.length > 0;
+  $("rules").tBodies[0].replaceChildren(...rq.rules.map((r) => {
+    const toggle = () => setKind(kindFilter === r.kind ? null : r.kind);
+    return el("tr", { class: kindFilter === r.kind ? "selected" : "", tabindex: "0",
+      on: { click: toggle, keydown: (e) => e.key === "Enter" && toggle() } },
+      el("td", {}, el("div", { text: KIND_KO[r.kind] || r.kind }), el("div", { class: "muted small", text: r.kind })),
+      el("td", { class: "num", text: r.total }),
+      el("td", { class: "num", title: r.judged_ratio == null ? "" : `운영 탐지 중 판정한 비율 ${pct(r.judged_ratio)}` },
+        String(r.judged), r.judged_ratio == null ? null : el("span", { class: "muted small", text: ` (${pct(r.judged_ratio)})` })),
+      el("td", { class: "num", text: r.true_positive }),
+      el("td", { class: "num", text: r.false_positive }),
+      el("td", { class: "num", text: r.benign }),
+      el("td", {}, fpMeter(r)),
+      el("td", { class: "num", text: pct(r.noise_rate) }));
+  }));
+}
 $("window").addEventListener("change", () => refresh().catch(() => {}));
 
 // ── 옆 패널 ──

@@ -233,3 +233,71 @@ def test_open_cases_not_pushed_out_by_flood(client):
     assert ids == [real]
     ov = client.get("/api/v1/console/overview", headers=H["A"]).json()["sites"][0]
     assert ov["open_cases"] == 1 and ov["new_cases"] == 1
+
+
+# ── 판정 기반 규칙별 오탐률 ──
+from app.cases import rule_quality, wilson  # noqa: E402
+
+
+def test_wilson_interval():
+    assert wilson(0, 0) is None
+    lo, hi = wilson(0, 5)
+    assert lo == 0 and 0.4 < hi < 0.5                  # 5건 중 0건이어도 위쪽은 40% 넘게 열려 있다
+    lo, hi = wilson(50, 100)
+    assert 0.40 < lo < 0.41 and 0.59 < hi < 0.60
+
+
+def test_rule_quality_math():
+    rows = [("A", "closed", "false_positive", 3), ("A", "closed", "true_positive", 1), ("A", "closed", "benign", 1),
+            ("A", "closed", "test", 5), ("A", "new", None, 2), ("A", "ack", None, 1),
+            ("B", "closed", "true_positive", 20), ("C", "new", None, 4)]
+    q = {r["kind"]: r for r in rule_quality(rows)}
+    a = q["A"]
+    assert a["total"] == 13 and a["open"] == 3 and a["judged"] == 5 and a["test"] == 5
+    assert a["fp_rate"] == 0.6 and a["noise_rate"] == 0.8                 # 시험은 분모에서 빠진다
+    assert a["judged_ratio"] == 5 / 8 and a["small_sample"] is True
+    assert q["B"]["fp_rate"] == 0 and q["B"]["small_sample"] is False
+    assert q["C"]["fp_rate"] is None and q["C"]["fp_ci"] is None
+    assert [r["kind"] for r in rule_quality(rows)] == ["A", "B", "C"]   # 오탐률 높은 순, 판정 없는 규칙은 뒤
+
+
+def _judge(client, site, kind, resolutions):
+    st = client.app.state.store
+    for i, res in enumerate(resolutions):
+        st.add_detection(site, {"kind": kind, "window": f"{kind}{i}{res}", "detail": ""}, dedupe_s=0)
+        did = st.case_queue(site, 0, kind=kind)[0]["id"]
+        if res:
+            st.update_case(site, did, "op", "close", resolution=res)
+
+
+def test_rule_quality_api_merges_own_sites_only(client):
+    _judge(client, "site-a", "SHADOW_API_PROBE", ["false_positive", "true_positive", None])
+    _judge(client, "site-b", "SHADOW_API_PROBE", ["false_positive"])
+    a = client.get("/api/v1/console/rule_quality", headers=H["A"]).json()
+    r = a["rules"][0]
+    assert a["sites"] == ["site-a"] and (r["kind"], r["judged"], r["false_positive"], r["open"]) == ("SHADOW_API_PROBE", 2, 1, 1)
+    ab = client.get("/api/v1/console/rule_quality", headers=H["AB"]).json()["rules"][0]
+    assert (ab["judged"], ab["false_positive"]) == (3, 2)                 # 맡은 사이트 둘을 합친다
+    only_b = client.get("/api/v1/console/rule_quality?site=site-b", headers=H["AB"]).json()["rules"][0]
+    assert (only_b["judged"], only_b["false_positive"]) == (1, 1)
+
+
+def test_rule_quality_other_site_forbidden(client):
+    assert client.get("/api/v1/console/rule_quality?site=site-b", headers=H["A"]).status_code == 403
+    assert client.get("/api/v1/console/rule_quality").status_code == 401
+
+
+def test_cases_kind_filter(client):
+    _judge(client, "site-a", "PORT_SCAN", [None, None])
+    _judge(client, "site-a", "HONEYPOT_HIT", [None])
+    rows = client.get("/api/v1/console/cases?kind=PORT_SCAN", headers=H["A"]).json()["cases"]
+    assert len(rows) == 2 and {r["det"]["kind"] for r in rows} == {"PORT_SCAN"}
+    assert len(client.get("/api/v1/console/cases?kind=PORT_SCAN&status=all", headers=H["A"]).json()["cases"]) == 2
+    assert client.get("/api/v1/console/cases?kind=bad%20kind", headers=H["A"]).status_code == 400
+
+
+def test_rule_quality_sorts_by_interval_lower_bound():
+    """판정 4건 중 2건(50%)은 판정 15건 중 6건(40%)보다 불확실하다 - 아래 끝으로 정렬해 확실히 나쁜 규칙이 먼저."""
+    rows = [("SMALL", "closed", "false_positive", 2), ("SMALL", "closed", "true_positive", 2),
+            ("BIG", "closed", "false_positive", 6), ("BIG", "closed", "true_positive", 9)]
+    assert [r["kind"] for r in rule_quality(rows)] == ["BIG", "SMALL"]

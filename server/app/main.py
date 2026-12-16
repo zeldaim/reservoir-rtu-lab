@@ -328,6 +328,7 @@ def create_app(store: StoreAPI | None = None, devices: dict | None = None, opera
 
     # ── 관제 화면 API (cases.py) ── 운전원이 맡은 사이트 전부를 한 번에 보고, 탐지를 사건으로 처리한다.
     #   사이트 목록은 요청에서 받지 않고 운전원 설정(op["sites"])에서만 꺼낸다 — 남의 사이트가 섞일 길이 없다.
+    KIND_RE = re.compile(r"[A-Z0-9_]{1,64}")         # 탐지 종류 이름 모양 (거르기 값 검사)
     STALE_S = 600                                      # 장치가 이만큼 조용하면 '끊김 의심' (장치 heartbeat 보다 넉넉하게)
 
     @app.get("/api/v1/console/overview")
@@ -353,23 +354,38 @@ def create_app(store: StoreAPI | None = None, devices: dict | None = None, opera
         return {"operator": op.get("name"), "now": now, "stale_s": STALE_S, "sites": out}
 
     @app.get("/api/v1/console/cases")
-    def console_cases(request: Request, status: str = "open", minutes: int = 1440):
+    def console_cases(request: Request, status: str = "open", minutes: int = 1440, kind: str | None = None):
         op = operator_of(request)
         if status not in ("open", "all", *cases.STATUSES):
             raise HTTPException(400, "bad status")
+        if kind is not None and not KIND_RE.fullmatch(kind):
+            raise HTTPException(400, "bad kind")
         sites = op.get("sites", [])
         if status in ("open", "new", "ack"):
             # 처리 안 된 사건은 시간 창 없이 SQL 에서 먼저 거른다 - 오래됐거나 탐지 폭주에 묻혀도 목록에서 빠지지 않게
-            rows = [c for site in sites for c in app.state.store.open_cases(site)]
+            rows = [c for site in sites for c in app.state.store.open_cases(site, kind=kind)]
             if status != "open":
                 rows = [c for c in rows if c["case"]["status"] == status]
         else:
             since = time.time() - max(1, min(minutes, 43200)) * 60
-            rows = [c for site in sites for c in app.state.store.case_queue(site, since)]
+            rows = [c for site in sites for c in app.state.store.case_queue(site, since, kind=kind)]
             if status == "closed":
                 rows = [c for c in rows if c["case"]["status"] == "closed"]
         rows.sort(key=lambda c: c["created_at"], reverse=True)
         return {"cases": rows[:300]}
+
+    @app.get("/api/v1/console/rule_quality")
+    def console_rule_quality(request: Request, days: int = 30, site: str | None = None):
+        """판정 기반 규칙별 오탐률 (cases.rule_quality). 사이트를 주면 그 사이트만 - 맡은 사이트가 아니면 403(기존 권한 검사와 같은 길)."""
+        if site is None:
+            sites = operator_of(request).get("sites", [])
+        else:
+            operator_for(request, site)
+            sites = [site]
+        days = max(1, min(days, 365))
+        since = time.time() - days * 86400
+        rows = [r for s in sites for r in app.state.store.verdict_stats(s, since)]
+        return {"days": days, "sites": sites, "small_sample": cases.SMALL_SAMPLE, "rules": cases.rule_quality(rows)}
 
     @app.get("/api/v1/sites/{site_id}/cases/{det_id}")
     def get_case(site_id: str, det_id: int, request: Request):

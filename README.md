@@ -188,6 +188,7 @@ python tools/run_all_tests.py        # 묶음별 통과 수 (필요한 패키지
 - 바로가기(Grafana · 점검 보고서 등): `server/.env` 에 `CONSOLE_LINKS=[{"name":"Grafana","url":"http://…"}]`
 - 설계 · 보안 판단 · 확인 결과: `docs/archive/개발문서_초안.md` 3.72
 
+- **규칙별 오탐률:** 운전원 판정을 규칙별로 모아 오탐률 · 경보 소음 · 95% 구간을 보여 준다 (개발 문서 3.73)
 ![관제 화면](docs/img/console_overview.png)
 
 ## 알려 둘 제약

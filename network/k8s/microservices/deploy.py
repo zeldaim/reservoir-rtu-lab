@@ -277,17 +277,27 @@ def e2e():
         c_cs, _, b_cs = raw("GET", "/api/v1/console/cases?status=all", CK)
         rows = json.loads(b_cs).get("cases", []) if c_cs == 200 else []
         target = next((r for r in rows if r["case"]["status"] == "new"), None)
-        c_csrf = c_ack = None
+        c_csrf = c_ack = fp_before = fp_after = None
         if target:
             url = f"/api/v1/sites/{target['site_id']}/cases/{target['id']}"
             ack = json.dumps({"action": "ack", "note": "e2e"}).encode()
             c_csrf = raw("POST", url, {**CK, "Content-Type": "application/json"}, ack)[0]
             c_ack = raw("POST", url, {**CK, "Content-Type": "application/json", "X-RTU-Console": "1"}, ack)[0]
+            # 판정 → 규칙별 오탐률: 오탐으로 종결하면 그 규칙의 오탐 수가 하나 는다 (PostgreSQL 집계)
+            def fp_of(kind):
+                c, _, b = raw("GET", "/api/v1/console/rule_quality?days=1", CK)
+                return next((r["false_positive"] for r in json.loads(b)["rules"] if r["kind"] == kind), 0) if c == 200 else None
+            fp_before = fp_of(target["det"]["kind"])
+            close = json.dumps({"action": "close", "resolution": "false_positive", "note": "e2e"}).encode()
+            raw("POST", url, {**CK, "Content-Type": "application/json", "X-RTU-Console": "1"}, close)
+            fp_after = fp_of(target["det"]["kind"])
         raw("POST", "/api/v1/console/logout", {**CK, "X-RTU-Console": "1"})
         c_after = raw("GET", "/api/v1/console/me", CK)[0]
         print(f"⑨ 관제 화면: 페이지 {c_page}(CSP {len(csps)}개 · 화면용={page_ok}) · 로그인 {c_login}(쿠키 속성={cookie_ok}) · 개요 {c_ov} · "
-              f"사건 {len(rows)}건 · 헤더 없는 쿠키 쓰기 {c_csrf}(403 이어야) · 확인 {c_ack} · 로그아웃 뒤 {c_after}(401 이어야)")
-        ok &= page_ok and cookie_ok and c_ov == 200 and target is not None and c_csrf == 403 and c_ack == 200 and c_after == 401
+              f"사건 {len(rows)}건 · 헤더 없는 쿠키 쓰기 {c_csrf}(403 이어야) · 확인 {c_ack} · 오탐 종결 → 규칙 오탐 {fp_before}→{fp_after} · "
+              f"로그아웃 뒤 {c_after}(401 이어야)")
+        ok &= (page_ok and cookie_ok and c_ov == 200 and target is not None and c_csrf == 403 and c_ack == 200 and c_after == 401
+               and fp_before is not None and fp_after == fp_before + 1)
     finally:
         pf.terminate()
     print("결과:", "모두 통과" if ok else "실패 있음")

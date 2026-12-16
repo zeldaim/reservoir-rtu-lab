@@ -69,3 +69,49 @@ def next_state(cur: dict | None, action: str, operator: str, assignee: str | Non
     elif action == "close":
         log_note = f"판정 {res}" + (f" · {note}" if note else "")
     return {"status": status, "assignee": who, "resolution": res}, log_note
+
+
+# ── 판정 기반 규칙별 품질 (관제 화면 '규칙별 오탐률') ──
+# 규칙 = 탐지 종류(kind). 운전원이 종결하며 남긴 판정을 모아 운영 데이터로 오탐률을 잰다.
+#   오탐률   = false_positive / 판정        (탐지 논리가 틀림)
+#   경보 소음 = (false_positive + benign) / 판정  (맞게 잡았어도 정상 작업이면 운전원에게는 소음)
+#   판정     = 종결 + 판정이 true_positive · false_positive · benign 인 것. test(시험)는 운영이 아니므로 분모에서 뺀다.
+SMALL_SAMPLE = 10                     # 판정이 이보다 적으면 '표본 적음' - 0% · 100% 가 큰 의미가 없다
+
+
+def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float] | None:
+    """이항 비율의 95% 윌슨 구간. 표본이 적을 때도 0 · 1 에 붙지 않는다. n=0 이면 None."""
+    if n <= 0:
+        return None
+    p = k / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * ((p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5) / d
+    return max(0.0, c - h), min(1.0, c + h)
+
+
+def rule_quality(rows) -> list[dict]:
+    """rows: (kind, status, resolution, count) 묶음 → 규칙별 표. 오탐률 95% 구간 아래 끝이 높은 순, 판정 없는 규칙은 뒤에."""
+    acc: dict[str, dict] = {}
+    for kind, status, resolution, n in rows:
+        a = acc.setdefault(kind, {"kind": kind, "total": 0, "open": 0, "true_positive": 0, "false_positive": 0, "benign": 0, "test": 0})
+        a["total"] += int(n)
+        if status != "closed":
+            a["open"] += int(n)
+        elif resolution in RESOLUTIONS:
+            a[resolution] += int(n)
+    out = []
+    for a in acc.values():
+        judged = a["true_positive"] + a["false_positive"] + a["benign"]
+        operational = a["total"] - a["test"]
+        ci = wilson(a["false_positive"], judged)
+        out.append({**a, "judged": judged,
+                    "judged_ratio": judged / operational if operational else None,
+                    "fp_rate": a["false_positive"] / judged if judged else None,
+                    "fp_ci": list(ci) if ci else None,
+                    "noise_rate": (a["false_positive"] + a["benign"]) / judged if judged else None,
+                    "small_sample": judged < SMALL_SAMPLE})
+    # 정렬은 오탐률 점추정이 아니라 95% 구간의 아래 끝 - 판정 4건 중 2건(50%)이 판정 15건 중 6건(40%)보다 위로 오지 않게.
+    # '확실히 나쁜 규칙'부터 보인다. 판정이 없는 규칙은 맨 뒤(탐지 많은 순).
+    out.sort(key=lambda r: (r["fp_ci"] is None, -(r["fp_ci"][0] if r["fp_ci"] else 0), -(r["fp_rate"] or 0), -r["total"], r["kind"]))
+    return out

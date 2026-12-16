@@ -64,3 +64,16 @@ td.time { white-space: nowrap; }
 .list { list-style: none; padding: 0; margin: 0; }
 .list li { display: flex; gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 pre.report { white-space: pre-wrap; background: var(--bg); padding: 10px; border-radius: 6px; max-height: 320px; overflow: auto; }
+
+/* 규칙별 오탐률 */
+.note { margin: -4px 0 10px; font-size: 12px; }
+.small { font-size: 12px; }
+th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#rules tbody tr.selected, #rules tbody tr.selected:hover { background: rgba(76, 155, 232, .16); }
+.meter-cell { display: flex; align-items: center; gap: 8px; }
+.meter { position: relative; flex: 0 0 160px; height: 10px; background: var(--line); border-radius: 4px; overflow: hidden; }
+.meter .fill { position: absolute; left: 0; top: 2px; bottom: 2px; background: var(--accent); border-radius: 0 4px 4px 0; }
+.meter .ci { position: absolute; top: 4px; height: 2px; background: var(--muted); }
+.meter-val { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
+.chip { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 8px; padding: 2px 4px 2px 10px; border: 1px solid var(--accent); border-radius: 999px; color: var(--accent); }
+button.small { padding: 0 8px; }
