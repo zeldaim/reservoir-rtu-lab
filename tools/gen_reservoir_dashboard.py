@@ -52,7 +52,7 @@ panels = [
     panel("수위 (마지막 보고, cm)", "gauge", (0, 0, 6, 8), [{**t, "instant": True} for t in LEVEL_SRC],
           "장치가 마지막으로 보고한 수위. 장치는 30초마다(LEVEL_TEL, 12-10 추가) 그리고 제어가 바뀔 때(170cm 이상 배수 · 50cm 이하 급수) · 경보 · 급변 때 수위를 보낸다. 위 = RTU 가 서버에 보고한 값, 아래 = SCADA 가 Modbus 로 읽을 때 RTU 가 돌려준 값(사이드카가 응답에서 꺼냄). 두 길이 따로라 크게 다르면 보고 지연 · 한쪽 위조를 의심한다.",
           {"unit": "suffix: cm", "min": 0, "max": 200, "thresholds": LEVEL_STEPS, "noValue": "보고 없음"},
-          options={"showThresholdMarkers": True, "showThresholdLabels": True}),
+          options={"showThresholdMarkers": True, "showThresholdLabels": False}),   # 두 계기가 세로로 붙어 문턱 숫자(170 · 200)가 겹쳤다 - 색 띠만 남김
     panel("유출 밸브", "stat", (6, 0, 3, 4), [{"expr": "rtu_valve_open", "instant": True}], "마지막 CONTROL 사건",
           {"mappings": ONOFF("닫힘", "열림"), "noValue": "-"}, options={"colorMode": "background", "graphMode": "none"}),
     panel("양수 펌프", "stat", (9, 0, 3, 4), [{"expr": "rtu_pump_on", "instant": True}], "마지막 CONTROL 사건",
