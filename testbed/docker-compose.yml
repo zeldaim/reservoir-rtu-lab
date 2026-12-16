@@ -91,9 +91,13 @@ services:
 networks:
   # internal: true 는 쓰지 않는다 - 도커가 "서브넷 밖으로 나가는 브리지 트래픽"을 호스트 iptables 에서 버려서 라우터 컨테이너를 거치는 통신까지 막는다.
   # 대신 마스커레이드를 꺼서 인터넷으로 나가는 길을 없앤다 (응답이 돌아올 수 없다). 망 사이 통신은 라우터의 nftables 가 전부 결정한다.
-  ot:  {ipam: {config: [{subnet: 192.168.10.0/24}]}, driver_opts: {com.docker.network.bridge.enable_ip_masquerade: "false"}}
-  it:  {ipam: {config: [{subnet: 192.168.20.0/24}]}, driver_opts: {com.docker.network.bridge.enable_ip_masquerade: "false"}}
-  atk: {ipam: {config: [{subnet: 192.168.30.0/24}]}, driver_opts: {com.docker.network.bridge.enable_ip_masquerade: "false"}}
+  # Docker 28+ 는 '다른 브리지에서 들어온, 컨테이너 IP 로 가는 패킷'을 호스트 raw 표에서 버린다(직접 경로 보호). 그러면 SCADA(IT) -> 라우터 -> RTU(OT)
+  # 처럼 라우터 컨테이너를 거치는 통신의 첫 구간(IT 브리지 위의 'RTU 주소행' 프레임)까지 버려져 SCADA 가 RTU 에 못 붙는다(2026-12-16 Docker 29.1.3 실측).
+  # 브리지 이름을 고정하고 각 망이 다른 실습 브리지만 믿게 한다. 망 사이 허용 · 거부는 여전히 라우터 nftables 가 정하고,
+  # 호스트를 거쳐 라우터를 건너뛰는 길은 도커 격리 규칙이 막는다(공격망 -> 호스트 경유 -> RTU:502 막힘 실측).
+  ot:  {ipam: {config: [{subnet: 192.168.10.0/24}]}, driver_opts: {com.docker.network.bridge.enable_ip_masquerade: "false", com.docker.network.bridge.name: br-otlab-ot, com.docker.network.bridge.trusted_host_interfaces: "br-otlab-it:br-otlab-atk"}}
+  it:  {ipam: {config: [{subnet: 192.168.20.0/24}]}, driver_opts: {com.docker.network.bridge.enable_ip_masquerade: "false", com.docker.network.bridge.name: br-otlab-it, com.docker.network.bridge.trusted_host_interfaces: "br-otlab-ot:br-otlab-atk"}}
+  atk: {ipam: {config: [{subnet: 192.168.30.0/24}]}, driver_opts: {com.docker.network.bridge.enable_ip_masquerade: "false", com.docker.network.bridge.name: br-otlab-atk, com.docker.network.bridge.trusted_host_interfaces: "br-otlab-ot:br-otlab-it"}}
   mgmt: {}
 
 volumes:
