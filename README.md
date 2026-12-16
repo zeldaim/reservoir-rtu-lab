@@ -182,14 +182,22 @@ python tools/run_all_tests.py        # 묶음별 통과 수 (필요한 패키지
 
 장치 쪽 동작: 사건을 0.3초 모아 최대 10건씩 보냄 · 실패(401 · 429 · 5xx · 연결)는 그 묶음을 들고 1→2→…30초 간격으로 다시 · 다시 보내도 안 되는 거절(400 · 403 · 409 · 413)은 버림(장치 `log` 에는 남음) · 보낼 때마다 새 번호 · 새 시각 · 새 서명. **연결 재사용:** Wokwi 에서 TLS 핸드셰이크가 11~12초(Cloudflare 가 약 17초에 끊음)라 한 번 맺은 연결을 계속 쓰고, 사건이 없으면 30초마다 `/healthz` 로 연결을 살려 둠 — STAT `net_conn_new`(새 연결 수) · `net_ping`(유지 요청 수)로 확인. 신뢰 목록 앞에 중간 인증서 WE1 을 넣어 무거운 P-384 확인을 건너뜀. 서버 인증서는 `ca_roots.h` 의 루트 CA 로 확인 (`setInsecure` 안 씀, 다시 만들기 `python server/tools/make_ca_roots.py`).
 
-## 관제 화면 (2026-12-16)
-맡은 사이트 전부의 장치 상태 · 안전 모드 · 차단 · 사건을 한 화면에서 보고, 탐지를 사건으로 확인 · 담당 · 종결(판정 필수)한다.
-- 주소: compose 는 `http://127.0.0.1:8090/console/`, kind 는 게이트웨이 `/console/`. 운전원 토큰으로 로그인하면 HttpOnly 세션 쿠키(8시간)로 바뀐다.
-- 바로가기(Grafana · 점검 보고서 등): `server/.env` 에 `CONSOLE_LINKS=[{"name":"Grafana","url":"http://…"}]`
-- 설계 · 보안 판단 · 확인 결과: `docs/archive/개발문서_초안.md` 3.72
+## 관제 앱 (2026-12-16)
+흩어져 있던 관제 화면을 왼쪽 메뉴 하나로 모은 앱. 운전원 토큰으로 로그인하면 HttpOnly 세션 쿠키(8시간)로 바뀐다.
 
-- **규칙별 오탐률:** 운전원 판정을 규칙별로 모아 오탐률 · 경보 소음 · 95% 구간을 보여 준다 (개발 문서 3.73)
-![관제 화면](docs/img/console_overview.png)
+| 메뉴 | 내용 |
+|---|---|
+| 관제 · 개요 / 사건 / 규칙별 오탐률 | 맡은 사이트의 장치 · 안전 모드 · 차단 · 오늘 점검 상태, 탐지를 사건으로 확인 · 담당 · 종결(판정 필수), 판정 기반 규칙별 오탐률 (3.72 · 3.73) |
+| 점검 · 보고서 · 점검 항목 | 매일 도는 점검 30개 항목(CI · 취약점 · 커널 KEV · Nuclei · API-BOM · KISA · Dependabot · 서버)의 오늘 값 · 전날 · 지난 기록 |
+| 점검 · 보고서 · 보고서 | 자동 일일 보고서(상태 · 이유 · 근거 확인을 통과한 서술 · 다음 할 일 · 검증에서 버린 문장)와 종합 보고서 |
+| 대시보드 (플러그인) | Grafana 3개 · Prometheus 경보 · SCADA HMI · 정수장 HMI · 필드버스 실시간을 앱 안에서 (iframe) |
+
+- 주소: compose `http://127.0.0.1:8090/console/`, kind 는 게이트웨이 `/console/`
+- 보고서 폴더 연결: `RTU_REPORT_DIR=D:/rtu-reports docker compose up -d` (서버는 읽기 전용으로만 본다)
+- 대시보드 목록 바꾸기: `server/.env` 에 `CONSOLE_PLUGINS=[{"id":"grafana","group":"Grafana","name":"…","url":"http://…"}]` - CSP 는 이 목록의 출처만 앱 안에 띄우게 허용한다. Grafana 는 `GF_SECURITY_ALLOW_EMBEDDING=true`(monitoring/docker-compose.yml)
+- 설계 · 보안 판단 · 확인: `docs/archive/개발문서_초안.md` 3.72 · 3.73 · 3.74
+
+![관제 앱 - 일일 보고서](docs/img/console_app_report.png)
 
 ## 알려 둘 제약
 - 이 PC 는 Windows 애플리케이션 제어 정책이 ESP32 컴파일러를 막는다 — 실행은 Wokwi 에서 한다 (2026-11-22 실행 확인, 측정값은 `docs/archive/개발문서_초안.md` 3.2). 컴파일만은 WSL Ubuntu 의 `arduino-cli` 로 확인할 수 있다 (2026-12-03, `rtu.ino` 가 ESP32 코어 3.2.0 으로 컴파일됨).

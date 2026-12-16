@@ -17,7 +17,12 @@ services:
     env_file: [.env]
     environment:
       LAB_VULN_BOLA: ${LAB_VULN_BOLA:-0}   # 5단계 시연 때만 1 (취약 경로 /api/v0 켜짐) — 터널을 연 채로 켜지 말 것
-    volumes: [rtu-data:/data]
+      CONSOLE_REPORT_DIR: /reports         # 관제 앱의 점검 · 보고서 메뉴가 읽는 곳 (읽기 전용)
+    volumes:
+      - rtu-data:/data
+      # 일일 보고서 폴더 (reports/run_daily.sh 가 쓰는 RTU_REPORT_DIR). 읽기 전용 - 서버가 보고서를 바꾸지 못한다.
+      # 이 PC: RTU_REPORT_DIR=D:/rtu-reports docker compose up -d. 안 주면 빈 폴더(./.reports)라 화면에 '아직 보고서 없음'.
+      - ${RTU_REPORT_DIR:-./.reports}:/reports:ro
     networks: [backend]
     read_only: true
     tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=16m"]

@@ -26,6 +26,20 @@ http:
 
   - raw:
       - |
+        GET /api/v1/console/checks HTTP/1.1
+        Host: {{Hostname}}
+        Content-Length: 0
+
+    matchers:
+      - type: status
+        status: [200, 201, 202, 204]
+    extractors:
+      - type: dsl
+        dsl:
+          - '"GET /api/v1/console/checks (operator)"'
+
+  - raw:
+      - |
         POST /api/v1/console/login HTTP/1.1
         Host: {{Hostname}}
         Content-Length: 0
@@ -79,6 +93,48 @@ http:
       - type: dsl
         dsl:
           - '"GET /api/v1/console/overview (operator)"'
+
+  - raw:
+      - |
+        GET /api/v1/console/reports HTTP/1.1
+        Host: {{Hostname}}
+        Content-Length: 0
+
+    matchers:
+      - type: status
+        status: [200, 201, 202, 204]
+    extractors:
+      - type: dsl
+        dsl:
+          - '"GET /api/v1/console/reports (operator)"'
+
+  - raw:
+      - |
+        GET /api/v1/console/reports/comprehensive/2026-01-01_2026-01-07 HTTP/1.1
+        Host: {{Hostname}}
+        Content-Length: 0
+
+    matchers:
+      - type: status
+        status: [200, 201, 202, 204]
+    extractors:
+      - type: dsl
+        dsl:
+          - '"GET /api/v1/console/reports/comprehensive/{name} (operator)"'
+
+  - raw:
+      - |
+        GET /api/v1/console/reports/daily/2026-01-01 HTTP/1.1
+        Host: {{Hostname}}
+        Content-Length: 0
+
+    matchers:
+      - type: status
+        status: [200, 201, 202, 204]
+    extractors:
+      - type: dsl
+        dsl:
+          - '"GET /api/v1/console/reports/daily/{day} (operator)"'
 
   - raw:
       - |

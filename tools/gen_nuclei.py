@@ -36,7 +36,7 @@ def render(apis: list[dict], site: str) -> tuple[str, list[str]]:
         if a["method"] in SKIP_METHODS:
             skipped.append(f"{a['method']} {a['path']}")
             continue
-        path = a["path"].replace("{site_id}", site).replace("{ip}", "192.0.2.1").replace("{det_id}", "1")
+        path = a["path"].replace("{site_id}", site).replace("{ip}", "192.0.2.1").replace("{det_id}", "1").replace("{day}", "2026-01-01").replace("{name}", "2026-01-01_2026-01-07")
         reqs.append(f"""  - raw:
       - |
         {a['method']} {path} HTTP/1.1

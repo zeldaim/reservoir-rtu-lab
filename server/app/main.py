@@ -28,7 +28,7 @@ from fastapi.routing import APIRoute
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import agent_tempo, cases, console, pipeline, respond
+from . import agent_tempo, cases, console, hub, pipeline, respond
 from . import mtls
 from .pipeline import clean
 from .bus import RedisBus
@@ -205,9 +205,41 @@ def create_app(store: StoreAPI | None = None, devices: dict | None = None, opera
     @app.get("/api/v1/console/me")
     def console_me(request: Request):
         op = operator_of(request)
-        return {"operator": op.get("name"), "sites": op.get("sites", []), "links": console.links()}
+        return {"operator": op.get("name"), "sites": op.get("sites", []),
+                "plugins": app.state.plugins, "reports": hub.report_root() is not None}
 
-    console.mount_static(app)
+    # ── 점검 · 보고서 (hub.py) ── 일일 보고서가 남긴 JSON 을 읽기만 한다. 사이트 단위가 아니라 시스템 전체라 로그인한 운전원이면 본다.
+    def reports_root(request: Request):
+        operator_of(request)
+        root = hub.report_root()
+        if root is None:
+            raise HTTPException(404, "report dir not configured")
+        return root
+
+    @app.get("/api/v1/console/reports")
+    def console_reports(request: Request):
+        return hub.list_reports(reports_root(request))
+
+    @app.get("/api/v1/console/reports/daily/{day}")
+    def console_report_daily(day: str, request: Request):
+        r = hub.daily(reports_root(request), day)
+        if r is None:
+            raise HTTPException(404, "no such report")
+        return r
+
+    @app.get("/api/v1/console/reports/comprehensive/{name}")
+    def console_report_comprehensive(name: str, request: Request):
+        r = hub.comprehensive(reports_root(request), name)
+        if r is None:
+            raise HTTPException(404, "no such report")
+        return r
+
+    @app.get("/api/v1/console/checks")
+    def console_checks(request: Request, days: int = 14):
+        return hub.checks(reports_root(request), max(1, min(days, 90)))
+
+    app.state.plugins = hub.plugins()
+    console.mount_static(app, hub.frame_origins(app.state.plugins))
 
     def operator_for(request: Request, site_id: str) -> dict:
         op = operator_of(request)

@@ -2,9 +2,9 @@
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
   "version": 1,
-  "serialNumber": "urn:uuid:4be9053d-c16c-4ed8-8696-9716dd0d4379",
+  "serialNumber": "urn:uuid:82506c8b-4c4d-40b1-9bbc-feb4d48d78ed",
   "metadata": {
-    "timestamp": "2026-12-16T07:07:15Z",
+    "timestamp": "2026-12-16T07:42:53Z",
     "component": {
       "type": "application",
       "bom-ref": "rtu-control-server",
@@ -56,6 +56,44 @@
             {
               "name": "rtu:path",
               "value": "/api/v1/console/cases"
+            },
+            {
+              "name": "rtu:auth",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:caller",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:site-scoped",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "bom-ref": "api:GET /api/v1/console/checks",
+          "name": "GET /api/v1/console/checks",
+          "description": "점검 항목 최신 값 · 전날 · 지난 기록",
+          "endpoints": [
+            "/api/v1/console/checks"
+          ],
+          "authenticated": true,
+          "x-trust-boundary": true,
+          "data": [
+            {
+              "flow": "bi-directional",
+              "classification": "security"
+            }
+          ],
+          "properties": [
+            {
+              "name": "rtu:method",
+              "value": "GET"
+            },
+            {
+              "name": "rtu:path",
+              "value": "/api/v1/console/checks"
             },
             {
               "name": "rtu:auth",
@@ -208,6 +246,120 @@
             {
               "name": "rtu:path",
               "value": "/api/v1/console/overview"
+            },
+            {
+              "name": "rtu:auth",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:caller",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:site-scoped",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "bom-ref": "api:GET /api/v1/console/reports",
+          "name": "GET /api/v1/console/reports",
+          "description": "일일 · 종합 보고서 목록 (보고서 폴더 읽기 전용)",
+          "endpoints": [
+            "/api/v1/console/reports"
+          ],
+          "authenticated": true,
+          "x-trust-boundary": true,
+          "data": [
+            {
+              "flow": "bi-directional",
+              "classification": "operational"
+            }
+          ],
+          "properties": [
+            {
+              "name": "rtu:method",
+              "value": "GET"
+            },
+            {
+              "name": "rtu:path",
+              "value": "/api/v1/console/reports"
+            },
+            {
+              "name": "rtu:auth",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:caller",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:site-scoped",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "bom-ref": "api:GET /api/v1/console/reports/comprehensive/{name}",
+          "name": "GET /api/v1/console/reports/comprehensive/{name}",
+          "description": "종합 보고서 하나 (이름 모양만 받음)",
+          "endpoints": [
+            "/api/v1/console/reports/comprehensive/%7Bname%7D"
+          ],
+          "authenticated": true,
+          "x-trust-boundary": true,
+          "data": [
+            {
+              "flow": "bi-directional",
+              "classification": "operational"
+            }
+          ],
+          "properties": [
+            {
+              "name": "rtu:method",
+              "value": "GET"
+            },
+            {
+              "name": "rtu:path",
+              "value": "/api/v1/console/reports/comprehensive/{name}"
+            },
+            {
+              "name": "rtu:auth",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:caller",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:site-scoped",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "bom-ref": "api:GET /api/v1/console/reports/daily/{day}",
+          "name": "GET /api/v1/console/reports/daily/{day}",
+          "description": "일일 보고서 하나 + 그날 점검 근거 (날짜 모양만 받음)",
+          "endpoints": [
+            "/api/v1/console/reports/daily/%7Bday%7D"
+          ],
+          "authenticated": true,
+          "x-trust-boundary": true,
+          "data": [
+            {
+              "flow": "bi-directional",
+              "classification": "operational"
+            }
+          ],
+          "properties": [
+            {
+              "name": "rtu:method",
+              "value": "GET"
+            },
+            {
+              "name": "rtu:path",
+              "value": "/api/v1/console/reports/daily/{day}"
             },
             {
               "name": "rtu:auth",

@@ -1,4 +1,5 @@
-// 배수지 RTU 관제 화면. 탐지 내용에는 공격자가 보낸 문자열이 들어 있으므로 화면은 textContent 로만 그린다
+// 배수지 RTU 관제 앱. 왼쪽 메뉴: 관제(개요 · 사건 · 규칙별 오탐률) · 점검 · 보고서 · 대시보드 플러그인(iframe).
+// 탐지 · 보고서 내용에는 공격자나 외부 도구가 만든 문자열이 들어 있으므로 화면은 textContent 로만 그린다
 // (HTML 로 해석하는 속성 · 함수는 쓰지 않는다 - tests/test_console.py 가 소스에서 확인).
 "use strict";
 
@@ -19,10 +20,13 @@ const STATUS_CLS = { new: "b-bad", ack: "b-warn", closed: "b-muted" };
 const RES_KO = { true_positive: "진짜 공격", false_positive: "오탐", benign: "정상 작업", test: "시험" };
 const RISK_CLS = { critical: "b-bad", high: "b-bad", medium: "b-warn", low: "b-ok" };
 const RISK_KO = { critical: "심각", high: "높음", medium: "보통", low: "낮음" };
-const risk = (lv) => (lv ? badge(`위험 ${RISK_KO[lv] || lv}`, RISK_CLS[lv] || "b-info") : null);
+const DAY_KO = { red: "위험", amber: "주의", green: "정상" };
+const DAY_CLS = { red: "b-bad", amber: "b-warn", green: "b-ok" };
+const SOURCE_KO = { ci: "CI · 보안 파이프라인", repo: "저장소", deps: "의존성", server: "관제 서버", daily: "일일 보고서" };
 
 const $ = (id) => document.getElementById(id);
-let me = null, timer = null, kindFilter = null;
+let me = null, timer = null, kindFilter = null, route = { view: "overview" }, newCount = 0;
+let reportsIndex = null, checksData = null;
 
 // el("tag", {class, text, on:{click}}, ...children) — 문자열 자식은 텍스트 노드로만 들어간다
 function el(tag, attrs, ...kids) {
@@ -38,12 +42,18 @@ function el(tag, attrs, ...kids) {
   return n;
 }
 const badge = (text, cls) => el("span", { class: "badge " + cls, text });
+const risk = (lv) => (lv ? badge(`위험 ${RISK_KO[lv] || lv}`, RISK_CLS[lv] || "b-info") : null);
+const dayBadge = (st) => (st ? badge(DAY_KO[st] || st, DAY_CLS[st] || "b-info") : badge("상태 없음", "b-muted"));
 const fmt = (t) => (t ? new Date(t * 1000).toLocaleString("ko-KR", { hour12: false }) : "-");
+const pct = (x) => (x == null ? "-" : `${Math.round(x * 100)}%`);
 const ago = (t) => {
   if (!t) return "기록 없음";
   const s = Math.max(0, Date.now() / 1000 - t);
   return s < 60 ? `${Math.round(s)}초 전` : s < 3600 ? `${Math.round(s / 60)}분 전` : s < 86400 ? `${Math.round(s / 3600)}시간 전` : `${Math.round(s / 86400)}일 전`;
 };
+const show = (v) => (v == null || v === "" ? "-" : String(v));
+// replaceChildren 는 배열을 펴지 않는다 - 섹션 함수가 [제목, 목록] 배열을 돌려주므로 펴고 빈 칸은 뺀 뒤 넣는다
+const fill = (node, ...parts) => node.replaceChildren(...parts.flat(2).filter((x) => x != null));
 
 class ApiError extends Error { constructor(status, detail) { super(detail || String(status)); this.status = status; } }
 
@@ -62,6 +72,7 @@ async function api(method, path, body) {
 function showLogin(msg) {
   clearInterval(timer); timer = null; me = null;
   $("app").hidden = true; $("login").hidden = false; $("panel").hidden = true;
+  $("plugin-frames").replaceChildren();                 // 로그아웃하면 띄워 둔 대시보드도 닫는다
   $("login-err").textContent = msg || "";
   $("token").focus();
 }
@@ -87,32 +98,102 @@ async function start() {
   me = await api("GET", "/api/v1/console/me");
   $("login").hidden = true; $("app").hidden = false;
   $("who").textContent = me.operator;
-  $("links").replaceChildren(...me.links.map((l) => el("a", { href: l.url, target: "_blank", rel: "noopener noreferrer", text: l.name })));
-  await refresh();
+  buildNav();
+  await go();
   clearInterval(timer);
-  timer = setInterval(() => refresh().catch(() => {}), REFRESH_MS);
+  timer = setInterval(() => tick().catch(() => {}), REFRESH_MS);
 }
 
-// ── 개요 · 사건 목록 (10초마다) ──
-async function refresh() {
-  const kq = kindFilter ? `&kind=${encodeURIComponent(kindFilter)}` : "";
-  const [ov, cs, rq] = await Promise.all([
-    api("GET", "/api/v1/console/overview"),
-    api("GET", `/api/v1/console/cases?status=${encodeURIComponent($("filter").value)}&minutes=${encodeURIComponent($("window").value)}${kq}`),
-    api("GET", `/api/v1/console/rule_quality?days=${encodeURIComponent($("rq-days").value)}`),
-  ]);
-  renderSites(ov);
-  renderCases(cs.cases);
-  renderRules(rq);
-  $("refreshed").textContent = "갱신 " + new Date().toLocaleTimeString("ko-KR", { hour12: false });
-  const newCount = ov.sites.reduce((a, s) => a + s.new_cases, 0);
+// ── 메뉴 · 화면 전환 (주소 #/…) ──
+const NAV = [
+  { group: "관제", items: [{ view: "overview", name: "개요" }, { view: "cases", name: "사건", count: true }, { view: "rules", name: "규칙별 오탐률" }] },
+  { group: "점검 · 보고서", items: [{ view: "checks", name: "점검 항목" }, { view: "reports", name: "보고서" }] },
+];
+
+function buildNav() {
+  const groups = NAV.map((g) => ({ group: g.group, items: g.items.map((i) => ({ ...i, href: `#/${i.view}` })) }));
+  const byGroup = {};
+  for (const p of me.plugins) (byGroup[p.group] = byGroup[p.group] || []).push({ view: "plugin", id: p.id, name: p.name, href: `#/plugin/${p.id}` });
+  for (const [g, items] of Object.entries(byGroup)) groups.push({ group: `대시보드 · ${g}`, items });
+  $("nav").replaceChildren(...groups.map((g) => el("div", { class: "nav-group" },
+    el("div", { class: "nav-head", text: g.group }),
+    ...g.items.map((i) => el("a", { class: "nav-item", href: i.href, "data-key": i.id ? `plugin/${i.id}` : i.view },
+      el("span", { text: i.name }), i.count ? el("span", { class: "nav-count", id: "nav-count", hidden: true }) : null)))));
+}
+
+function parseRoute() {
+  const parts = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
+  const v = parts[0] || "overview";
+  if (v === "plugin") return { view: "plugin", id: parts[1] };
+  if (v === "reports") return { view: "reports", kind: parts[1], name: parts[2] };
+  return { view: ["overview", "cases", "rules", "checks"].includes(v) ? v : "overview" };
+}
+
+async function go() {
+  route = parseRoute();
+  const key = route.view === "plugin" ? `plugin/${route.id}` : route.view;
+  for (const a of document.querySelectorAll(".nav-item")) a.classList.toggle("active", a.dataset.key === key);
+  for (const s of document.querySelectorAll(".view")) s.hidden = s.dataset.view !== route.view;
+  $("nav").classList.remove("open"); $("nav-toggle").setAttribute("aria-expanded", "false");
+  $("panel").hidden = true;
+  await refresh().catch(() => {});
+}
+window.addEventListener("hashchange", () => { if (me) go(); });
+$("nav-toggle").addEventListener("click", () => {
+  const open = !$("nav").classList.contains("open");
+  $("nav").classList.toggle("open", open); $("nav-toggle").setAttribute("aria-expanded", String(open));
+});
+
+// 10초마다: 머리글(새 사건 수 · 오늘 상태)은 항상, 본문은 실시간 화면(개요 · 사건 · 오탐률)일 때만.
+// 보고서 · 점검 · 대시보드는 다시 그리지 않는다 - 읽는 중에 화면이 바뀌거나 iframe 이 다시 뜨지 않게.
+async function tick() {
+  if (["overview", "cases", "rules"].includes(route.view)) await refresh();
+  else await refreshHeader();
+}
+
+async function refreshHeader(ov) {
+  ov = ov || await api("GET", "/api/v1/console/overview");
+  newCount = ov.sites.reduce((a, s) => a + s.new_cases, 0);
   document.title = (newCount ? `(${newCount}) ` : "") + "배수지 RTU 관제";
+  const c = $("nav-count");
+  if (c) { c.hidden = !newCount; c.textContent = newCount; }
+  $("refreshed").textContent = "갱신 " + new Date().toLocaleTimeString("ko-KR", { hour12: false });
+  if (me.reports && !reportsIndex) reportsIndex = await api("GET", "/api/v1/console/reports").catch(() => null);
+  const t = reportsIndex && reportsIndex.daily[0];
+  $("today").replaceChildren(...(t ? [el("a", { href: `#/reports/daily/${t.date}`, class: "today-link" }, `점검 ${t.date} `, dayBadge(t.status))] : []));
+  return ov;
 }
 
-function siteLevel(s) {
-  if (s.safe_mode || s.new_cases > 0 || s.devices.some((d) => d.state !== "ok") || ["high", "critical"].includes(s.risk_level)) {
-    return s.safe_mode || s.devices.some((d) => d.state === "stale") || ["high", "critical"].includes(s.risk_level) ? "bad" : "warn";
+async function refresh() {
+  if (route.view === "overview") {
+    const ov = await refreshHeader();
+    renderSites(ov);
+    renderTodayCard();
+  } else if (route.view === "cases") {
+    const kq = kindFilter ? `&kind=${encodeURIComponent(kindFilter)}` : "";
+    const [, cs] = await Promise.all([refreshHeader(),
+      api("GET", `/api/v1/console/cases?status=${encodeURIComponent($("filter").value)}&minutes=${encodeURIComponent($("window").value)}${kq}`)]);
+    renderCases(cs.cases);
+  } else if (route.view === "rules") {
+    const [, rq] = await Promise.all([refreshHeader(), api("GET", `/api/v1/console/rule_quality?days=${encodeURIComponent($("rq-days").value)}`)]);
+    renderRules(rq);
+  } else if (route.view === "checks") {
+    await refreshHeader();
+    await loadChecks();
+  } else if (route.view === "reports") {
+    reportsIndex = null;                                  // 보고서 화면에 들어올 때마다 목록을 새로
+    await refreshHeader();
+    await loadReports();
+  } else if (route.view === "plugin") {
+    await refreshHeader();
+    showPlugin(route.id);
   }
+}
+
+// ── 개요 ──
+function siteLevel(s) {
+  if (s.safe_mode || s.devices.some((d) => d.state === "stale") || ["high", "critical"].includes(s.risk_level)) return "bad";
+  if (s.new_cases > 0 || s.devices.some((d) => d.state !== "ok")) return "warn";
   return "";
 }
 
@@ -122,8 +203,7 @@ function renderSites(ov) {
       d.state === "ok" ? "b-ok" : d.state === "stale" ? "b-bad" : "b-muted")) : [el("span", { class: "muted", text: "등록된 장치 없음" })];
     return el("article", { class: `card site ${siteLevel(s)}`, tabindex: "0", on: { click: () => openSite(s.site_id), keydown: (e) => e.key === "Enter" && openSite(s.site_id) } },
       el("div", { class: "row" }, el("h3", { text: s.site_id }), el("span", { class: "spacer" }),
-        s.safe_mode ? badge("안전 모드", "b-bad") : null,
-        risk(s.risk_level)),
+        s.safe_mode ? badge("안전 모드", "b-bad") : null, risk(s.risk_level)),
       el("div", { class: "stats" },
         el("div", {}, el("b", { text: s.new_cases }), el("span", { text: "새 사건" })),
         el("div", {}, el("b", { text: s.open_cases }), el("span", { text: "열린 사건" })),
@@ -132,6 +212,19 @@ function renderSites(ov) {
   }));
 }
 
+function renderTodayCard() {
+  const box = $("today-card");
+  if (!me.reports) { box.replaceChildren(el("p", { class: "muted", text: "보고서 폴더가 연결되지 않았습니다 (CONSOLE_REPORT_DIR)." })); return; }
+  const t = reportsIndex && reportsIndex.daily[0];
+  if (!t) { box.replaceChildren(el("p", { class: "muted", text: "아직 일일 보고서가 없습니다." })); return; }
+  const recent = reportsIndex.daily.slice(0, 14).reverse();
+  box.replaceChildren(el("a", { class: "card today-card", href: `#/reports/daily/${t.date}` },
+    el("div", { class: "row" }, dayBadge(t.status), el("b", { text: t.headline || "" }), el("span", { class: "spacer" }), el("span", { class: "muted", text: t.date })),
+    el("div", { class: "strip", "aria-label": "최근 14일 상태" }, recent.map((d) => el("span", { class: `strip-day s-${d.status || "none"}`, title: `${d.date} ${DAY_KO[d.status] || "상태 없음"}` }))),
+    el("div", { class: "muted small", text: "최근 14일 (왼쪽이 오래된 날) · 눌러서 보고서 보기" })));
+}
+
+// ── 사건 ──
 function renderCases(rows) {
   $("cases-empty").hidden = rows.length > 0;
   $("cases").tBodies[0].replaceChildren(...rows.map((c) => el("tr", { class: c.case.status === "new" ? "new" : "", tabindex: "0",
@@ -146,18 +239,17 @@ function renderCases(rows) {
 }
 
 $("filter").addEventListener("change", () => refresh().catch(() => {}));
+$("window").addEventListener("change", () => refresh().catch(() => {}));
 $("rq-days").addEventListener("change", () => refresh().catch(() => {}));
 $("kind-clear").addEventListener("click", () => setKind(null));
 
 // ── 규칙별 오탐률 ──
-const pct = (x) => (x == null ? "-" : `${Math.round(x * 100)}%`);
-
 function setKind(kind) {
   kindFilter = kind;
   $("kind-chip").hidden = !kind;
   $("kind-chip-text").textContent = kind ? `규칙: ${KIND_KO[kind] || kind}` : "";
-  refresh().catch(() => {});
-  if (kind) $("cases").scrollIntoView({ behavior: "smooth", block: "start" });
+  if (kind && route.view !== "cases") location.hash = "#/cases";
+  else refresh().catch(() => {});
 }
 
 // 오탐률 막대: 한 계열이라 색 하나(강조색) · 범례 없음. 값은 글자(본문 색)로 따로 적고, 가는 선이 95% 구간.
@@ -193,12 +285,171 @@ function renderRules(rq) {
       el("td", { class: "num", text: pct(r.noise_rate) }));
   }));
 }
-$("window").addEventListener("change", () => refresh().catch(() => {}));
+
+// ── 점검 항목 ──
+async function loadChecks() {
+  const empty = $("checks-empty");
+  if (!me.reports) { empty.hidden = false; empty.textContent = "보고서 폴더가 연결되지 않았습니다 (CONSOLE_REPORT_DIR)."; $("checks").tBodies[0].replaceChildren(); return; }
+  checksData = await api("GET", "/api/v1/console/checks?days=30");
+  const sel = $("checks-source"), cur = sel.value;
+  const sources = [...new Set(checksData.items.map((i) => i.source || "기타"))];
+  sel.replaceChildren(el("option", { value: "", text: "전체" }), ...sources.map((s) => el("option", { value: s, text: SOURCE_KO[s] || s })));
+  sel.value = sources.includes(cur) ? cur : "";
+  $("checks-date").replaceChildren(...(checksData.latest ? [`${checksData.latest} 기준 `, dayBadge(checksData.status)] : []));
+  renderChecks();
+}
+$("checks-source").addEventListener("change", () => renderChecks());
+
+function renderChecks() {
+  const src = $("checks-source").value;
+  const rows = checksData.items.filter((i) => !src || (i.source || "기타") === src);
+  $("checks-empty").hidden = rows.length > 0;
+  $("checks-empty").textContent = checksData.latest ? "해당하는 항목이 없습니다." : "아직 점검 기록이 없습니다.";
+  $("checks").tBodies[0].replaceChildren(...rows.map((i) => {
+    const changed = i.prev != null && String(i.prev) !== String(i.value);
+    return el("tr", { class: i.flagged ? "flagged" : "", tabindex: "0",
+      on: { click: () => openCheck(i), keydown: (e) => e.key === "Enter" && openCheck(i) } },
+      el("td", { class: "muted small", text: SOURCE_KO[i.source] || i.source || "-" }),
+      el("td", {}, i.flagged ? el("span", { class: "flag", title: "오늘 상태를 정한 항목", text: "● " }) : null,
+        el("span", { text: i.label }), el("div", { class: "muted small", text: i.id })),
+      el("td", { class: "num" }, i.missing ? badge("못 가져옴", "b-warn") : el("b", { text: show(i.value) })),
+      el("td", { class: `num ${changed ? "changed" : "muted"}`, text: show(i.prev) }),
+      el("td", {}, historyStrip(i.history)));
+  }));
+}
+
+// 최근 기록: 숫자면 작은 막대(한 계열 · 강조색, 값은 툴팁), 아니면 값이 바뀐 날만 점으로.
+function historyStrip(hist) {
+  const nums = hist.map((h) => (h.value == null || h.value === "" ? NaN : Number(h.value)));   // 빈 값(못 가져옴)을 0 으로 그리지 않는다
+  const numeric = hist.length > 1 && nums.every((n) => Number.isFinite(n));
+  const box = el("div", { class: "hist", role: "img", "aria-label": hist.map((h) => `${h.date} ${show(h.value)}`).join(", ") });
+  if (numeric) {
+    const max = Math.max(...nums), min = Math.min(...nums, 0);
+    for (let k = 0; k < hist.length; k++) {
+      const b = el("span", { class: "hbar", title: `${hist[k].date}: ${show(hist[k].value)}` });
+      b.style.height = `${max === min ? 50 : Math.max(8, ((nums[k] - min) / (max - min)) * 100)}%`;
+      box.append(b);
+    }
+  } else {
+    for (let k = 0; k < hist.length; k++) {
+      const diff = k > 0 && String(hist[k].value) !== String(hist[k - 1].value);
+      box.append(el("span", { class: `hdot ${diff ? "diff" : ""}`, title: `${hist[k].date}: ${show(hist[k].value)}` }));
+    }
+  }
+  return box;
+}
+
+function openCheck(i) {
+  openPanel(i.label,
+    el("div", { class: "row" }, el("code", { text: i.id }), el("span", { class: "muted", text: SOURCE_KO[i.source] || i.source || "" }),
+      i.flagged ? badge("오늘 상태를 정함", "b-warn") : null),
+    i.missing ? el("p", { class: "err", text: `못 가져옴: ${i.why || "이유 없음"}` }) : null,
+    el("h3", { text: `기록 (${i.history.length}일)` }),
+    el("table", { class: "mini" }, el("thead", {}, el("tr", {}, el("th", { text: "날짜" }), el("th", { class: "num", text: "값" }))),
+      el("tbody", {}, [...i.history].reverse().map((h) => el("tr", {},
+        el("td", {}, el("a", { href: `#/reports/daily/${h.date}`, text: h.date })), el("td", { class: "num", text: show(h.value) }))))));
+}
+
+// ── 보고서 ──
+async function loadReports() {
+  const empty = $("reports-empty");
+  if (!me.reports) {
+    empty.hidden = false; empty.textContent = "보고서 폴더가 연결되지 않았습니다 (CONSOLE_REPORT_DIR).";
+    $("daily-list").replaceChildren(); $("comp-list").replaceChildren(); $("report-body").replaceChildren(); return;
+  }
+  reportsIndex = reportsIndex || await api("GET", "/api/v1/console/reports");
+  const { daily, comprehensive } = reportsIndex;
+  empty.hidden = daily.length + comprehensive.length > 0;
+  empty.textContent = "아직 보고서가 없습니다. reports/run_daily.sh 가 하루 한 번 만든다.";
+  const sel = route.kind === "comprehensive" ? `c/${route.name}` : `d/${route.name || (daily[0] && daily[0].date)}`;
+  $("daily-list").replaceChildren(...daily.map((d) => el("li", {},
+    el("a", { href: `#/reports/daily/${d.date}`, class: sel === `d/${d.date}` ? "active" : "" },
+      dayBadge(d.status), el("span", { class: "pick-date", text: d.date }), el("span", { class: "muted small pick-sub", text: d.headline || "" })))));
+  $("comp-list").replaceChildren(...comprehensive.map((c) => el("li", {},
+    el("a", { href: `#/reports/comprehensive/${c.name}`, class: sel === `c/${c.name}` ? "active" : "" },
+      el("span", { class: "pick-date", text: `${c.from || "?"} ~ ${c.to || "?"}` }), el("span", { class: "muted small pick-sub", text: c.engine || "" })))));
+  if (comprehensive.length === 0) $("comp-list").replaceChildren(el("li", { class: "muted small", text: "없음" }));
+  const body = $("report-body");
+  try {
+    if (route.kind === "comprehensive" && route.name) renderComprehensive(await api("GET", `/api/v1/console/reports/comprehensive/${encodeURIComponent(route.name)}`));
+    else if (route.name || daily[0]) renderDaily(await api("GET", `/api/v1/console/reports/daily/${encodeURIComponent(route.name || daily[0].date)}`));
+    else body.replaceChildren();
+  } catch (e) {
+    body.replaceChildren(el("p", { class: "err", text: `보고서를 읽지 못했습니다: ${e.message}` }));
+  }
+}
+
+// 근거 번호(E-…) → 그날 점검 값. 서술 · 이유마다 어떤 근거를 썼는지 칩으로 보이고, 툴팁에 값.
+function evChips(ids, evIndex) {
+  return el("span", { class: "chips" }, (ids || []).map((id) => {
+    const e = evIndex[id];
+    const tip = e ? (e.missing ? `${e.label || id}: 못 가져옴 (${e.why || ""})` : `${e.label || id}: ${show(e.value)}`) : `${id}: 근거 목록에 없음`;
+    return el("span", { class: `ev ${e ? (e.missing ? "missing" : "") : "unknown"}`, title: tip, text: id });
+  }));
+}
+
+function claimList(title, items, evIndex, cls) {
+  if (!items || !items.length) return null;
+  return [el("h3", { text: title }), el("ul", { class: `claims ${cls || ""}` }, items.map((c) => el("li", {},
+    el("div", { text: c.text || c.why || "" }), evChips(c.evidence, evIndex),
+    c.rejected ? el("div", { class: "rejected-why", text: `버린 이유: ${c.rejected}` }) : null)))];
+}
+
+function renderDaily(d) {
+  const r = d.report || {};
+  const evIndex = Object.fromEntries(d.evidence.map((e) => [e.id, e]));
+  const keys = Object.entries(r.key || {});
+  fill($("report-body"),
+    el("div", { class: "row" }, dayBadge(r.status), el("h2", { class: "inline", text: r.headline || d.date }), el("span", { class: "spacer" }),
+      el("span", { class: "muted small", text: `${d.date} · ${r.engine || "?"}${r.llm_error ? " (LLM 실패 → 규칙 서술)" : ""}` })),
+    claimList("상태를 정한 이유 (코드가 정함)", (r.reasons || []).map((x) => ({ text: `${DAY_KO[x.level] || x.level}: ${x.why}`, evidence: x.evidence })), evIndex),
+    claimList("서술 (근거 확인을 통과한 문장)", r.claims, evIndex),
+    claimList("다음 할 일", r.next_actions, evIndex),
+    claimList("검증에서 버린 문장", r.rejected, evIndex, "rejected"),
+    keys.length ? [el("h3", { text: "주요 숫자" }), el("div", { class: "kgrid" }, keys.map(([k, v]) =>
+      el("div", { class: "kcell", title: (evIndex[k] && evIndex[k].label) || k }, el("b", { text: show(v) }), el("span", { class: "muted small", text: (evIndex[k] && evIndex[k].label) || k }))))] : null,
+    el("details", {}, el("summary", { text: `근거 전체 (${d.evidence.length})` }),
+      el("table", { class: "mini" }, el("tbody", {}, d.evidence.map((e) => el("tr", {},
+        el("td", {}, el("code", { text: e.id })), el("td", { text: e.label || "" }), el("td", { class: "num", text: e.missing ? `못 가져옴 (${e.why || ""})` : show(e.value) })))))));
+}
+
+function renderComprehensive(c) {
+  const evIndex = Object.fromEntries((c.evidence || []).map((e) => [e.id, e]));
+  fill($("report-body"),
+    el("div", { class: "row" }, el("h2", { class: "inline", text: `종합 보고서 ${c.from || "?"} ~ ${c.to || "?"}` }), el("span", { class: "spacer" }),
+      el("span", { class: "muted small", text: c.engine || "" })),
+    claimList("서술", c.claims, evIndex),
+    claimList("다음 할 일", c.next_actions, evIndex),
+    claimList("검증에서 버린 문장", c.rejected, evIndex, "rejected"),
+    el("h3", { text: `근거 (${(c.evidence || []).length})` }),
+    el("table", { class: "mini" }, el("tbody", {}, (c.evidence || []).map((e) => el("tr", {},
+      el("td", {}, el("code", { text: e.id })), el("td", { text: e.label || "" }), el("td", { text: show(e.value) }))))));
+}
+
+// ── 대시보드 플러그인 (iframe) ──
+// 한 번 띄운 화면은 숨겼다 보여 줄 뿐 다시 불러오지 않는다(Grafana 상태 유지). sandbox 로 위쪽 페이지 이동(top navigation)은 막는다.
+function showPlugin(id) {
+  const p = me.plugins.find((x) => x.id === id);
+  if (!p) { location.hash = "#/overview"; return; }
+  $("plugin-title").textContent = p.name;
+  $("plugin-group").textContent = p.group;
+  $("plugin-open").setAttribute("href", p.url);
+  $("plugin-note").replaceChildren(...[p.note ? el("span", { class: "warn-text", text: `${p.note} · ` }) : null,
+    "화면이 비어 있으면 그 서비스가 꺼져 있다", p.start ? [" - 켜기: ", el("code", { text: p.start })] : null].flat().filter((x) => x != null));
+  const frames = $("plugin-frames");
+  let f = frames.querySelector(`iframe[data-id="${CSS.escape(id)}"]`);
+  if (!f) {
+    f = el("iframe", { "data-id": id, src: p.url, title: p.name, referrerpolicy: "no-referrer",
+      sandbox: "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads" });
+    frames.append(f);
+  }
+  for (const x of frames.children) x.hidden = x !== f;
+}
 
 // ── 옆 패널 ──
 function openPanel(title, ...body) {
   $("panel-title").textContent = title;
-  $("panel-body").replaceChildren(...body);
+  $("panel-body").replaceChildren(...body.flat().filter((x) => x != null));
   $("panel").hidden = false;
 }
 $("panel-close").addEventListener("click", () => { $("panel").hidden = true; });

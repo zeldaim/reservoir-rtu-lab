@@ -301,3 +301,118 @@ def test_rule_quality_sorts_by_interval_lower_bound():
     rows = [("SMALL", "closed", "false_positive", 2), ("SMALL", "closed", "true_positive", 2),
             ("BIG", "closed", "false_positive", 6), ("BIG", "closed", "true_positive", 9)]
     assert [r["kind"] for r in rule_quality(rows)] == ["BIG", "SMALL"]
+
+
+# ── 관제 앱: 점검 · 보고서 · 대시보드 플러그인 (hub.py) ──
+import json as _json  # noqa: E402
+
+from app import console as consolemod, hub  # noqa: E402
+
+
+def _write(p, obj):
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(_json.dumps(obj, ensure_ascii=False), encoding="utf-8")
+
+
+@pytest.fixture
+def reports(tmp_path, monkeypatch):
+    root = tmp_path / "rep"
+    for day, st, passed, kev in (("2026-12-14", "green", 1000, 2), ("2026-12-16", "amber", 1041, 3)):
+        _write(root / "daily" / day / "evidence.json", {"date": day, "items": [
+            {"id": "E-CI-TESTS-PASSED", "source": "ci", "label": "통과한 시험 수", "value": str(passed)},
+            {"id": "E-KERNEL-KEV-AFFECTED", "source": "ci", "label": "운영 커널 KEV", "value": str(kev)},
+            {"id": "E-REPO-HEAD", "source": "repo", "label": "현재 커밋", "value": "abc" + day[-2:]}] +
+            ([{"id": "M-SERVER", "source": "server", "missing": True, "why": "미설정"}] if day.endswith("16") else [])})
+        _write(root / "daily" / day / "report.json", {"date": day, "status": st, "headline": f"{day} 상태",
+               "reasons": [{"level": "amber", "why": "KEV", "evidence": ["E-KERNEL-KEV-AFFECTED"]}] if st == "amber" else [],
+               "claims": [], "engine": "rules"})
+    _write(root / "comprehensive" / "2026-12-07_2026-12-13.json", {"from": "2026-12-07", "to": "2026-12-13", "evidence": [], "claims": []})
+    (root / "daily" / "not-a-date").mkdir()
+    (tmp_path / "secret.json").write_text('{"leak": true}', encoding="utf-8")
+    monkeypatch.setenv("CONSOLE_REPORT_DIR", str(root))
+    return root
+
+
+def test_reports_list_and_daily(client, reports):
+    r = client.get("/api/v1/console/reports", headers=H["A"]).json()
+    assert [d["date"] for d in r["daily"]] == ["2026-12-16", "2026-12-14"]        # 최신부터, 날짜 모양이 아닌 폴더는 뺀다
+    assert r["daily"][0]["status"] == "amber" and r["comprehensive"][0]["name"] == "2026-12-07_2026-12-13"
+    d = client.get("/api/v1/console/reports/daily/2026-12-16", headers=H["A"]).json()
+    assert d["report"]["headline"] == "2026-12-16 상태" and len(d["evidence"]) == 4
+    c = client.get("/api/v1/console/reports/comprehensive/2026-12-07_2026-12-13", headers=H["A"]).json()
+    assert c["from"] == "2026-12-07"
+    assert client.get("/api/v1/console/reports/daily/2026-01-01", headers=H["A"]).status_code == 404
+
+
+@pytest.mark.parametrize("path", ["/api/v1/console/reports/daily/..%2F..%2Fsecret", "/api/v1/console/reports/daily/not-a-date",
+                                  "/api/v1/console/reports/comprehensive/..%2Fsecret", "/api/v1/console/reports/comprehensive/x"])
+def test_reports_path_traversal_rejected(client, reports, path):
+    r = client.get(path, headers=H["A"])
+    assert r.status_code == 404 and "leak" not in r.text
+
+
+def test_report_symlink_out_of_root_not_read(reports, tmp_path):
+    day = reports / "daily" / "2026-12-17"
+    day.mkdir()
+    try:
+        (day / "report.json").symlink_to(tmp_path / "secret.json")
+    except OSError:
+        pytest.skip("심볼릭 링크를 만들 수 없는 환경")
+    assert hub.daily(reports, "2026-12-17") is None                     # 폴더 밖을 가리키는 링크는 따라가지 않는다
+
+
+def test_checks_latest_prev_history_and_flags(client, reports):
+    c = client.get("/api/v1/console/checks", headers=H["A"]).json()
+    assert c["latest"] == "2026-12-16" and c["status"] == "amber" and c["dates"] == ["2026-12-14", "2026-12-16"]
+    by = {i["id"]: i for i in c["items"]}
+    kev = by["E-KERNEL-KEV-AFFECTED"]
+    assert (kev["value"], kev["prev"], kev["flagged"]) == ("3", "2", True)
+    assert [h["value"] for h in kev["history"]] == ["2", "3"]
+    assert by["M-SERVER"]["missing"] is True and by["M-SERVER"]["prev"] is None
+    assert c["items"][0]["id"] == "E-KERNEL-KEV-AFFECTED"                 # 오늘 상태를 정한 항목이 맨 위
+
+
+def test_reports_need_login_and_config(client, monkeypatch):
+    assert client.get("/api/v1/console/reports").status_code == 401
+    monkeypatch.delenv("CONSOLE_REPORT_DIR", raising=False)
+    assert client.get("/api/v1/console/reports", headers=H["A"]).status_code == 404
+    assert client.get("/api/v1/console/me", headers=H["A"]).json()["reports"] is False
+
+
+def test_oversized_report_not_read(reports):
+    big = reports / "daily" / "2026-12-16" / "report.json"
+    big.write_text('{"x": "' + "a" * (hub.MAX_JSON + 10) + '"}', encoding="utf-8")
+    assert hub.daily(reports, "2026-12-16")["report"] is None
+
+
+def test_default_plugins_and_csp_frame_src(tmp_path, monkeypatch):
+    monkeypatch.delenv("CONSOLE_PLUGINS", raising=False)
+    c = TestClient(create_app(store=Store(tmp_path / "p.db"), devices={d.token: d for d in DEVS}, operators=OPS))
+    ids = [p["id"] for p in c.get("/api/v1/console/me", headers=H["A"]).json()["plugins"]]
+    assert "grafana-plant" in ids and "scada-hmi" in ids
+    csp = c.get("/console/").headers["content-security-policy"]
+    for origin in ("http://127.0.0.1:3000", "http://127.0.0.1:8095", "http://127.0.0.1:8110", "http://127.0.0.1:8097", "http://127.0.0.1:9090"):
+        assert origin in csp
+    assert "frame-ancestors 'none'" in csp and "unsafe-inline" not in csp
+
+
+def test_plugins_from_env_are_validated(tmp_path, monkeypatch):
+    monkeypatch.setenv("CONSOLE_PLUGINS", _json.dumps([
+        {"id": "ok", "name": "좋음", "url": "https://dash.example.test/d/x"},
+        {"id": "js", "url": "javascript:alert(1)"},                         # 스크립트 주소
+        {"id": "bad id!", "url": "https://a.test/"},
+        {"id": "quote", "url": "https://a.test/'; script-src *"},            # CSP 문자열 끼워넣기
+        {"id": "ok", "url": "https://dup.test/"},                            # 같은 id
+        {"name": "no id"}]))
+    ps = hub.plugins()
+    assert [p["id"] for p in ps] == ["ok"] and hub.frame_origins(ps) == ["https://dash.example.test"]
+    c = TestClient(create_app(store=Store(tmp_path / "q.db"), devices={d.token: d for d in DEVS}, operators=OPS))
+    csp = c.get("/console/").headers["content-security-policy"]
+    assert csp.endswith("frame-src https://dash.example.test") and "script-src 'self';" in csp
+
+
+def test_no_plugins_means_frame_src_none(tmp_path, monkeypatch):
+    monkeypatch.setenv("CONSOLE_PLUGINS", "[]")
+    c = TestClient(create_app(store=Store(tmp_path / "r.db"), devices={d.token: d for d in DEVS}, operators=OPS))
+    assert c.get("/console/").headers["content-security-policy"].endswith("frame-src 'none'")
+    assert consolemod.csp([]).endswith("frame-src 'none'")

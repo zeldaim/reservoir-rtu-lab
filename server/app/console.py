@@ -7,8 +7,6 @@
 from __future__ import annotations
 
 import hashlib
-import json
-import os
 import secrets
 from pathlib import Path
 
@@ -19,10 +17,19 @@ COOKIE = "__Host-rtu_console"            # __Host- : Secure · Path=/ · Domain 
 CSRF_HEADER = "x-rtu-console"
 SESSION_S = 8 * 3600                     # 근무 한 번 길이. 넘으면 다시 로그인
 STATIC = Path(__file__).with_name("console_static")
-CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; "
-       "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
-HEADERS = {"Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY",
-           "Referrer-Policy": "no-referrer", "Cache-Control": "no-store"}
+CSP_BASE = ("default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; "
+            "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+
+
+def csp(frame_origins: list[str]) -> str:
+    """frame-src 는 대시보드 플러그인 목록의 출처만 (hub.plugins). 목록이 비면 'none' - 앱 안에 아무 페이지도 못 띄운다.
+    frame-ancestors 'none' 은 그대로: 남이 이 관제 앱을 자기 페이지에 넣는 것(클릭재킹)은 계속 막는다."""
+    return CSP_BASE + "; frame-src " + (" ".join(frame_origins) if frame_origins else "'none'")
+
+
+def headers(frame_origins: list[str]) -> dict:
+    return {"Content-Security-Policy": csp(frame_origins), "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY",
+            "Referrer-Policy": "no-referrer", "Cache-Control": "no-store"}
 FILES = {"index.html": "text/html; charset=utf-8", "app.js": "text/javascript; charset=utf-8", "app.css": "text/css; charset=utf-8"}
 
 
@@ -39,17 +46,9 @@ def token_fp(token: str) -> str:
     return hashlib.sha256(b"rtu-console\x00" + token.encode()).hexdigest()[:32]
 
 
-def links() -> list[dict]:
-    """화면 위쪽 바로가기 (Grafana · 점검 보고서 · Wazuh …). CONSOLE_LINKS='[{"name":..,"url":..}]'. http(s) 주소만."""
-    try:
-        raw = json.loads(os.environ.get("CONSOLE_LINKS", "[]"))
-        return [{"name": str(x["name"])[:40], "url": str(x["url"])} for x in raw
-                if str(x.get("url", "")).startswith(("https://", "http://"))][:10]
-    except Exception:
-        return []
+def mount_static(app: FastAPI, frame_origins: list[str]) -> None:
+    HEADERS = headers(frame_origins)
 
-
-def mount_static(app: FastAPI) -> None:
     @app.get("/console", include_in_schema=False)
     def console_root():
         return RedirectResponse("/console/", status_code=308)
