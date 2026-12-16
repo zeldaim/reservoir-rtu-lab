@@ -99,6 +99,7 @@ def main() -> int:
     ap.add_argument("--server", default="http://127.0.0.1:8090")
     ap.add_argument("--site", default="site-a")
     ap.add_argument("--metrics-port", type=int, default=9105)
+    ap.add_argument("--metrics-host", default="127.0.0.1", help="지표를 여는 주소 (컨테이너 안에서 다른 컨테이너의 Prometheus 가 긁게 하려면 0.0.0.0)")
     ap.add_argument("--interval", type=float, default=5.0)
     a = ap.parse_args()
     token = os.environ.get("RTU_OPERATOR_TOKEN", "")
@@ -128,8 +129,8 @@ def main() -> int:
         def log_message(self, *x):
             pass
     threading.Thread(target=poll, daemon=True).start()
-    print(f"지표 http://127.0.0.1:{a.metrics_port}/metrics (서버 {a.server} · 사이트 {a.site})", flush=True)
-    ThreadingHTTPServer(("127.0.0.1", a.metrics_port), H).serve_forever()
+    print(f"지표 http://{a.metrics_host}:{a.metrics_port}/metrics (서버 {a.server} · 사이트 {a.site})", flush=True)
+    ThreadingHTTPServer((a.metrics_host, a.metrics_port), H).serve_forever()
     return 0
 
 

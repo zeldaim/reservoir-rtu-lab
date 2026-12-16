@@ -429,7 +429,7 @@ function renderComprehensive(c) {
 }
 
 // ── 대시보드 플러그인 (iframe) ──
-// 한 번 띄운 화면은 숨겼다 보여 줄 뿐 다시 불러오지 않는다(Grafana 상태 유지). sandbox 로 위쪽 페이지 이동(top navigation)은 막는다.
+// 플러그인마다 iframe 하나. 메뉴를 누르면 그 플러그인 주소로 다시 연다(로그인 뒤 엉뚱한 화면에 머물지 않게). sandbox 로 위쪽 페이지 이동(top navigation)은 막는다.
 function showPlugin(id) {
   const p = me.plugins.find((x) => x.id === id);
   if (!p) { location.hash = "#/overview"; return; }
@@ -445,10 +445,13 @@ function showPlugin(id) {
   const frames = $("plugin-frames");
   let f = frames.querySelector(`iframe[data-id="${CSS.escape(id)}"]`);
   if (!f) {
-    f = el("iframe", { "data-id": id, src: p.url, title: p.name, referrerpolicy: "no-referrer",
+    f = el("iframe", { "data-id": id, title: p.name, referrerpolicy: "no-referrer",
       sandbox: "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads" });
     frames.append(f);
   }
+  // 메뉴를 누를 때마다 그 플러그인 주소로 다시 보낸다. Grafana 는 iframe 안에서 로그인하면 원래 대시보드가 아니라
+  // 홈 대시보드(정수장 보안 관제)로 보내서, 세 Grafana 메뉴가 모두 같은 화면이 됐다(12-16 사용자 발견).
+  f.setAttribute("src", p.url);
   for (const x of frames.children) x.hidden = x !== f;
 }
 

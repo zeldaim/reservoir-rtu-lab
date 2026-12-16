@@ -1,0 +1,137 @@
+{
+ "collected_at": "2026-12-01T18:35:04Z",
+ "items": [
+  {
+   "id": "E-CI-TESTS-RESULT",
+   "source": "ci",
+   "label": "최신 시험 실행 결과",
+   "value": "success"
+  },
+  {
+   "id": "E-CI-TESTS-SHA",
+   "source": "ci",
+   "label": "시험한 커밋",
+   "value": "9717f68"
+  },
+  {
+   "id": "E-CI-TESTS-PASSED",
+   "source": "ci",
+   "label": "통과한 시험 수",
+   "value": 377
+  },
+  {
+   "id": "E-CI-TESTS-SKIPPED",
+   "source": "ci",
+   "label": "건너뛴 시험 묶음",
+   "value": "없음"
+  },
+  {
+   "id": "E-SEC-RESULT",
+   "source": "ci",
+   "label": "최신 보안 파이프라인 결과",
+   "value": "success"
+  },
+  {
+   "id": "E-SEC-VULN-TOTAL",
+   "source": "ci",
+   "label": "서버 이미지 알려진 취약점 전체",
+   "value": 237
+  },
+  {
+   "id": "E-SEC-VULN-CRITICAL",
+   "source": "ci",
+   "label": "Critical",
+   "value": 0
+  },
+  {
+   "id": "E-SEC-VULN-HIGH",
+   "source": "ci",
+   "label": "High",
+   "value": 82
+  },
+  {
+   "id": "E-SEC-VULN-FIXABLE-HIGH",
+   "source": "ci",
+   "label": "수정 버전이 있는 Critical/High (배포 게이트 차단 대상)",
+   "value": 0
+  },
+  {
+   "id": "E-SEC-SBOM-COMPONENTS",
+   "source": "ci",
+   "label": "SBOM 구성요소 수",
+   "value": 2821
+  },
+  {
+   "id": "E-KERNEL-VERSION",
+   "source": "ci",
+   "label": "대조한 운영 커널",
+   "value": "6.18.33"
+  },
+  {
+   "id": "E-KERNEL-KEV-TOTAL",
+   "source": "ci",
+   "label": "KEV 커널 CVE 수",
+   "value": 32
+  },
+  {
+   "id": "E-KERNEL-KEV-AFFECTED",
+   "source": "ci",
+   "label": "운영 커널에 해당하는 KEV 커널 CVE",
+   "value": 2
+  },
+  {
+   "id": "E-SEC-FALCO-RULES",
+   "source": "ci",
+   "label": "Falco 룰 검증",
+   "value": "ok"
+  },
+  {
+   "id": "E-REPO-COMMITS-24H",
+   "source": "repo",
+   "label": "최근 24시간 커밋 수",
+   "value": 12
+  },
+  {
+   "id": "E-REPO-HEAD",
+   "source": "repo",
+   "label": "현재 커밋",
+   "value": "9717f68"
+  },
+  {
+   "id": "E-API-COUNT",
+   "source": "repo",
+   "label": "API-BOM 의 API 수",
+   "value": 10
+  },
+  {
+   "id": "E-API-UNAUTH",
+   "source": "repo",
+   "label": "인증 없는 API 수",
+   "value": 1
+  },
+  {
+   "id": "E-KISA-EVIDENCE",
+   "source": "repo",
+   "label": "증거가 있는 KISA 항목 수 (118개 중)",
+   "value": 16
+  },
+  {
+   "id": "E-KISA-UNIX",
+   "source": "repo",
+   "label": "그중 Unix(U-) 항목",
+   "value": 2
+  },
+  {
+   "id": "E-DEPS-OPEN-PRS",
+   "source": "deps",
+   "label": "열린 Dependabot PR 수",
+   "value": 3
+  },
+  {
+   "id": "M-SERVER",
+   "source": "server",
+   "missing": true,
+   "why": "RTU_SERVER_URL · RTU_OPERATOR_TOKEN · RTU_SITE 미설정 (서버 운영 근거 없음)"
+  }
+ ]
+}

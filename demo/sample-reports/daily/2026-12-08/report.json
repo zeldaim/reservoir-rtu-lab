@@ -1,0 +1,68 @@
+{
+ "date": "2026-12-08",
+ "collected_at": "2026-12-07T23:00:28Z",
+ "status": "amber",
+ "reasons": [
+  {
+   "level": "amber",
+   "why": "실습 클러스터에서 고위험 탐지 MODBUS_UNAUTH_WRITE (시연 · 시험 공격일 수 있다 - 운영 서버라면 위험)",
+   "evidence": [
+    "E-SRV-DET-MODBUS_UNAUTH_WRITE",
+    "E-SRV-SOURCE"
+   ]
+  },
+  {
+   "level": "amber",
+   "why": "운영 커널이 실제 악용된 커널 CVE(KEV)에 해당한다",
+   "evidence": [
+    "E-KERNEL-KEV-AFFECTED",
+    "E-KERNEL-VERSION"
+   ]
+  }
+ ],
+ "headline": "주의 상태 유지",
+ "claims": [
+  {
+   "text": "실습 클러스터에서 고위험 탐지 MODBUS_UNAUTH_WRITE가 확인되었습니다. 이는 시연 또는 시험 공격일 가능성이 있으므로 주의해야 합니다.",
+   "evidence": [
+    "E-SRV-DET-MODBUS_UNAUTH_WRITE",
+    "E-SRV-SOURCE"
+   ]
+  },
+  {
+   "text": "운영 커널이 실제 악용된 커널 CVE(KEV)에 해당하므로 주의가 필요합니다.",
+   "evidence": [
+    "E-KERNEL-KEV-AFFECTED",
+    "E-KERNEL-VERSION"
+   ]
+  }
+ ],
+ "next_actions": [
+  {
+   "text": "실습 클러스터에서의 MODBUS_UNAUTH_WRITE 탐지를 확인하고, 해당 공격의 정체를 파악해야 합니다.",
+   "evidence": [
+    "E-SRV-DET-MODBUS_UNAUTH_WRITE",
+    "E-SRV-SOURCE"
+   ]
+  }
+ ],
+ "rejected": [],
+ "engine": "local:qwen2.5:7b-instruct",
+ "llm_error": null,
+ "key": {
+  "E-CI-TESTS-PASSED": 823,
+  "E-SEC-VULN-TOTAL": 203,
+  "E-SEC-VULN-HIGH": 55,
+  "E-SEC-VULN-FIXABLE-HIGH": 0,
+  "E-KERNEL-KEV-AFFECTED": 2,
+  "E-NUCLEI-TOTAL": 0,
+  "E-NUCLEI-HIGH": 0,
+  "E-API-COUNT": 10,
+  "E-API-UNAUTH": 1,
+  "E-KISA-EVIDENCE": 16,
+  "E-SRV-DETECTIONS-24H": 3,
+  "E-SRV-RESPONSES-24H": 4,
+  "E-DEPS-OPEN-PRS": 3
+ },
+ "missing": []
+}

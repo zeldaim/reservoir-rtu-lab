@@ -1,0 +1,53 @@
+{
+ "date": "2026-12-14",
+ "collected_at": "2026-12-14T03:28:53Z",
+ "status": "amber",
+ "reasons": [
+  {
+   "level": "amber",
+   "why": "운영 커널이 실제 악용된 커널 CVE(KEV)에 해당한다",
+   "evidence": [
+    "E-KERNEL-KEV-AFFECTED",
+    "E-KERNEL-VERSION"
+   ]
+  }
+ ],
+ "headline": "주의 상태 유지",
+ "claims": [
+  {
+   "text": "운영 커널이 실제 악용된 커널 CVE(KEV)에 해당하므로 주의 상태가 유지됩니다(E-KERNEL-KEV-AFFECTED, E-KERNEL-VERSION).",
+   "evidence": [
+    "E-KERNEL-KEV-AFFECTED",
+    "E-KERNEL-VERSION"
+   ]
+  }
+ ],
+ "next_actions": [
+  {
+   "text": "운영 커널의 CVE를 모니터링하고, 필요한 경우 업데이트를 수행합니다.",
+   "evidence": [
+    "E-KERNEL-KEV-AFFECTED",
+    "E-KERNEL-VERSION"
+   ]
+  }
+ ],
+ "rejected": [],
+ "engine": "local:qwen2.5:7b-instruct",
+ "llm_error": null,
+ "key": {
+  "E-CI-TESTS-PASSED": 1022,
+  "E-SEC-VULN-TOTAL": 195,
+  "E-SEC-VULN-HIGH": 58,
+  "E-SEC-VULN-FIXABLE-HIGH": 0,
+  "E-KERNEL-KEV-AFFECTED": 3,
+  "E-NUCLEI-TOTAL": 0,
+  "E-NUCLEI-HIGH": 0,
+  "E-API-COUNT": 10,
+  "E-API-UNAUTH": 1,
+  "E-KISA-EVIDENCE": 16,
+  "E-SRV-DETECTIONS-24H": 0,
+  "E-SRV-RESPONSES-24H": 0,
+  "E-DEPS-OPEN-PRS": 0
+ },
+ "missing": []
+}

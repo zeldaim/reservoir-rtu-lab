@@ -1,0 +1,16 @@
+# 데모용 수집 대상 - monitoring/prometheus.yml 과 같은 작업 이름(대시보드 그대로), 주소만 compose 서비스 이름.
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+rule_files:
+  - rules.yml
+scrape_configs:
+  - job_name: rtu-sidecar
+    static_configs: [{targets: ["sidecar:9102"]}]
+  - job_name: plant-emulator
+    static_configs: [{targets: ["plant-emu:9103"]}]
+  - job_name: rtu-server-detections
+    static_configs: [{targets: ["det-exporter:9105"]}]
+  - job_name: fieldbus-live
+    static_configs: [{targets: ["fieldbus:9106"]}]
+  # mqtt-exporter(9104)는 넣지 않았다 - 스마트그리드 쪽 MQTT 경로는 smartgrid/ 실습(TLS 브로커 · 인증)이 따로 있다

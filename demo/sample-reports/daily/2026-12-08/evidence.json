@@ -1,0 +1,234 @@
+{
+ "collected_at": "2026-12-07T23:00:28Z",
+ "date": "2026-12-08",
+ "items": [
+  {
+   "id": "E-CI-TESTS-RESULT",
+   "source": "ci",
+   "label": "최신 시험 실행 결과",
+   "value": "success"
+  },
+  {
+   "id": "E-CI-TESTS-SHA",
+   "source": "ci",
+   "label": "시험한 커밋",
+   "value": "c32bf58"
+  },
+  {
+   "id": "E-CI-TESTS-PASSED",
+   "source": "ci",
+   "label": "통과한 시험 수",
+   "value": 823
+  },
+  {
+   "id": "E-CI-TESTS-SKIPPED",
+   "source": "ci",
+   "label": "건너뛴 시험 묶음",
+   "value": "없음"
+  },
+  {
+   "id": "E-SEC-RESULT",
+   "source": "ci",
+   "label": "최신 보안 파이프라인 결과",
+   "value": "success"
+  },
+  {
+   "id": "E-SEC-VULN-TOTAL",
+   "source": "ci",
+   "label": "서버 이미지 알려진 취약점 전체",
+   "value": 203
+  },
+  {
+   "id": "E-SEC-VULN-CRITICAL",
+   "source": "ci",
+   "label": "Critical",
+   "value": 0
+  },
+  {
+   "id": "E-SEC-VULN-HIGH",
+   "source": "ci",
+   "label": "High",
+   "value": 55
+  },
+  {
+   "id": "E-SEC-VULN-FIXABLE-HIGH",
+   "source": "ci",
+   "label": "수정 버전이 있는 Critical/High (배포 게이트 차단 대상)",
+   "value": 0
+  },
+  {
+   "id": "E-SEC-3P-NGINX-BLOCKING",
+   "source": "ci",
+   "label": "외부 이미지 nginx 차단 사유",
+   "value": 0
+  },
+  {
+   "id": "E-SEC-3P-NGINX-WAIVED",
+   "source": "ci",
+   "label": "외부 이미지 nginx 예외로 인정",
+   "value": 0
+  },
+  {
+   "id": "E-SEC-3P-POSTGRES-BLOCKING",
+   "source": "ci",
+   "label": "외부 이미지 postgres 차단 사유",
+   "value": 0
+  },
+  {
+   "id": "E-SEC-3P-POSTGRES-WAIVED",
+   "source": "ci",
+   "label": "외부 이미지 postgres 예외로 인정",
+   "value": 35
+  },
+  {
+   "id": "E-SEC-3P-REDIS-BLOCKING",
+   "source": "ci",
+   "label": "외부 이미지 redis 차단 사유",
+   "value": 0
+  },
+  {
+   "id": "E-SEC-3P-REDIS-WAIVED",
+   "source": "ci",
+   "label": "외부 이미지 redis 예외로 인정",
+   "value": 0
+  },
+  {
+   "id": "E-SEC-SBOM-COMPONENTS",
+   "source": "ci",
+   "label": "SBOM 구성요소 수",
+   "value": 2832
+  },
+  {
+   "id": "E-KERNEL-VERSION",
+   "source": "ci",
+   "label": "대조한 운영 커널",
+   "value": "6.18.33"
+  },
+  {
+   "id": "E-KERNEL-KEV-TOTAL",
+   "source": "ci",
+   "label": "KEV 커널 CVE 수",
+   "value": 32
+  },
+  {
+   "id": "E-KERNEL-KEV-AFFECTED",
+   "source": "ci",
+   "label": "운영 커널에 해당하는 KEV 커널 CVE",
+   "value": 2
+  },
+  {
+   "id": "E-SEC-FALCO-RULES",
+   "source": "ci",
+   "label": "Falco 룰 검증",
+   "value": "ok"
+  },
+  {
+   "id": "E-NUCLEI-TOTAL",
+   "source": "ci",
+   "label": "Nuclei 스캔 발견 전체 (관제 서버)",
+   "value": 0
+  },
+  {
+   "id": "E-NUCLEI-HIGH",
+   "source": "ci",
+   "label": "Nuclei High 이상 (인증 우회 등)",
+   "value": 0
+  },
+  {
+   "id": "E-REPO-COMMITS-24H",
+   "source": "repo",
+   "label": "최근 24시간 커밋 수",
+   "value": 16
+  },
+  {
+   "id": "E-REPO-HEAD",
+   "source": "repo",
+   "label": "현재 커밋",
+   "value": "c32bf58"
+  },
+  {
+   "id": "E-API-COUNT",
+   "source": "repo",
+   "label": "API-BOM 의 API 수",
+   "value": 10
+  },
+  {
+   "id": "E-API-UNAUTH",
+   "source": "repo",
+   "label": "인증 없는 API 수",
+   "value": 1
+  },
+  {
+   "id": "E-KISA-EVIDENCE",
+   "source": "repo",
+   "label": "증거가 있는 KISA 항목 수 (118개 중)",
+   "value": 16
+  },
+  {
+   "id": "E-KISA-UNIX",
+   "source": "repo",
+   "label": "그중 Unix(U-) 항목",
+   "value": 2
+  },
+  {
+   "id": "E-DEPS-OPEN-PRS",
+   "source": "deps",
+   "label": "열린 Dependabot PR 수",
+   "value": 3
+  },
+  {
+   "id": "E-SRV-SOURCE",
+   "source": "server",
+   "label": "서버 근거 출처",
+   "value": "kind 실습 클러스터"
+  },
+  {
+   "id": "E-SRV-EVENTS-24H",
+   "source": "server",
+   "label": "최근 24시간 장치 사건 수 (최근 500건까지)",
+   "value": 4
+  },
+  {
+   "id": "E-SRV-DETECTIONS-24H",
+   "source": "server",
+   "label": "최근 24시간 탐지 수",
+   "value": 3
+  },
+  {
+   "id": "E-SRV-DET-DEVICE_AUTH_REJECT",
+   "source": "server",
+   "label": "탐지 종류 DEVICE_AUTH_REJECT",
+   "value": 2
+  },
+  {
+   "id": "E-SRV-DET-MODBUS_UNAUTH_WRITE",
+   "source": "server",
+   "label": "탐지 종류 MODBUS_UNAUTH_WRITE",
+   "value": 1
+  },
+  {
+   "id": "E-SRV-RESPONSES-24H",
+   "source": "server",
+   "label": "최근 24시간 자동 대응 수",
+   "value": 4
+  },
+  {
+   "id": "E-SRV-RESP-BLOCK_SOURCE",
+   "source": "server",
+   "label": "대응 BLOCK_SOURCE",
+   "value": 1
+  },
+  {
+   "id": "E-SRV-RESP-NOTIFY",
+   "source": "server",
+   "label": "대응 NOTIFY",
+   "value": 2
+  },
+  {
+   "id": "E-SRV-RESP-SAFE_MODE",
+   "source": "server",
+   "label": "대응 SAFE_MODE",
+   "value": 1
+  }
+ ]
+}

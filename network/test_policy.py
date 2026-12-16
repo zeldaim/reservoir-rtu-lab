@@ -78,6 +78,19 @@ def test_compose_publishes_only_nginx_on_loopback():
     assert re.search(r"^\s+ports\s*:", api_section, re.M) is None
 
 
+
+def test_demo_compose_publishes_only_on_loopback_and_keeps_testbed_firewall():
+    """통합 관제 앱 데모(demo/docker-compose.yml): 게시 포트는 전부 127.0.0.1, 라우터는 테스트베드와 같은 방화벽 규칙 파일,
+    망 사이 통신은 Docker 28+ 직접 경로 보호 대응(trusted_host_interfaces)과 마스커레이드 끔을 그대로."""
+    text = (ROOT / "demo" / "docker-compose.yml").read_text(encoding="utf-8")
+    ports = re.findall(r'ports:\s*\["([^"]+)"\]', text)
+    assert ports and all(p.startswith("127.0.0.1:") for p in ports), ports
+    assert "rules_sidecar.nft" in text and (ROOT / "testbed" / "router" / "rules_sidecar.nft").is_file()
+    for net in ("ot", "it", "atk"):
+        line = next(l for l in text.splitlines() if l.startswith(f"  {net}:"))
+        assert 'enable_ip_masquerade: "false"' in line and "trusted_host_interfaces" in line, net
+    assert '${DEMO_TOKEN:-demo-operator}' in text and '${RTU_SECRET:-sec-rtu}' in text   # 터널로 열 때 바꿀 수 있어야 한다
+
 def test_nginx_forwards_only_api_and_healthz():
     conf = (ROOT / "server" / "nginx.conf").read_text(encoding="utf-8")
     assert "proxy_pass http://api:8000" in conf and "location / { return 404; }" in conf    # C3: 그 밖은 404

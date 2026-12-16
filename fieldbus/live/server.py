@@ -324,8 +324,9 @@ def main(argv=None) -> int:
                 self.send_header("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
                 self.end_headers()
                 self.wfile.write(body)
-        threading.Thread(target=ThreadingHTTPServer(("127.0.0.1", a.metrics_port), M).serve_forever, daemon=True).start()
-        print(f"지표: http://127.0.0.1:{a.metrics_port}/metrics")
+        # 지표도 화면과 같은 주소(--host)에 연다 - 기본은 127.0.0.1, 컨테이너(demo/docker-compose.yml)에서는 0.0.0.0 이라 Prometheus 컨테이너가 긁을 수 있다
+        threading.Thread(target=ThreadingHTTPServer((a.host, a.metrics_port), M).serve_forever, daemon=True).start()
+        print(f"지표: http://{a.host}:{a.metrics_port}/metrics")
     srv = ThreadingHTTPServer((a.host, a.port), make_handler(live))
     print(f"http://{a.host}:{a.port}/  (Ctrl+C 로 끝)", flush=True)
     try:

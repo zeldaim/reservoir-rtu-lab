@@ -1,0 +1,144 @@
+{
+ "from": "2026-12-07",
+ "to": "2026-12-13",
+ "evidence": [
+  {
+   "id": "S-2026-12-07",
+   "source": "daily",
+   "label": "2026-12-07 상태",
+   "value": "주의"
+  },
+  {
+   "id": "S-2026-12-08",
+   "source": "daily",
+   "label": "2026-12-08 상태",
+   "value": "주의"
+  },
+  {
+   "id": "S-2026-12-12",
+   "source": "daily",
+   "label": "2026-12-12 상태",
+   "value": "주의"
+  },
+  {
+   "id": "S-2026-12-13",
+   "source": "daily",
+   "label": "2026-12-13 상태",
+   "value": "주의"
+  },
+  {
+   "id": "T-CI-TESTS-PASSED",
+   "source": "daily",
+   "label": "통과한 시험 수",
+   "value": "795 → 903 (최소 795, 최대 903, 3일, 2026-12-07~2026-12-13)",
+   "first": 795,
+   "last": 903
+  },
+  {
+   "id": "T-SEC-VULN-TOTAL",
+   "source": "daily",
+   "label": "알려진 취약점 전체",
+   "value": "201 → 195 (최소 194, 최대 203, 4일, 2026-12-07~2026-12-13)",
+   "first": 201,
+   "last": 195
+  },
+  {
+   "id": "T-SEC-VULN-HIGH",
+   "source": "daily",
+   "label": "High 취약점",
+   "value": "55 → 58 (최소 55, 최대 58, 4일, 2026-12-07~2026-12-13)",
+   "first": 55,
+   "last": 58
+  },
+  {
+   "id": "T-SEC-VULN-FIXABLE-HIGH",
+   "source": "daily",
+   "label": "수정 가능한 Critical/High",
+   "value": "0 → 0 (최소 0, 최대 0, 4일, 2026-12-07~2026-12-13)",
+   "first": 0,
+   "last": 0
+  },
+  {
+   "id": "T-KERNEL-KEV-AFFECTED",
+   "source": "daily",
+   "label": "운영 커널 해당 KEV",
+   "value": "2 → 3 (최소 2, 최대 3, 4일, 2026-12-07~2026-12-13)",
+   "first": 2,
+   "last": 3
+  },
+  {
+   "id": "T-NUCLEI-TOTAL",
+   "source": "daily",
+   "label": "Nuclei 발견",
+   "value": "0 → 0 (최소 0, 최대 0, 4일, 2026-12-07~2026-12-13)",
+   "first": 0,
+   "last": 0
+  },
+  {
+   "id": "T-API-COUNT",
+   "source": "daily",
+   "label": "API 수",
+   "value": "10 → 10 (최소 10, 최대 10, 4일, 2026-12-07~2026-12-13)",
+   "first": 10,
+   "last": 10
+  },
+  {
+   "id": "T-API-UNAUTH",
+   "source": "daily",
+   "label": "인증 없는 API",
+   "value": "1 → 1 (최소 1, 최대 1, 4일, 2026-12-07~2026-12-13)",
+   "first": 1,
+   "last": 1
+  },
+  {
+   "id": "T-KISA-EVIDENCE",
+   "source": "daily",
+   "label": "KISA 증거 항목",
+   "value": "16 → 16 (최소 16, 최대 16, 4일, 2026-12-07~2026-12-13)",
+   "first": 16,
+   "last": 16
+  },
+  {
+   "id": "T-SRV-DETECTIONS-24H",
+   "source": "daily",
+   "label": "하루 탐지 수",
+   "value": "3 → 3 (최소 3, 최대 3, 1일, 2026-12-08~2026-12-08)",
+   "first": 3,
+   "last": 3
+  },
+  {
+   "id": "T-SRV-RESPONSES-24H",
+   "source": "daily",
+   "label": "하루 자동 대응 수",
+   "value": "4 → 4 (최소 4, 최대 4, 1일, 2026-12-08~2026-12-08)",
+   "first": 4,
+   "last": 4
+  },
+  {
+   "id": "T-DEPS-OPEN-PRS",
+   "source": "daily",
+   "label": "열린 Dependabot PR",
+   "value": "3 → 3 (최소 3, 최대 3, 4일, 2026-12-07~2026-12-13)",
+   "first": 3,
+   "last": 3
+  }
+ ],
+ "claims": [
+  {
+   "text": "기간 동안 시험 통과 수가 증가하여 안전성 향상이 확인되었습니다 (T-CI-TESTS-PASSED)",
+   "evidence": [
+    "T-CI-TESTS-PASSED"
+   ]
+  }
+ ],
+ "next_actions": [
+  {
+   "text": "계속 시험을 통과시키고 취약점을 감소시키는 데 중점을 두어야 합니다.",
+   "evidence": [
+    "T-CI-TESTS-PASSED"
+   ]
+  }
+ ],
+ "rejected": [],
+ "engine": "local:qwen2.5:7b-instruct"
+}

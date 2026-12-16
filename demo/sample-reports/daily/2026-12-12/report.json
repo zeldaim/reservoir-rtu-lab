@@ -1,0 +1,75 @@
+{
+ "date": "2026-12-12",
+ "collected_at": "2026-12-11T23:07:53Z",
+ "status": "amber",
+ "reasons": [
+  {
+   "level": "amber",
+   "why": "운영 커널이 실제 악용된 커널 CVE(KEV)에 해당한다",
+   "evidence": [
+    "E-KERNEL-KEV-AFFECTED",
+    "E-KERNEL-VERSION"
+   ]
+  },
+  {
+   "level": "amber",
+   "why": "근거를 못 가져온 출처가 2개 있다 - 그 부분은 판단하지 않았다",
+   "evidence": [
+    "M-CI-TESTS",
+    "M-SERVER"
+   ]
+  }
+ ],
+ "headline": "오늘 상태 주의 - 운영 커널이 실제 악용된 커널 CVE(KEV)에 해당한다",
+ "claims": [
+  {
+   "text": "운영 커널이 실제 악용된 커널 CVE(KEV)에 해당한다",
+   "evidence": [
+    "E-KERNEL-KEV-AFFECTED",
+    "E-KERNEL-VERSION"
+   ]
+  },
+  {
+   "text": "High: 57",
+   "evidence": [
+    "E-SEC-VULN-HIGH"
+   ]
+  },
+  {
+   "text": "증거가 있는 KISA 항목 수 (118개 중): 16",
+   "evidence": [
+    "E-KISA-EVIDENCE"
+   ]
+  }
+ ],
+ "next_actions": [],
+ "rejected": [],
+ "engine": "rules",
+ "llm_error": "RuntimeError: Ollama 연결 실패: <urlopen error [WinError 10061] 대상 컴퓨터에서 연결을 거부했으므로 연결하지 못했습니다>",
+ "key": {
+  "E-SEC-VULN-TOTAL": 194,
+  "E-SEC-VULN-HIGH": 57,
+  "E-SEC-VULN-FIXABLE-HIGH": 0,
+  "E-KERNEL-KEV-AFFECTED": 3,
+  "E-NUCLEI-TOTAL": 0,
+  "E-NUCLEI-HIGH": 0,
+  "E-API-COUNT": 10,
+  "E-API-UNAUTH": 1,
+  "E-KISA-EVIDENCE": 16,
+  "E-DEPS-OPEN-PRS": 3
+ },
+ "missing": [
+  {
+   "id": "M-CI-TESTS",
+   "source": "ci",
+   "missing": true,
+   "why": "Command '['gh', 'run', 'view', '48698637194', '--log']' timed out after 180 seconds"
+  },
+  {
+   "id": "M-SERVER",
+   "source": "server",
+   "missing": true,
+   "why": "RTU_SERVER_URL · RTU_OPERATOR_TOKEN · RTU_SITE 미설정 (서버 운영 근거 없음)"
+  }
+ ]
+}
