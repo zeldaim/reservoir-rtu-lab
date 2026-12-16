@@ -169,6 +169,7 @@ def main():
     ap.add_argument("--replay-hour-s", type=float, default=120.0, help="데이터 1시간을 공정 몇 초로 재생할까 (기본 120 = 시간 배율 20 에서 실제 6초)")
     ap.add_argument("--monitor-real", action="store_true", help="--replay 한 시설의 평소 값(기준선)에서 벗어나면 PLANT_BASE 로 서버에 보고 (--rtu-url · PLANT_MON_* 필요)")
     ap.add_argument("--monitor", action="store_true", help="센서 관계 탐지를 실시간으로 돌려 깨지면 서버에 PLANT_REL 로 보고 (--rtu-url 필요, PLANT_MON_* 환경변수)")
+    ap.add_argument("--no-rtu-feed", action="store_true", help="--rtu-url 을 모니터 보고에만 쓰고 RTU 값을 센서 값으로 쓰지 않는다 (가짜 장치의 고정 값이 모델과 안 맞아 관계 탐지가 늘 울리는 데모용)")
     ap.add_argument("--rtu-token", default=os.environ.get("RTU_OPERATOR_TOKEN", ""), help="운전원 토큰 (환경변수 RTU_OPERATOR_TOKEN 권장)")
     a = ap.parse_args()
     em = PlantEmulator(a.seed)
@@ -206,7 +207,7 @@ def main():
             except Exception as e:                       # 보고 실패가 공정 시뮬레이션을 멈추면 안 된다
                 print(f"{label} 보고 실패:", type(e).__name__, flush=True)
         em.on_tick = tick
-    if a.rtu_url:
+    if a.rtu_url and not a.no_rtu_feed:
         from plant import rtu_feed
 
         def poll():
