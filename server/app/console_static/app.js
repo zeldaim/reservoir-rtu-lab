@@ -112,6 +112,8 @@ const NAV = [
 
 function buildNav() {
   const groups = NAV.map((g) => ({ group: g.group, items: g.items.map((i) => ({ ...i, href: `#/${i.view}` })) }));
+  // 관제 앱과 같은 출처의 플러그인은 넣지 않는다 - sandbox 가 allow-scripts + allow-same-origin 이라 같은 출처면 sandbox 를 스스로 풀 수 있다
+  me.plugins = me.plugins.filter((p) => p.origin !== location.origin);
   const byGroup = {};
   for (const p of me.plugins) (byGroup[p.group] = byGroup[p.group] || []).push({ view: "plugin", id: p.id, name: p.name, href: `#/plugin/${p.id}` });
   for (const [g, items] of Object.entries(byGroup)) groups.push({ group: `대시보드 · ${g}`, items });
@@ -434,7 +436,11 @@ function showPlugin(id) {
   $("plugin-title").textContent = p.name;
   $("plugin-group").textContent = p.group;
   $("plugin-open").setAttribute("href", p.url);
-  $("plugin-note").replaceChildren(...[p.note ? el("span", { class: "warn-text", text: `${p.note} · ` }) : null,
+  // 플러그인이 127.0.0.1 주소인데 관제 앱을 다른 주소(터널 등)로 열었으면: 브라우저는 '보는 사람의 PC' 를 연다 → 안 뜨는 게 정상
+  const loopback = /^https?:\/\/(127\.0\.0\.1|localhost)(:|$)/.test(p.origin);
+  const remote = !["127.0.0.1", "localhost"].includes(location.hostname);
+  $("plugin-note").replaceChildren(...[loopback && remote ? el("span", { class: "warn-text", text: "이 대시보드는 관제 PC(127.0.0.1)에서만 열린다 · " }) : null,
+    p.note ? el("span", { class: "warn-text", text: `${p.note} · ` }) : null,
     "화면이 비어 있으면 그 서비스가 꺼져 있다", p.start ? [" - 켜기: ", el("code", { text: p.start })] : null].flat().filter((x) => x != null));
   const frames = $("plugin-frames");
   let f = frames.querySelector(`iframe[data-id="${CSS.escape(id)}"]`);

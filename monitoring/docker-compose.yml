@@ -21,6 +21,10 @@ services:
       # 관제 앱(http://127.0.0.1:8090/console/) 안에 iframe 으로 띄울 수 있게 (기본은 X-Frame-Options: deny).
       # 익명 접근은 켜지 않는다 - 앱 안에서도 Grafana 로그인을 한 번 한다(같은 사이트라 쿠키가 iframe 에서도 붙는다).
       GF_SECURITY_ALLOW_EMBEDDING: "true"
+      # 임베딩을 켜면 X-Frame-Options 가 빠져 아무 사이트나 Grafana 를 끼워 넣을 수 있다 → CSP frame-ancestors 로 관제 앱 주소만 허용
+      # (8090 compose · 18090 kind 포트포워드 · 18777 실습용 uvicorn)
+      GF_SECURITY_CONTENT_SECURITY_POLICY: "true"
+      GF_SECURITY_CONTENT_SECURITY_POLICY_TEMPLATE: "frame-ancestors 'self' http://127.0.0.1:8090 http://localhost:8090 http://127.0.0.1:18090 http://127.0.0.1:18777"
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro

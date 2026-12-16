@@ -416,3 +416,23 @@ def test_no_plugins_means_frame_src_none(tmp_path, monkeypatch):
     c = TestClient(create_app(store=Store(tmp_path / "r.db"), devices={d.token: d for d in DEVS}, operators=OPS))
     assert c.get("/console/").headers["content-security-policy"].endswith("frame-src 'none'")
     assert consolemod.csp([]).endswith("frame-src 'none'")
+
+
+
+def test_checks_survive_malformed_files(client, reports):
+    """모양이 틀린 보고서 파일 하나가 점검 화면 전체를 500 으로 만들지 않는다 (12-16 보안 검토)."""
+    _write(reports / "daily" / "2026-12-15" / "evidence.json", {"items": None})
+    _write(reports / "daily" / "2026-12-16" / "report.json", {"status": "amber", "reasons": ["문자열", {"evidence": "E-X"}, {"evidence": [1, "E-CI-TESTS-PASSED"]}]})
+    _write(reports / "daily" / "2026-12-14" / "evidence.json", {"items": [{"id": ["list"]}, {"id": "E-CI-TESTS-PASSED", "source": 7, "value": "1"},
+                                                                       {"id": "E-REPO-HEAD", "source": "repo", "value": "x"}]})
+    r = client.get("/api/v1/console/checks", headers=H["A"])
+    assert r.status_code == 200
+    by = {i["id"]: i for i in r.json()["items"]}
+    assert by["E-CI-TESTS-PASSED"]["flagged"] is True                    # 모양이 맞는 근거만 센다
+    assert client.get("/api/v1/console/reports/daily/2026-12-15", headers=H["A"]).json()["evidence"] == []
+
+
+def test_report_listing_is_capped(reports):
+    for k in range(hub.MAX_DAYS + 5):
+        (reports / "daily" / f"2025-{1 + k // 28:02d}-{1 + k % 28:02d}").mkdir(exist_ok=True)
+    assert len(hub.list_reports(reports)["daily"]) == hub.MAX_DAYS

@@ -20,6 +20,7 @@ from urllib.parse import urlsplit
 DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 COMP_RE = re.compile(r"\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}")
 MAX_JSON = 2 * 1024 * 1024            # 보고서 파일 하나 최대 (이보다 크면 읽지 않는다)
+MAX_DAYS, MAX_COMP = 180, 60          # 목록에서 읽는 일일 · 종합 보고서 수 상한 (한 해가 지나도 요청 하나가 파일 수백 개를 열지 않게)
 STATUS_ORDER = ("red", "amber", "green")
 
 
@@ -61,14 +62,14 @@ def _days(root: Path) -> list[str]:
 
 def list_reports(root: Path) -> dict:
     daily = []
-    for day in _days(root):
+    for day in _days(root)[:MAX_DAYS]:
         r = _read_json(root, root / "daily" / day / "report.json") or {}
         daily.append({"date": day, "status": r.get("status"), "headline": r.get("headline"), "engine": r.get("engine"),
                       "collected_at": r.get("collected_at")})
     comp = []
     cdir = root / "comprehensive"
     if cdir.is_dir():
-        for x in sorted(cdir.glob("*.json"), reverse=True):
+        for x in sorted(cdir.glob("*.json"), reverse=True)[:MAX_COMP]:
             if COMP_RE.fullmatch(x.stem):
                 r = _read_json(root, x) or {}
                 comp.append({"name": x.stem, "from": r.get("from"), "to": r.get("to"), "engine": r.get("engine")})
@@ -83,13 +84,19 @@ def daily(root: Path, day: str) -> dict | None:
     ev = _read_json(root, base / "evidence.json")
     if rep is None and ev is None:
         return None
-    return {"date": day, "report": rep, "evidence": (ev or {}).get("items", [])}
+    return {"date": day, "report": rep, "evidence": _items(ev)}
 
 
 def comprehensive(root: Path, name: str) -> dict | None:
     if not COMP_RE.fullmatch(name):
         return None
     return _read_json(root, root / "comprehensive" / f"{name}.json")
+
+
+def _items(ev: dict | None) -> list[dict]:
+    """evidence.json 의 items 중 모양이 맞는 것만 (id 는 글자). 파일 하나가 틀려도 화면 전체가 500 이 되지 않게."""
+    items = (ev or {}).get("items")
+    return [i for i in items if isinstance(i, dict) and isinstance(i.get("id"), str)] if isinstance(items, list) else []
 
 
 def checks(root: Path, days: int = 14) -> dict:
@@ -99,7 +106,7 @@ def checks(root: Path, days: int = 14) -> dict:
     for d in dates:
         ev = _read_json(root, root / "daily" / d / "evidence.json")
         if ev is not None:
-            per_day[d] = {i["id"]: i for i in ev.get("items", []) if isinstance(i, dict) and "id" in i}
+            per_day[d] = {i["id"]: i for i in _items(ev)}
     if not per_day:
         return {"latest": None, "dates": [], "items": []}
     latest = max(per_day)
@@ -108,10 +115,13 @@ def checks(root: Path, days: int = 14) -> dict:
     for iid, it in per_day[latest].items():
         hist = [{"date": d, "value": per_day[d][iid].get("value")} for d in order if iid in per_day[d]]
         prev = next((h["value"] for h in reversed(hist[:-1])), None) if len(hist) > 1 else None
-        items.append({"id": iid, "source": it.get("source"), "label": it.get("label") or iid, "value": it.get("value"),
+        items.append({"id": iid, "source": str(it["source"]) if it.get("source") is not None else None,
+                      "label": str(it.get("label") or iid), "value": it.get("value"),
                       "missing": bool(it.get("missing")), "why": it.get("why"), "prev": prev, "history": hist})
     rep = _read_json(root, root / "daily" / latest / "report.json") or {}
-    flagged = {e for r in rep.get("reasons", []) for e in r.get("evidence", [])}   # 오늘 상태를 정한 근거 항목
+    reasons = rep.get("reasons") if isinstance(rep.get("reasons"), list) else []
+    flagged = {e for r in reasons if isinstance(r, dict) and isinstance(r.get("evidence"), list)
+               for e in r["evidence"] if isinstance(e, str)}                       # 오늘 상태를 정한 근거 항목
     for it in items:
         it["flagged"] = it["id"] in flagged
     items.sort(key=lambda i: (not i["flagged"], not i["missing"], i["source"] or "", i["id"]))
