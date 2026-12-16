@@ -110,7 +110,7 @@ services:
     <<: *node
     # --monitor: 센서 관계가 깨지면 plant-mon 신원으로 서버에 보고 (Grafana '탐지 점수 vs 문턱'). --no-rtu-feed: plant-sim 의 고정에 가까운 값을
     # 센서 값으로 쓰면 모델의 다른 센서와 안 맞아 관계 탐지가 늘 울렸다(12-17 실측 R3 z=+8.5) → 센서 값은 모델 그대로
-    command: python /repo/plant/plant_emulator.py --host 0.0.0.0 --port 5030 --metrics-port 9103 --scale 20 --monitor --rtu-url http://api:8000 --rtu-site site-t --no-rtu-feed
+    command: python /repo/plant/plant_emulator.py --host 0.0.0.0 --port 5030 --metrics-port 9103 --scale 20 --monitor --rtu-url http://api:8000 --rtu-site site-t --no-rtu-feed --monitor-warmup 120
     environment: {PLANT_MON_ID: plant-mon, PLANT_MON_TOKEN: tok-plant-mon, PLANT_MON_SECRET: "${PLANT_MON_SECRET:-sec-plant-mon}", RTU_OPERATOR_TOKEN: "${LAB_TOKEN:-op-lab}"}
     depends_on: [api]
     networks: [mgmt]

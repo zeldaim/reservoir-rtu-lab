@@ -16,10 +16,10 @@ def det():
     return _DET
 
 
-def run(spoof_ph=None, ticks=30, cooldown=60.0):
+def run(spoof_ph=None, ticks=30, cooldown=60.0, warmup=0.0):
     posted, now = [], [0.0]
     d, thr = det()
-    mon = monitor.PlantMonitor(posted.append, d, thr, cooldown_s=cooldown, clock=lambda: now[0])
+    mon = monitor.PlantMonitor(posted.append, d, thr, cooldown_s=cooldown, clock=lambda: now[0], warmup_s=warmup)
     em = PlantEmulator(seed=3)
     em.advance(1800)
     em.on_tick = mon.observe
@@ -30,6 +30,11 @@ def run(spoof_ph=None, ticks=30, cooldown=60.0):
         em.advance(10)
         now[0] += 10.0
     return posted
+
+
+def test_warmup_holds_reports_then_lets_them_through():
+    assert run(spoof_ph=1.5, warmup=10_000.0) == []                       # 켜진 직후(자리 잡는 중)에는 깨져도 보고 안 함
+    assert run(spoof_ph=1.5, warmup=150.0) != []                          # 그 뒤에는 그대로 보고
 
 
 def test_quiet_when_sensors_agree():

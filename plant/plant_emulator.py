@@ -169,6 +169,7 @@ def main():
     ap.add_argument("--replay-hour-s", type=float, default=120.0, help="데이터 1시간을 공정 몇 초로 재생할까 (기본 120 = 시간 배율 20 에서 실제 6초)")
     ap.add_argument("--monitor-real", action="store_true", help="--replay 한 시설의 평소 값(기준선)에서 벗어나면 PLANT_BASE 로 서버에 보고 (--rtu-url · PLANT_MON_* 필요)")
     ap.add_argument("--monitor", action="store_true", help="센서 관계 탐지를 실시간으로 돌려 깨지면 서버에 PLANT_REL 로 보고 (--rtu-url 필요, PLANT_MON_* 환경변수)")
+    ap.add_argument("--monitor-warmup", type=float, default=0.0, help="켜진 뒤 이 초 동안은 모니터가 보고하지 않는다 (공정이 초기 상태에서 자리 잡는 동안의 오탐 방지)")
     ap.add_argument("--no-rtu-feed", action="store_true", help="--rtu-url 을 모니터 보고에만 쓰고 RTU 값을 센서 값으로 쓰지 않는다 (가짜 장치의 고정 값이 모델과 안 맞아 관계 탐지가 늘 울리는 데모용)")
     ap.add_argument("--rtu-token", default=os.environ.get("RTU_OPERATOR_TOKEN", ""), help="운전원 토큰 (환경변수 RTU_OPERATOR_TOKEN 권장)")
     a = ap.parse_args()
@@ -198,7 +199,7 @@ def main():
         if not a.rtu_url:
             raise SystemExit("모니터는 --rtu-url 이 필요하다")
         from plant import monitor
-        mon = monitor.PlantMonitor(monitor.poster_from_env(a.rtu_url, a.rtu_site), det, thr, event_type=etype)
+        mon = monitor.PlantMonitor(monitor.poster_from_env(a.rtu_url, a.rtu_site), det, thr, event_type=etype, warmup_s=a.monitor_warmup)
 
         def tick(ir):
             try:
