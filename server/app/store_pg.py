@@ -126,7 +126,7 @@ class PgStore:
         with self.conn.transaction():
             # 같은 (사이트 · 종류 · 창)을 다루는 워커끼리 순서대로: 둘이 동시에 "없음"을 보고 둘 다 넣는 일을 막는다
             self.conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"{site_id}\x1f{det['kind']}\x1f{det['window']}",))
-            if self.conn.execute("SELECT 1 FROM detections WHERE site_id=%s AND kind=%s AND win=%s AND created_at>=%s",
+            if dedupe_s > 0 and self.conn.execute("SELECT 1 FROM detections WHERE site_id=%s AND kind=%s AND win=%s AND created_at>=%s",   # 0 = 늘 남김
                                  (site_id, det["kind"], det["window"], now - dedupe_s)).fetchone():
                 return False
             self.conn.execute("INSERT INTO detections(site_id, created_at, kind, win, detail_json) VALUES (%s,%s,%s,%s,%s)",
