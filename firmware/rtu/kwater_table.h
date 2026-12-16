@@ -1,5 +1,5 @@
 // 자동 생성: python tools/gen_kwater_table.py (손으로 고치지 않는다).
-// 성남정수장 생활정수 194시간 (2026-11-22T11:00:00 ~ 2026-11-30T12:00:00). 출처: 한국수자원공사 정수장 수질 정보 (공공데이터포털 data.go.kr) - aquaflow-pipeline 수집
+// 성남정수장 생활정수 194시간 (2026-11-22T11:00:00 ~ 2026-11-30T12:00:00). 출처: 한국수자원공사 정수장 수질 정보 (공공데이터포털 data.go.kr)
 // 한 행 = 한 시간의 {pH x100, 탁도 NTU x1000, 잔류염소 mg/L x100}. PLANT_SOURCE_REPLAY 1 일 때 평소 값으로 재생한다.
 #pragma once
 #include <stdint.h>
