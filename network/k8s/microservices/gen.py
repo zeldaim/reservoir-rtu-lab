@@ -59,11 +59,14 @@ REDIS_URL = ("rediss://redis:6379/0?ssl_cert_reqs=required&ssl_check_hostname=tr
              "&ssl_ca_certs=/tls/ca.crt&ssl_certfile=/tls/tls.crt&ssl_keyfile=/tls/tls.key")
 PG_SSL = "sslmode=verify-full&sslrootcert=/tls/ca.crt&sslcert=/tls/tls.crt&sslkey=/tls/tls.key"      # DB_URL 뒤에 deploy.py 가 붙인다
 PG_HBA = """\
-# TLS 로 들어온 연결만, 클라이언트 인증서(우리 CA 가 발급)를 검증한 뒤 비밀번호까지 확인한다. 평문 TCP 는 거부.
+# TLS 로 들어온 연결만, 클라이언트 인증서(우리 CA 가 발급)의 CN 이 svc 맵에서 접속 사용자(rtu)로 이어질 때만 받는다. 평문 TCP 는 거부.
 local   all  all                 trust
-hostssl all  all  all            scram-sha-256  clientcert=verify-ca
+hostssl all  all  all            cert  map=svc
 hostnossl all all all            reject
 """
+# cert + map: 맵은 허용 호출 표(FLOWS)에서 postgres 로 오는 서비스만 담는다 - 같은 CA 의 다른 인증서(gateway · alert · redis …)는 거부된다.
+# map 은 cert 방식에서만 쓸 수 있어(scram-sha-256 + clientcert=verify-full 은 CN = 사용자 이름만 본다) 비밀번호 확인은 빠졌다.
+# 비밀번호는 서비스 5개가 같은 값을 같은 파드의 시크릿에 들고 있어 서비스를 구분하지 못했다 - 구분은 서비스별 키(CN)가 한다 (문서 3.68).
 
 NGINX_CONF = """\
 # 게이트웨이 - 인터넷(터널)에서 들어오는 유일한 입구. 장치 API 는 ingest, 나머지는 operator 로 보낸다.
@@ -139,6 +142,12 @@ def callers(name: str) -> list[str]:
     return sorted({src for src, dst, _, _ in FLOWS if dst == name and src in SERVICES})
 
 
+def pg_ident() -> str:
+    """postgres 의 호출자 CN → DB 사용자 rtu 매핑 (pg_ident.conf). 출처는 FLOWS 하나 - 정책 · mTLS 허용 목록과 같다."""
+    rows = [f"svc  {cn:<10} rtu" for cn in callers("postgres")]
+    return "# MAPNAME  인증서 CN  DB 사용자 (gen.py 가 FLOWS 에서 만든다)\n" + "\n".join(rows) + "\n"
+
+
 def service(name: str, spec: dict) -> dict:
     # 셀렉터에 part-of 까지 넣는다: 측정용 프로브 파드는 서비스 이름 라벨만 달고(정책 신원을 얻으려고) part-of 는 없어서,
     # 이름 라벨 하나만 보면 아무것도 듣지 않는 프로브가 엔드포인트에 섞여 연결의 절반이 거부된다.
@@ -211,10 +220,10 @@ def manifests() -> list[dict]:
             out.append(deployment(name, s, c, [{"name": "data", "emptyDir": {}}, {"name": "tls", "secret": {"secretName": "tls-redis", "defaultMode": 0o440}}],
                                   {"securityContext": {"fsGroup": 999}}))   # 실습용: 파드가 죽으면 버스 · 공유 상태는 사라지고 DB 기준으로 다시 채워진다
         elif k == "postgres":
-            out.append({"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "postgres-hba", "namespace": NS}, "data": {"pg_hba.conf": PG_HBA}})
+            out.append({"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "postgres-hba", "namespace": NS}, "data": {"pg_hba.conf": PG_HBA, "pg_ident.conf": pg_ident()}})
             c = {"name": name, "image": PG_IMG, "imagePullPolicy": "IfNotPresent", "ports": [{"containerPort": 5432}],
                  "args": ["postgres", "-c", "ssl=on", "-c", "ssl_cert_file=/tls/tls.crt", "-c", "ssl_key_file=/tls/tls.key", "-c", "ssl_ca_file=/tls/ca.crt",
-                          "-c", "ssl_min_protocol_version=TLSv1.3", "-c", "hba_file=/etc/pg/pg_hba.conf"],
+                          "-c", "ssl_min_protocol_version=TLSv1.3", "-c", "hba_file=/etc/pg/pg_hba.conf", "-c", "ident_file=/etc/pg/pg_ident.conf"],
                  "env": [{"name": "POSTGRES_USER", "value": "rtu"}, {"name": "POSTGRES_DB", "value": "rtu"}, env_secret("POSTGRES_PASSWORD", "POSTGRES_PASSWORD")],
                  "securityContext": sec_ctx(70, read_only=False),      # 데이터 디렉터리를 쓰므로 루트 파일시스템 읽기 전용은 못 쓴다
                  "volumeMounts": [{"name": "data", "mountPath": "/var/lib/postgresql"}, {"name": "run", "mountPath": "/var/run/postgresql"},

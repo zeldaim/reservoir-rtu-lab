@@ -802,7 +802,8 @@ metadata:
   name: postgres-hba
   namespace: rtu
 data:
-  pg_hba.conf: "# TLS 로 들어온 연결만, 클라이언트 인증서(우리 CA 가 발급)를 검증한 뒤 비밀번호까지 확인한다. 평문 TCP 는 거부.\nlocal   all  all                 trust\nhostssl all  all  all            scram-sha-256  clientcert=verify-ca\nhostnossl all all all            reject\n"
+  pg_hba.conf: "# TLS 로 들어온 연결만, 클라이언트 인증서(우리 CA 가 발급)의 CN 이 svc 맵에서 접속 사용자(rtu)로 이어질 때만 받는다. 평문 TCP 는 거부.\nlocal   all  all                 trust\nhostssl all  all  all            cert  map=svc\nhostnossl all all all            reject\n"
+  pg_ident.conf: "# MAPNAME  인증서 CN  DB 사용자 (gen.py 가 FLOWS 에서 만든다)\nsvc  detection  rtu\nsvc  ingest     rtu\nsvc  operator   rtu\nsvc  report     rtu\nsvc  response   rtu\n"
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -844,6 +845,8 @@ spec:
             - ssl_min_protocol_version=TLSv1.3
             - "-c"
             - hba_file=/etc/pg/pg_hba.conf
+            - "-c"
+            - ident_file=/etc/pg/pg_ident.conf
           env:
             - name: POSTGRES_USER
               value: rtu

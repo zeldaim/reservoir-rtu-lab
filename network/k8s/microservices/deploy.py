@@ -246,6 +246,15 @@ def e2e():
         print(f"⑦ 같은 CA 다른 서비스 인증서: report 인증서 → report {res7['report']} · ingest 인증서 → ingest {res7['ingest']} "
               f"(200 이 아니어야 함, ③ 의 operator → report 는 200) / 서버의 CN 거부 기록: report {why['report']} · ingest {why['ingest']}")
         ok &= all(v != "200" for v in res7.values()) and all(why.values())
+        # ⑧ 저장소 CN 검사(PostgreSQL): postgres 파드 안 루프백에서 postgres 자신의 인증서(같은 CA, 맵에 없는 CN)로 접속한다.
+        #    비밀번호 · 인증서 · CA 가 모두 맞아도 CN 이 pg_ident 맵에 없으면 거부돼야 한다. 대조는 ⑥ 의 operator → postgres(통과).
+        #    서버 기록 "no match in usermap" 까지 확인해 다른 이유(비밀번호 · 파일)로 실패한 것과 구분한다.
+        pgpod = kc("-n", NS, "get", "pod", "-l", f"{gen.LABEL}=postgres", "-o", "jsonpath={.items[0].metadata.name}").strip()
+        q = "host=127.0.0.1 dbname=rtu user=rtu sslmode=verify-ca sslrootcert=/tls/ca.crt sslcert=/tls/tls.crt sslkey=/tls/tls.key connect_timeout=5"
+        got8 = kc("-n", NS, "exec", pgpod, "--", "sh", "-c", f'PGPASSWORD="$POSTGRES_PASSWORD" psql "{q}" -tAc "select 1"', check=False).strip() or "거부"
+        why8 = "no match in usermap" in kc("-n", NS, "logs", pgpod, "--since=2m")
+        print(f"⑧ 같은 CA 의 맵에 없는 인증서(CN=postgres) → PostgreSQL: {got8} (거부여야 함, ⑥ 의 operator 는 통과) / 서버의 usermap 거부 기록: {why8}")
+        ok &= got8 != "1" and why8
     finally:
         pf.terminate()
     print("결과:", "모두 통과" if ok else "실패 있음")
