@@ -1,0 +1,225 @@
+# 통합 관제 앱 데모 - 명령 하나로 전부 (다른 PC · 채점용).
+#
+#   cd demo
+#   docker compose up -d --build          처음 한 번 5~10분 (이미지 빌드). 다음부터는 1분 안쪽
+#   브라우저: http://127.0.0.1:8090/console/   운전원 토큰: demo-operator (바꾸려면 DEMO_TOKEN=... docker compose up -d)
+#   docker compose down -v                끄고 데이터까지 지우기
+#
+# 무엇이 뜨나 (전부 시뮬레이션 - 실제 시설 · 실제 장치 아님):
+#   관제 서버(api) + nginx     통합 관제 앱 · 장치 API. 브라우저에는 nginx(8090)만 열린다
+#   테스트베드 router · rtu · sidecar · hmi   OT/IT/공격망 3개 + 방화벽 라우터(nftables · IDS) + RTU 에뮬레이터 + Modbus 사이드카 + SCADA 화면(8095)
+#   plant-emu · plant-hmi      정수장 에뮬레이터(지표 + 실제 수질 기준선 모니터 - 벗어나면 PLANT_BASE 로 서버에 보고) · 정수장 공정 화면(8110)
+#   mqtt · plant-bridge · mqtt-exporter   정수장 값 · 탐지 → MQTT(plant/#, 비밀번호 + ACL) → 스마트그리드 쪽 구독자 → 지표
+#   fieldbus                   가상 CAN 필드버스 실시간 화면(8097)
+#   plant-sim                  시험용 정수장 장치 - 성남정수장 실제 수질(K-water)을 PLANT_TEL 로 30초마다 서명해서 서버로 (실제로는 ESP32 펌웨어가 보낸다)
+#   det-exporter · prometheus · grafana   서버 탐지 · 장치 사건 지표 → Prometheus(9090) → Grafana(3000, admin / GRAFANA_PASSWORD)
+#
+# 망: ot · it · atk 는 testbed/docker-compose.yml 과 같은 주소 · 같은 방화벽 규칙. 지표를 모으는 mgmt 망은 따로 둔다(관리망 - 사이드카는 지표 때문에만 붙는다).
+# 모든 게시 포트는 127.0.0.1 에만 열린다. 이 데모와 testbed 를 동시에 띄우지 않는다(같은 서브넷).
+# 필요: Docker Engine 28 이상(Docker Desktop 최신) - 망 설정의 trusted_host_interfaces 를 쓴다(testbed/docker-compose.yml 주석 참고).
+name: rtu-demo
+
+x-node: &node
+  build: ../testbed
+  image: otlab-node
+  volumes: ["..:/repo:ro"]
+
+x-creds: &creds
+  SERVER_URL: "http://192.168.20.10:8000"
+  SITE_ID: "site-t"
+
+services:
+  api:
+    build: ../server
+    image: rtu-api:demo
+    environment:
+      DB_PATH: /data/rtu.db
+      DEVICES: '[{"device_id":"rtu-ot","site_id":"site-t","token":"tok-rtu","secret":"${RTU_SECRET:-sec-rtu}"},{"device_id":"ids-router","site_id":"site-t","token":"tok-ids","secret":"${IDS_SECRET:-sec-ids}"},{"device_id":"plant-sim","site_id":"site-t","token":"tok-plant-sim","secret":"${PLANT_SECRET:-sec-plant-sim}"},{"device_id":"plant-mon","site_id":"site-t","token":"tok-plant-mon","secret":"${PLANT_MON_SECRET:-sec-plant-mon}"}]'
+      # 화면 로그인용(DEMO_TOKEN) · 테스트베드 내부용(LAB_TOKEN) · 장치 비밀(*_SECRET). 기본값은 공개된 데모 값이라
+      # 터널로 밖에 열 때는 전부 무작위로 바꾼다 (tunnel.ps1 이 해 준다 - 안 바꾸면 누구나 가짜 장치 사건을 넣을 수 있다)
+      # 개인 계정(비밀번호 + 2단계 인증 · 역할, 실제 연결 3단계)은 기본으로 없다. 쓰려면 demo/.env 에 DEMO_ACCOUNTS 를 넣는다 (demo/README.md '개인 계정')
+      OPERATORS: '[{"name":"데모 운전원","token":"${DEMO_TOKEN:-demo-operator}","sites":["site-t"]},{"name":"테스트베드","token":"${LAB_TOKEN:-op-lab}","sites":["site-t"]}${DEMO_ACCOUNTS:-}]'
+      # 섀도 모드(실제 연결 2단계): 1 이면 탐지 · 사건은 만들되 차단 · 안전 모드 · 알림은 하지 않고 '했을 대응'만 기록
+      SHADOW_MODE: "${SHADOW_MODE:-0}"
+      MODBUS_WRITERS: "192.168.20.20"
+      MODBUS_NEVER_BLOCK: "192.168.20.20"
+      OP_HOURS: "6-22"
+      OP_TZ_H: "9"
+      CONSOLE_REPORT_DIR: /reports
+      # 대시보드 플러그인 - 기본 목록과 같은 주소, 켜는 안내만 데모용
+      CONSOLE_PLUGINS: '[{"id": "grafana-plant", "group": "Grafana", "name": "정수장 보안 관제", "url": "http://127.0.0.1:3000/d/rtu-plant?kiosk&refresh=5s", "start": "demo 폴더에서 docker compose up -d (처음 한 번 Grafana 로그인 admin / change-me-lab-only)"}, {"id": "grafana-reservoir", "group": "Grafana", "name": "배수지 RTU 상태", "url": "http://127.0.0.1:3000/d/rtu-reservoir?kiosk&refresh=5s", "start": "demo 폴더에서 docker compose up -d"}, {"id": "grafana-fieldbus", "group": "Grafana", "name": "필드버스 실시간", "url": "http://127.0.0.1:3000/d/fieldbus-live?kiosk&refresh=5s", "start": "demo 폴더에서 docker compose up -d"}, {"id": "prometheus-alerts", "group": "모니터링", "name": "Prometheus 경보", "url": "http://127.0.0.1:9090/alerts", "start": "demo 폴더에서 docker compose up -d"}, {"id": "scada-hmi", "group": "현장 화면", "name": "SCADA HMI (배수지)", "url": "http://127.0.0.1:8095/", "start": "demo 폴더에서 docker compose up -d"}, {"id": "plant-hmi", "group": "현장 화면", "name": "정수장 공정 HMI", "url": "http://127.0.0.1:8110/", "start": "demo 폴더에서 docker compose up -d"}, {"id": "fieldbus-live", "group": "현장 화면", "name": "필드버스 실시간 (공격 · 방어)", "url": "http://127.0.0.1:8097/", "start": "demo 폴더에서 docker compose up -d", "note": "실습용: 이 화면의 공격 · 방어 버튼은 인증 없이 동작한다"}]'
+    volumes: ["demo-data:/data", "./sample-reports:/reports:ro"]
+    networks:
+      it: {ipv4_address: 192.168.20.10}
+      # 관리망 주소도 고정: nginx 는 시작할 때 한 번만 'api' 이름을 IP 로 바꿔 둔다 → api 만 다시 만들면(설정 바꿈) 옛 IP 로 보내 502 가 났다
+      mgmt: {ipv4_address: 172.31.250.10}
+    restart: unless-stopped
+
+  nginx:
+    image: nginx@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10   # nginx:1.27-alpine (server/docker-compose.yml 과 같은 고정본)
+    volumes: ["../server/nginx.conf:/etc/nginx/nginx.conf:ro"]
+    ports: ["127.0.0.1:8090:80"]
+    networks: [mgmt]
+    depends_on: [api]
+    restart: unless-stopped
+
+  router:
+    <<: *node
+    volumes: ["..:/repo:ro", "ids-log:/var/log/ot-ids"]
+    cap_add: [NET_ADMIN, NET_RAW]
+    sysctls: {net.ipv4.ip_forward: "1"}
+    environment: {<<: *creds, DEVICE_TOKEN: tok-ids, DEVICE_SECRET: "${IDS_SECRET:-sec-ids}", OPERATOR_TOKEN: "${LAB_TOKEN:-op-lab}", ALLOWED_TO_OT: "192.168.20.20", TIME_SCALE: "3"}
+    command: sh -c "ip route del default; nft -f /repo/testbed/router/rules_sidecar.nft && (python /repo/testbed/router/fw.py sync &) && exec python /repo/testbed/router/ids.py"
+    depends_on: [api]
+    networks:
+      ot: {ipv4_address: 192.168.10.254}
+      it: {ipv4_address: 192.168.20.254}
+      atk: {ipv4_address: 192.168.30.254}
+    restart: unless-stopped
+
+  rtu:
+    <<: *node
+    cap_add: [NET_ADMIN]
+    environment: {<<: *creds, DEVICE_TOKEN: tok-rtu, DEVICE_SECRET: "${RTU_SECRET:-sec-rtu}", RTU_PORT: "502", TIME_SCALE: "3"}
+    command: sh -c "ip route del default; ip route add 192.168.20.0/24 via 192.168.10.254 && ip route add 192.168.30.0/24 via 192.168.10.254 && exec python /repo/testbed/rtu_emulator/rtu_emulator.py"
+    depends_on: [router]
+    networks: {ot: {ipv4_address: 192.168.10.10}}
+    restart: unless-stopped
+
+  sidecar:
+    <<: *node
+    cap_add: [NET_ADMIN]
+    environment: {SITE_ID: "site-t", DEVICE_TOKEN: tok-rtu, DEVICE_SECRET: "${RTU_SECRET:-sec-rtu}"}
+    command: sh -c "ip route del default; ip route add 192.168.20.0/24 via 192.168.10.254 && ip route add 192.168.30.0/24 via 192.168.10.254 && exec python /repo/modbus/sidecar_proxy.py --upstream 192.168.10.10:502 --listen 0.0.0.0:5021 --policy /repo/testbed/sidecar_policy.json --metrics-port 9102 --metrics-host 0.0.0.0 --server http://192.168.20.10:8000"
+    depends_on: [router, rtu]
+    networks:
+      ot: {ipv4_address: 192.168.10.11}
+      mgmt: {}
+    restart: unless-stopped
+
+  hmi:
+    <<: *node
+    cap_add: [NET_ADMIN]
+    environment: {OPERATOR_TOKEN: "${LAB_TOKEN:-op-lab}"}
+    command: sh -c "ip route del default; ip route add 192.168.10.0/24 via 192.168.20.254 && exec python /repo/modbus/scada_hmi.py --server http://192.168.20.10:8000 --site site-t --modbus-host 192.168.10.11 --modbus-port 5021 --map rtu --sidecar-metrics http://192.168.10.11:9102/metrics --bind 0.0.0.0 --port 8095 --poll-s 1"
+    ports: ["127.0.0.1:8095:8095"]
+    depends_on: [router, sidecar]
+    networks:
+      it: {ipv4_address: 192.168.20.20}
+      mgmt: {}
+    restart: unless-stopped
+
+  plant-emu:
+    <<: *node
+    # 실제 정수장 수질이 '평소 값': plant-sim(펌웨어 PLANT_SOURCE=replay 와 같은 표)이 성남정수장 값을 30초마다 보내고, 이 에뮬레이터는
+    #   --rtu-url    장치가 보낸 pH · 탁도 · 염소를 센서 값으로 쓴다 (모델 < 재생 < 장치)
+    #   --replay     같은 시설의 실제 기록(demo/data/kwater_seongnam.csv) - 장치 값이 없을 때 쓰고, 앞 70% 로 기준선을 배운다
+    #   --monitor-real  지금 값이 그 시설의 평소 값(기준선)에서 벗어나면 plant-mon 신원으로 PLANT_BASE 보고 → 서버 PLANT_BASELINE_DEVIATION
+    # 센서 관계 모니터(--monitor)는 같이 못 쓴다: 실제 값과 모델의 다른 센서가 안 맞아 늘 울린다 (docs/REPLICATE.md 6).
+    # --monitor-warmup 120: 켜진 직후 공정이 자리 잡는 동안의 오탐 방지 (12-17)
+    command: python /repo/plant/plant_emulator.py --host 0.0.0.0 --port 5030 --metrics-port 9103 --scale 20 --rtu-url http://api:8000 --rtu-site site-t --replay /repo/demo/data/kwater_seongnam.csv --replay-plant 성남정수장 --replay-use 생활정수 --monitor-real --monitor-warmup 120
+    environment: {PLANT_MON_ID: plant-mon, PLANT_MON_TOKEN: tok-plant-mon, PLANT_MON_SECRET: "${PLANT_MON_SECRET:-sec-plant-mon}", RTU_OPERATOR_TOKEN: "${LAB_TOKEN:-op-lab}"}
+    depends_on: [api]
+    networks: [mgmt]
+    restart: unless-stopped
+
+  plant-hmi:
+    <<: *node
+    # 에뮬레이터를 Modbus 로 읽는다 - 화면의 정수 pH · 탁도 · 염소가 Grafana 와 같은 값(실제 정수장 기록)이 된다. 예전 --demo 는 자기 안의 시뮬레이션만 보여 숫자가 달랐다 (12-17)
+    command: python /repo/plant/plant_hmi.py --modbus-host plant-emu --modbus-port 5030 --bind 0.0.0.0 --port 8110
+    depends_on: [plant-emu]
+    ports: ["127.0.0.1:8110:8110"]
+    networks: [mgmt]
+    restart: unless-stopped
+
+  fieldbus:
+    <<: *node
+    command: python /repo/fieldbus/live/server.py --host 0.0.0.0 --port 8097 --metrics-port 9106
+    ports: ["127.0.0.1:8097:8097"]     # 실습용: 이 화면의 공격 · 방어 버튼은 인증 없이 동작한다 - 루프백에만 연다
+    networks: [mgmt]
+    restart: unless-stopped
+
+  plant-sim:
+    <<: *node
+    environment: {RTU_SERVER: "http://api:8000", PLANT_SECRET: "${PLANT_SECRET:-sec-plant-sim}"}
+    command: python /repo/demo/plant_sim.py
+    depends_on: [api]
+    networks: [mgmt]
+    restart: unless-stopped
+
+  det-exporter:
+    <<: *node
+    environment: {RTU_OPERATOR_TOKEN: "${LAB_TOKEN:-op-lab}"}
+    command: python /repo/server/tools/detections_exporter.py --server http://api:8000 --site site-t --metrics-port 9105 --metrics-host 0.0.0.0
+    depends_on: [api]
+    networks: [mgmt]
+    restart: unless-stopped
+
+  # 정수장 → 스마트그리드 MQTT 경로 (smartgrid/ 와 같은 프로그램 · 같은 ACL). 데모 관리망 안에서만 쓰므로 TLS 는 빼고
+  # 비밀번호 + ACL 만 건다 (TLS 까지 건 판은 smartgrid/mosquitto_tls.conf · mqtt_pki.py). 익명 접속은 막는다.
+  mqtt:
+    image: eclipse-mosquitto:2.0.20@sha256:21421af7b32bf9ce508e9090c8eb13bb81f410ca778dc205506180a6f862d0eb
+    environment: {BRIDGE_PW: "${MQTT_BRIDGE_PASSWORD:-bridge-demo-only}", VIEWER_PW: "${MQTT_VIEWER_PASSWORD:-viewer-demo-only}"}
+    command: sh -c 'mosquitto_passwd -c -b /mosquitto/data/passwd rtu_bridge "$$BRIDGE_PW" && mosquitto_passwd -b /mosquitto/data/passwd grid_viewer "$$VIEWER_PW" && chown mosquitto:mosquitto /mosquitto/data/passwd && chmod 0700 /mosquitto/data/passwd && exec mosquitto -c /mosquitto/config/mosquitto.conf'
+    volumes: ["./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro", "../smartgrid/mosquitto_acl:/mosquitto/config/acl:ro"]
+    networks: [mgmt]
+    restart: unless-stopped
+
+  plant-bridge:                         # 서버의 정수장 값(PLANT_TEL) · 탐지(PLANT_*) → plant/sensors · plant/alerts (쓰기 전용 신원 rtu_bridge)
+    <<: *node
+    environment: {OPERATOR_TOKEN: "${LAB_TOKEN:-op-lab}", MQTT_USER: rtu_bridge, MQTT_PASSWORD: "${MQTT_BRIDGE_PASSWORD:-bridge-demo-only}"}
+    command: python /repo/smartgrid/plant_bridge.py --rtu-server http://api:8000 --site site-t --mqtt-host mqtt --mqtt-port 1883 --interval 5
+    depends_on: [api, mqtt]
+    networks: [mgmt]
+    restart: unless-stopped
+
+  mqtt-exporter:                        # 스마트그리드 쪽 구독자 (읽기 전용 신원 grid_viewer) → Prometheus 지표 9104
+    <<: *node
+    environment: {MQTT_USER: grid_viewer, MQTT_PASSWORD: "${MQTT_VIEWER_PASSWORD:-viewer-demo-only}"}
+    command: python /repo/smartgrid/mqtt_exporter.py --host mqtt --port 1883 --metrics-port 9104 --metrics-host 0.0.0.0
+    depends_on: [mqtt]
+    networks: [mgmt]
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.55.1@sha256:2659f4c2ebb718e7695cb9b25ffa7d6be64db013daba13e05c875451cf51b0d3
+    volumes: ["./prometheus.yml:/etc/prometheus/prometheus.yml:ro", "../monitoring/rules.yml:/etc/prometheus/rules.yml:ro"]
+    ports: ["127.0.0.1:9090:9090"]
+    networks: [mgmt]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana-oss:11.3.1@sha256:147620479985b5780600dea24223c71eb8525e01727cce7fcd4bba8896d66d60
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-change-me-lab-only}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/rtu-plant.json
+      GF_SECURITY_ALLOW_EMBEDDING: "true"                       # 관제 앱 안에 띄우기
+      GF_SECURITY_CONTENT_SECURITY_POLICY: "true"               # 대신 관제 앱 주소만 끼워 넣을 수 있게
+      GF_SECURITY_CONTENT_SECURITY_POLICY_TEMPLATE: "frame-ancestors 'self' http://127.0.0.1:8090 http://localhost:8090"
+    volumes:
+      - ../monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [prometheus]
+    networks: [mgmt]
+    restart: unless-stopped
+
+  tunnel:                               # 선택: 인터넷 임시 주소 (tunnel.ps1 로만 켠다 - 무작위 토큰과 함께)
+    image: cloudflare/cloudflared@sha256:cb38f3f30910a7d51545118a179b8516eb7066eac61855d62ce6ed733c54ce70   # cloudflared 2024.12.2
+    profiles: ["tunnel"]
+    command: ["tunnel", "--no-autoupdate", "--protocol", "http2", "--url", "http://nginx:80"]
+    networks: [mgmt]
+    depends_on: [nginx]
+
+networks:
+  # testbed/docker-compose.yml 과 같은 설정 (Docker 28+ 직접 경로 보호 대응). 브리지 이름만 데모용으로 다르게.
+  ot:  {ipam: {config: [{subnet: 192.168.10.0/24}]}, driver_opts: {com.docker.network.bridge.enable_ip_masquerade: "false", com.docker.network.bridge.name: br-demo-ot, com.docker.network.bridge.trusted_host_interfaces: "br-demo-it:br-demo-atk"}}
+  it:  {ipam: {config: [{subnet: 192.168.20.0/24}]}, driver_opts: {com.docker.network.bridge.enable_ip_masquerade: "false", com.docker.network.bridge.name: br-demo-it, com.docker.network.bridge.trusted_host_interfaces: "br-demo-ot:br-demo-atk"}}
+  atk: {ipam: {config: [{subnet: 192.168.30.0/24}]}, driver_opts: {com.docker.network.bridge.enable_ip_masquerade: "false", com.docker.network.bridge.name: br-demo-atk, com.docker.network.bridge.trusted_host_interfaces: "br-demo-ot:br-demo-it"}}
+  mgmt: {ipam: {config: [{subnet: 172.31.250.0/24}]}}     # 지표 수집 · 화면 게시용 관리망 (api 주소를 고정하려고 서브넷을 정함)
+
+volumes:
+  demo-data:
+  ids-log:

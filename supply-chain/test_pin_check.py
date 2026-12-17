@@ -21,6 +21,18 @@ def repo(tmp_path, files, exceptions=None):
     return pin_check.check(tmp_path, doc)
 
 
+def test_folder_without_git_is_walked_directly(tmp_path):
+    """제출용 소스코드 묶음처럼 git 이 없는 사본: 파일을 직접 훑고, 숨은 폴더(.github 등) · __pycache__ 는 뺀다."""
+    for rel, text in {"a/Dockerfile": "FROM python:3.12-slim\n", "b/compose.yml": f"image: redis{D}\n",
+                      ".hidden/x.yml": "image: nginx:latest\n", "__pycache__/y.yml": "image: nginx:latest\n"}.items():
+        p = tmp_path / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding="utf-8")
+    r = pin_check.check(tmp_path, {"local_images": [], "exceptions": []})
+    assert sorted(x["path"] for x in r["rows"]) == ["a/Dockerfile", "b/compose.yml"]
+    assert bad(r) == [("a/Dockerfile", "python:3.12-slim")]
+
+
 def bad(r):
     return sorted((x["path"], x["ref"]) for x in r["rows"] if not x["ok"])
 

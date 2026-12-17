@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>배수지 RTU 관제</title>
+<link rel="stylesheet" href="/console/app.css">
+<script src="/console/app.js" defer></script>
+</head>
+<body>
+<section id="login" hidden>
+  <form id="login-form" class="card login">
+    <h1>배수지 RTU 관제</h1>
+    <label for="user">계정 (비우면 토큰 로그인)</label>
+    <input id="user" type="text" autocomplete="username">
+    <label for="token">비밀번호 또는 운전원 토큰</label>
+    <input id="token" type="password" autocomplete="current-password" required>
+    <label for="otp">인증 앱 6자리 (2단계 인증을 켠 계정)</label>
+    <input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+    <div id="enroll" class="enroll" hidden>
+      <p><b>처음 로그인 - 인증 앱 등록</b></p>
+      <p class="muted">휴대폰 Google Authenticator → + → QR 코드 스캔으로 아래를 찍고, 앱에 나온 6자리를 위 칸에 넣어 다시 로그인하세요.</p>
+      <canvas id="enroll-qr" width="1" height="1" aria-label="인증 앱 등록 QR 코드"></canvas>
+      <p class="muted">QR 이 안 되면 '설정 키 입력' (시간 기준): <code id="enroll-key"></code></p>
+    </div>
+    <button type="submit">로그인</button>
+    <p id="login-err" class="err" role="alert"></p>
+    <p class="muted">비밀번호 · 토큰은 로그인에만 쓰고 저장하지 않습니다. 세션은 8시간 뒤 끝납니다.</p>
+  </form>
+</section>
+
+<div id="app" hidden>
+  <header class="top">
+    <button id="nav-toggle" class="ghost nav-toggle" aria-label="메뉴" aria-controls="nav" aria-expanded="false">메뉴</button>
+    <h1>배수지 RTU 관제</h1>
+    <span id="today" class="today"></span>
+    <span class="spacer"></span>
+    <span id="refreshed" class="muted small"></span>
+    <span id="who"></span>
+    <button id="logout" class="ghost">로그아웃</button>
+  </header>
+
+  <div class="layout">
+    <nav id="nav" class="nav" aria-label="관제 메뉴"></nav>
+
+    <main id="main">
+      <!-- 관제 -->
+      <section class="view" data-view="overview" hidden>
+        <h2>사이트 상태</h2>
+        <div id="sites" class="grid"></div>
+        <h2 class="mt">오늘의 점검</h2>
+        <div id="today-card"></div>
+      </section>
+
+      <section class="view" data-view="cases" hidden>
+        <div class="row">
+          <h2>사건</h2>
+          <span class="spacer"></span>
+          <label class="muted" for="filter">보기</label>
+          <select id="filter">
+            <option value="open">열린 사건</option>
+            <option value="new">새 사건</option>
+            <option value="ack">확인됨</option>
+            <option value="closed">종결</option>
+            <option value="all">전체</option>
+          </select>
+          <select id="window" aria-label="기간">
+            <option value="1440">24시간</option>
+            <option value="10080">7일</option>
+            <option value="43200">30일</option>
+          </select>
+        </div>
+        <p id="kind-chip" class="chip" hidden><span id="kind-chip-text"></span> <button id="kind-clear" class="ghost small" aria-label="규칙 거르기 해제">✕</button></p>
+        <div class="table-wrap">
+          <table id="cases">
+            <thead><tr><th>시각</th><th>사이트</th><th>종류</th><th>내용</th><th>상태</th><th>담당</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p id="cases-empty" class="muted" hidden>해당하는 사건이 없습니다.</p>
+      </section>
+
+      <section class="view" data-view="rules" hidden>
+        <div class="row">
+          <h2>규칙별 오탐률</h2>
+          <span class="spacer"></span>
+          <label class="muted" for="rq-days">기간</label>
+          <select id="rq-days">
+            <option value="7">7일</option>
+            <option value="30" selected>30일</option>
+            <option value="90">90일</option>
+          </select>
+        </div>
+        <p class="muted note">운전원이 사건을 종결하며 남긴 판정으로 잰다. 오탐률 = 오탐 ÷ 판정, 경보 소음 = (오탐 + 정상 작업) ÷ 판정. '시험' 판정은 운영이 아니라서 뺀다. 막대 위 가는 선은 95% 구간(표본이 적으면 넓다). 행을 누르면 그 규칙의 사건만 본다.</p>
+        <div class="table-wrap">
+          <table id="rules">
+            <thead><tr><th>규칙</th><th class="num">탐지</th><th class="num">판정</th><th class="num">진짜</th><th class="num">오탐</th><th class="num">정상 작업</th><th>오탐률</th><th class="num">경보 소음</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p id="rules-empty" class="muted" hidden>이 기간에 탐지가 없습니다.</p>
+      </section>
+
+      <!-- 점검 · 보고서 -->
+      <section class="view" data-view="checks" hidden>
+        <div class="row">
+          <h2>점검 항목</h2>
+          <span id="checks-date" class="muted"></span>
+          <span class="spacer"></span>
+          <label class="muted" for="checks-source">출처</label>
+          <select id="checks-source"><option value="">전체</option></select>
+        </div>
+        <p class="muted note">매일 도는 점검(CI 시험 · 보안 파이프라인 · 이미지 취약점 · 커널 KEV · Nuclei · API-BOM · KISA 증거 · Dependabot · 관제 서버)이 모은 근거. ● 는 오늘 상태를 정한 항목. 행을 누르면 지난 기록.</p>
+        <div class="table-wrap">
+          <table id="checks">
+            <thead><tr><th>출처</th><th>항목</th><th class="num">오늘</th><th class="num">전날</th><th>최근 기록</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p id="checks-empty" class="muted" hidden></p>
+      </section>
+
+      <section class="view" data-view="reports" hidden>
+        <div class="split">
+          <div class="split-list">
+            <h2>일일 보고서</h2>
+            <ul id="daily-list" class="pick"></ul>
+            <h2 class="mt">종합 보고서</h2>
+            <ul id="comp-list" class="pick"></ul>
+            <p id="reports-empty" class="muted" hidden></p>
+          </div>
+          <article id="report-body" class="card report-body"></article>
+        </div>
+      </section>
+
+      <!-- 대시보드 플러그인 -->
+      <section class="view plugin-view" data-view="plugin" hidden>
+        <div class="row">
+          <h2 id="plugin-title"></h2>
+          <span id="plugin-group" class="muted"></span>
+          <span class="spacer"></span>
+          <a id="plugin-open" class="btn ghost" target="_blank" rel="noopener noreferrer">새 탭으로 열기</a>
+        </div>
+        <p id="plugin-note" class="muted note"></p>
+        <div id="plugin-frames" class="plugin-frames"></div>
+      </section>
+    </main>
+  </div>
+
+  <aside id="panel" class="panel" hidden>
+    <div class="row"><h2 id="panel-title"></h2><span class="spacer"></span><button id="panel-close" class="ghost" aria-label="닫기">닫기</button></div>
+    <div id="panel-body"></div>
+  </aside>
+</div>
+</body>
+</html>

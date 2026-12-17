@@ -1,6 +1,6 @@
 """외부 이미지 · 외부 소스 고정 검사 - 태그만 적힌 외부 이미지와 브랜치 이름으로 받는 소스를 막는다.
 
-검사 대상 (git 이 추적하는 파일만, 제출/ 사본과 .github/ 는 제외):
+검사 대상 (git 이 추적하는 파일만 - git 이 없는 사본 폴더면 폴더 전체, 제출/ 사본과 .github/ 는 제외):
   Dockerfile*      FROM <이미지>               → 외부 이미지면 @sha256:<64자리> 가 있어야 한다
                    ARG <이름>_REF=<값>         → 40자리 커밋 해시여야 한다 (브랜치 · 태그는 움직인다)
   *.yml / *.yaml   image: <이미지>             → 위와 같음
@@ -29,6 +29,16 @@ SKIP_PREFIXES = ("제출/", ".github/")
 
 
 def tracked_files(root):
+    """git 저장소면 추적 파일만. git 저장소가 아니면(제출용 소스코드 묶음처럼 사본만 있는 폴더) 파일을 직접 훑는다
+    - 숨은 폴더 · __pycache__ 는 뺀다. 사본에는 추적 안 된 파일이 없으므로 같은 대상을 본다."""
+    root = Path(root)
+    if not (root / ".git").exists():
+        files = []
+        for f in sorted(root.rglob("*")):
+            rel = f.relative_to(root)
+            if f.is_file() and not any(p.startswith(".") or p == "__pycache__" for p in rel.parts[:-1]):
+                files.append(rel.as_posix())
+        return [p for p in files if not p.startswith(SKIP_PREFIXES)]
     out = subprocess.run(["git", "-c", "core.quotepath=off", "ls-files", "-z"], cwd=root,
                          capture_output=True, check=True).stdout.decode("utf-8")
     return [p for p in out.split("\0") if p and not p.startswith(SKIP_PREFIXES)]

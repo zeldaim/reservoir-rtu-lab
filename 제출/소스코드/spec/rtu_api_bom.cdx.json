@@ -1,0 +1,989 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "serialNumber": "urn:uuid:82506c8b-4c4d-40b1-9bbc-feb4d48d78ed",
+  "metadata": {
+    "timestamp": "2026-12-16T07:42:53Z",
+    "component": {
+      "type": "application",
+      "bom-ref": "rtu-control-server",
+      "name": "reservoir-rtu control server",
+      "version": "0.1.0"
+    },
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "tools/apibom.py"
+        }
+      ]
+    }
+  },
+  "services": [
+    {
+      "bom-ref": "rtu-control-api",
+      "name": "rtu-control-api",
+      "description": "무인 배수지 RTU 관제 서버 API (nginx 뒤)",
+      "endpoints": [
+        "/api/v1/",
+        "/healthz",
+        "/console/"
+      ],
+      "authenticated": true,
+      "x-trust-boundary": true,
+      "services": [
+        {
+          "bom-ref": "api:GET /api/v1/console/cases",
+          "name": "GET /api/v1/console/cases",
+          "description": "담당 사이트 전부의 사건 목록 (상태 · 규칙으로 거르기)",
+          "endpoints": [
+            "/api/v1/console/cases"
+          ],
+          "authenticated": true,
+          "x-trust-boundary": true,
+          "data": [
+            {
+              "flow": "bi-directional",
+              "classification": "security"
+            }
+          ],
+          "properties": [
+            {
+              "name": "rtu:method",
+              "value": "GET"
+            },
+            {
+              "name": "rtu:path",
+              "value": "/api/v1/console/cases"
+            },
+            {
+              "name": "rtu:auth",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:caller",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:site-scoped",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "bom-ref": "api:GET /api/v1/console/checks",
+          "name": "GET /api/v1/console/checks",
+          "description": "점검 항목 최신 값 · 전날 · 지난 기록",
+          "endpoints": [
+            "/api/v1/console/checks"
+          ],
+          "authenticated": true,
+          "x-trust-boundary": true,
+          "data": [
+            {
+              "flow": "bi-directional",
+              "classification": "security"
+            }
+          ],
+          "properties": [
+            {
+              "name": "rtu:method",
+              "value": "GET"
+            },
+            {
+              "name": "rtu:path",
+              "value": "/api/v1/console/checks"
+            },
+            {
+              "name": "rtu:auth",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:caller",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:site-scoped",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "bom-ref": "api:POST /api/v1/console/login",
+          "name": "POST /api/v1/console/login",
+          "description": "운전원 토큰 → 세션 쿠키 (출발지 속도 제한)",
+          "endpoints": [
+            "/api/v1/console/login"
+          ],
+          "authenticated": true,
+          "x-trust-boundary": true,
+          "data": [
+            {
+              "flow": "bi-directional",
+              "classification": "security"
+            }
+          ],
+          "properties": [
+            {
+              "name": "rtu:method",
+              "value": "POST"
+            },
+            {
+              "name": "rtu:path",
+              "value": "/api/v1/console/login"
+            },
+            {
+              "name": "rtu:auth",
+              "value": "operator-token-body"
+            },
+            {
+              "name": "rtu:caller",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:site-scoped",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "bom-ref": "api:POST /api/v1/console/logout",
+          "name": "POST /api/v1/console/logout",
+          "description": "세션 서버에서 지우기",
+          "endpoints": [
+            "/api/v1/console/logout"
+          ],
+          "authenticated": true,
+          "x-trust-boundary": true,
+          "data": [
+            {
+              "flow": "bi-directional",
+              "classification": "security"
+            }
+          ],
+          "properties": [
+            {
+              "name": "rtu:method",
+              "value": "POST"
+            },
+            {
+              "name": "rtu:path",
+              "value": "/api/v1/console/logout"
+            },
+            {
+              "name": "rtu:auth",
+              "value": "session-cookie"
+            },
+            {
+              "name": "rtu:caller",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:site-scoped",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "bom-ref": "api:GET /api/v1/console/me",
+          "name": "GET /api/v1/console/me",
+          "description": "로그인한 운전원 · 담당 사이트 · 바로가기",
+          "endpoints": [
+            "/api/v1/console/me"
+          ],
+          "authenticated": true,
+          "x-trust-boundary": true,
+          "data": [
+            {
+              "flow": "bi-directional",
+              "classification": "operational"
+            }
+          ],
+          "properties": [
+            {
+              "name": "rtu:method",
+              "value": "GET"
+            },
+            {
+              "name": "rtu:path",
+              "value": "/api/v1/console/me"
+            },
+            {
+              "name": "rtu:auth",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:caller",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:site-scoped",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "bom-ref": "api:GET /api/v1/console/overview",
+          "name": "GET /api/v1/console/overview",
+          "description": "담당 사이트 전부의 장치 · 안전 모드 · 차단 · 사건 수",
+          "endpoints": [
+            "/api/v1/console/overview"
+          ],
+          "authenticated": true,
+          "x-trust-boundary": true,
+          "data": [
+            {
+              "flow": "bi-directional",
+              "classification": "operational"
+            }
+          ],
+          "properties": [
+            {
+              "name": "rtu:method",
+              "value": "GET"
+            },
+            {
+              "name": "rtu:path",
+              "value": "/api/v1/console/overview"
+            },
+            {
+              "name": "rtu:auth",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:caller",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:site-scoped",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "bom-ref": "api:GET /api/v1/console/reports",
+          "name": "GET /api/v1/console/reports",
+          "description": "일일 · 종합 보고서 목록 (보고서 폴더 읽기 전용)",
+          "endpoints": [
+            "/api/v1/console/reports"
+          ],
+          "authenticated": true,
+          "x-trust-boundary": true,
+          "data": [
+            {
+              "flow": "bi-directional",
+              "classification": "operational"
+            }
+          ],
+          "properties": [
+            {
+              "name": "rtu:method",
+              "value": "GET"
+            },
+            {
+              "name": "rtu:path",
+              "value": "/api/v1/console/reports"
+            },
+            {
+              "name": "rtu:auth",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:caller",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:site-scoped",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "bom-ref": "api:GET /api/v1/console/reports/comprehensive/{name}",
+          "name": "GET /api/v1/console/reports/comprehensive/{name}",
+          "description": "종합 보고서 하나 (이름 모양만 받음)",
+          "endpoints": [
+            "/api/v1/console/reports/comprehensive/%7Bname%7D"
+          ],
+          "authenticated": true,
+          "x-trust-boundary": true,
+          "data": [
+            {
+              "flow": "bi-directional",
+              "classification": "operational"
+            }
+          ],
+          "properties": [
+            {
+              "name": "rtu:method",
+              "value": "GET"
+            },
+            {
+              "name": "rtu:path",
+              "value": "/api/v1/console/reports/comprehensive/{name}"
+            },
+            {
+              "name": "rtu:auth",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:caller",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:site-scoped",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "bom-ref": "api:GET /api/v1/console/reports/daily/{day}",
+          "name": "GET /api/v1/console/reports/daily/{day}",
+          "description": "일일 보고서 하나 + 그날 점검 근거 (날짜 모양만 받음)",
+          "endpoints": [
+            "/api/v1/console/reports/daily/%7Bday%7D"
+          ],
+          "authenticated": true,
+          "x-trust-boundary": true,
+          "data": [
+            {
+              "flow": "bi-directional",
+              "classification": "operational"
+            }
+          ],
+          "properties": [
+            {
+              "name": "rtu:method",
+              "value": "GET"
+            },
+            {
+              "name": "rtu:path",
+              "value": "/api/v1/console/reports/daily/{day}"
+            },
+            {
+              "name": "rtu:auth",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:caller",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:site-scoped",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "bom-ref": "api:GET /api/v1/console/rule_quality",
+          "name": "GET /api/v1/console/rule_quality",
+          "description": "판정 기반 규칙별 오탐률 (담당 사이트, site 를 주면 그 사이트만)",
+          "endpoints": [
+            "/api/v1/console/rule_quality"
+          ],
+          "authenticated": true,
+          "x-trust-boundary": true,
+          "data": [
+            {
+              "flow": "bi-directional",
+              "classification": "security"
+            }
+          ],
+          "properties": [
+            {
+              "name": "rtu:method",
+              "value": "GET"
+            },
+            {
+              "name": "rtu:path",
+              "value": "/api/v1/console/rule_quality"
+            },
+            {
+              "name": "rtu:auth",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:caller",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:site-scoped",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "bom-ref": "api:GET /api/v1/sites/{site_id}/blocklist",
+          "name": "GET /api/v1/sites/{site_id}/blocklist",
+          "description": "차단 목록 · 안전 모드 (게이트웨이 · 방화벽이 읽음)",
+          "endpoints": [
+            "/api/v1/sites/%7Bsite_id%7D/blocklist"
+          ],
+          "authenticated": true,
+          "x-trust-boundary": true,
+          "data": [
+            {
+              "flow": "bi-directional",
+              "classification": "security"
+            }
+          ],
+          "properties": [
+            {
+              "name": "rtu:method",
+              "value": "GET"
+            },
+            {
+              "name": "rtu:path",
+              "value": "/api/v1/sites/{site_id}/blocklist"
+            },
+            {
+              "name": "rtu:auth",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:caller",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:site-scoped",
+              "value": "true"
+            }
+          ]
+        },
+        {
+          "bom-ref": "api:DELETE /api/v1/sites/{site_id}/blocklist/{ip}",
+          "name": "DELETE /api/v1/sites/{site_id}/blocklist/{ip}",
+          "description": "차단 해제 (안전을 낮추는 동작)",
+          "endpoints": [
+            "/api/v1/sites/%7Bsite_id%7D/blocklist/%7Bip%7D"
+          ],
+          "authenticated": true,
+          "x-trust-boundary": true,
+          "data": [
+            {
+              "flow": "bi-directional",
+              "classification": "security"
+            }
+          ],
+          "properties": [
+            {
+              "name": "rtu:method",
+              "value": "DELETE"
+            },
+            {
+              "name": "rtu:path",
+              "value": "/api/v1/sites/{site_id}/blocklist/{ip}"
+            },
+            {
+              "name": "rtu:auth",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:caller",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:site-scoped",
+              "value": "true"
+            }
+          ]
+        },
+        {
+          "bom-ref": "api:GET /api/v1/sites/{site_id}/cases/{det_id}",
+          "name": "GET /api/v1/sites/{site_id}/cases/{det_id}",
+          "description": "사건 하나 + 처리 기록",
+          "endpoints": [
+            "/api/v1/sites/%7Bsite_id%7D/cases/%7Bdet_id%7D"
+          ],
+          "authenticated": true,
+          "x-trust-boundary": true,
+          "data": [
+            {
+              "flow": "bi-directional",
+              "classification": "security"
+            }
+          ],
+          "properties": [
+            {
+              "name": "rtu:method",
+              "value": "GET"
+            },
+            {
+              "name": "rtu:path",
+              "value": "/api/v1/sites/{site_id}/cases/{det_id}"
+            },
+            {
+              "name": "rtu:auth",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:caller",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:site-scoped",
+              "value": "true"
+            }
+          ]
+        },
+        {
+          "bom-ref": "api:POST /api/v1/sites/{site_id}/cases/{det_id}",
+          "name": "POST /api/v1/sites/{site_id}/cases/{det_id}",
+          "description": "사건 확인 · 담당 · 종결(판정 필수) · 다시 열기 · 메모",
+          "endpoints": [
+            "/api/v1/sites/%7Bsite_id%7D/cases/%7Bdet_id%7D"
+          ],
+          "authenticated": true,
+          "x-trust-boundary": true,
+          "data": [
+            {
+              "flow": "bi-directional",
+              "classification": "security"
+            }
+          ],
+          "properties": [
+            {
+              "name": "rtu:method",
+              "value": "POST"
+            },
+            {
+              "name": "rtu:path",
+              "value": "/api/v1/sites/{site_id}/cases/{det_id}"
+            },
+            {
+              "name": "rtu:auth",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:caller",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:site-scoped",
+              "value": "true"
+            }
+          ]
+        },
+        {
+          "bom-ref": "api:GET /api/v1/sites/{site_id}/detections",
+          "name": "GET /api/v1/sites/{site_id}/detections",
+          "description": "탐지 기록",
+          "endpoints": [
+            "/api/v1/sites/%7Bsite_id%7D/detections"
+          ],
+          "authenticated": true,
+          "x-trust-boundary": true,
+          "data": [
+            {
+              "flow": "bi-directional",
+              "classification": "security"
+            }
+          ],
+          "properties": [
+            {
+              "name": "rtu:method",
+              "value": "GET"
+            },
+            {
+              "name": "rtu:path",
+              "value": "/api/v1/sites/{site_id}/detections"
+            },
+            {
+              "name": "rtu:auth",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:caller",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:site-scoped",
+              "value": "true"
+            }
+          ]
+        },
+        {
+          "bom-ref": "api:GET /api/v1/sites/{site_id}/events",
+          "name": "GET /api/v1/sites/{site_id}/events",
+          "description": "운전원 사건 조회 (자기 사이트만)",
+          "endpoints": [
+            "/api/v1/sites/%7Bsite_id%7D/events"
+          ],
+          "authenticated": true,
+          "x-trust-boundary": true,
+          "data": [
+            {
+              "flow": "bi-directional",
+              "classification": "operational"
+            }
+          ],
+          "properties": [
+            {
+              "name": "rtu:method",
+              "value": "GET"
+            },
+            {
+              "name": "rtu:path",
+              "value": "/api/v1/sites/{site_id}/events"
+            },
+            {
+              "name": "rtu:auth",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:caller",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:site-scoped",
+              "value": "true"
+            }
+          ]
+        },
+        {
+          "bom-ref": "api:POST /api/v1/sites/{site_id}/events",
+          "name": "POST /api/v1/sites/{site_id}/events",
+          "description": "장치 → 서버 사건 (토큰 + HMAC 서명 + 시각 + 일련번호)",
+          "endpoints": [
+            "/api/v1/sites/%7Bsite_id%7D/events"
+          ],
+          "authenticated": true,
+          "x-trust-boundary": true,
+          "data": [
+            {
+              "flow": "bi-directional",
+              "classification": "operational"
+            }
+          ],
+          "properties": [
+            {
+              "name": "rtu:method",
+              "value": "POST"
+            },
+            {
+              "name": "rtu:path",
+              "value": "/api/v1/sites/{site_id}/events"
+            },
+            {
+              "name": "rtu:auth",
+              "value": "device-hmac"
+            },
+            {
+              "name": "rtu:caller",
+              "value": "device"
+            },
+            {
+              "name": "rtu:site-scoped",
+              "value": "true"
+            }
+          ]
+        },
+        {
+          "bom-ref": "api:POST /api/v1/sites/{site_id}/report",
+          "name": "POST /api/v1/sites/{site_id}/report",
+          "description": "AI · 규칙 사고 보고서 만들기",
+          "endpoints": [
+            "/api/v1/sites/%7Bsite_id%7D/report"
+          ],
+          "authenticated": true,
+          "x-trust-boundary": true,
+          "data": [
+            {
+              "flow": "bi-directional",
+              "classification": "operational"
+            }
+          ],
+          "properties": [
+            {
+              "name": "rtu:method",
+              "value": "POST"
+            },
+            {
+              "name": "rtu:path",
+              "value": "/api/v1/sites/{site_id}/report"
+            },
+            {
+              "name": "rtu:auth",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:caller",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:site-scoped",
+              "value": "true"
+            }
+          ]
+        },
+        {
+          "bom-ref": "api:GET /api/v1/sites/{site_id}/responses",
+          "name": "GET /api/v1/sites/{site_id}/responses",
+          "description": "자동 대응 기록",
+          "endpoints": [
+            "/api/v1/sites/%7Bsite_id%7D/responses"
+          ],
+          "authenticated": true,
+          "x-trust-boundary": true,
+          "data": [
+            {
+              "flow": "bi-directional",
+              "classification": "security"
+            }
+          ],
+          "properties": [
+            {
+              "name": "rtu:method",
+              "value": "GET"
+            },
+            {
+              "name": "rtu:path",
+              "value": "/api/v1/sites/{site_id}/responses"
+            },
+            {
+              "name": "rtu:auth",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:caller",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:site-scoped",
+              "value": "true"
+            }
+          ]
+        },
+        {
+          "bom-ref": "api:DELETE /api/v1/sites/{site_id}/safe_mode",
+          "name": "DELETE /api/v1/sites/{site_id}/safe_mode",
+          "description": "안전 모드 해제 (안전을 낮추는 동작)",
+          "endpoints": [
+            "/api/v1/sites/%7Bsite_id%7D/safe_mode"
+          ],
+          "authenticated": true,
+          "x-trust-boundary": true,
+          "data": [
+            {
+              "flow": "bi-directional",
+              "classification": "security"
+            }
+          ],
+          "properties": [
+            {
+              "name": "rtu:method",
+              "value": "DELETE"
+            },
+            {
+              "name": "rtu:path",
+              "value": "/api/v1/sites/{site_id}/safe_mode"
+            },
+            {
+              "name": "rtu:auth",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:caller",
+              "value": "operator"
+            },
+            {
+              "name": "rtu:site-scoped",
+              "value": "true"
+            }
+          ]
+        },
+        {
+          "bom-ref": "api:GET /api/v1/sites/{site_id}/summary",
+          "name": "GET /api/v1/sites/{site_id}/summary",
+          "description": "장치 LCD 한 줄 · 안전 모드",
+          "endpoints": [
+            "/api/v1/sites/%7Bsite_id%7D/summary"
+          ],
+          "authenticated": true,
+          "x-trust-boundary": true,
+          "data": [
+            {
+              "flow": "bi-directional",
+              "classification": "operational"
+            }
+          ],
+          "properties": [
+            {
+              "name": "rtu:method",
+              "value": "GET"
+            },
+            {
+              "name": "rtu:path",
+              "value": "/api/v1/sites/{site_id}/summary"
+            },
+            {
+              "name": "rtu:auth",
+              "value": "device-token"
+            },
+            {
+              "name": "rtu:caller",
+              "value": "device"
+            },
+            {
+              "name": "rtu:site-scoped",
+              "value": "true"
+            }
+          ]
+        },
+        {
+          "bom-ref": "api:GET /console",
+          "name": "GET /console",
+          "description": "관제 화면으로 넘기기",
+          "endpoints": [
+            "/console"
+          ],
+          "authenticated": false,
+          "x-trust-boundary": true,
+          "data": [
+            {
+              "flow": "bi-directional",
+              "classification": "public"
+            }
+          ],
+          "properties": [
+            {
+              "name": "rtu:method",
+              "value": "GET"
+            },
+            {
+              "name": "rtu:path",
+              "value": "/console"
+            },
+            {
+              "name": "rtu:auth",
+              "value": "none"
+            },
+            {
+              "name": "rtu:caller",
+              "value": "anyone"
+            },
+            {
+              "name": "rtu:site-scoped",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "bom-ref": "api:GET /console/",
+          "name": "GET /console/",
+          "description": "관제 화면 HTML (데이터 없음, 정적)",
+          "endpoints": [
+            "/console/"
+          ],
+          "authenticated": false,
+          "x-trust-boundary": true,
+          "data": [
+            {
+              "flow": "bi-directional",
+              "classification": "public"
+            }
+          ],
+          "properties": [
+            {
+              "name": "rtu:method",
+              "value": "GET"
+            },
+            {
+              "name": "rtu:path",
+              "value": "/console/"
+            },
+            {
+              "name": "rtu:auth",
+              "value": "none"
+            },
+            {
+              "name": "rtu:caller",
+              "value": "anyone"
+            },
+            {
+              "name": "rtu:site-scoped",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "bom-ref": "api:GET /console/{name}",
+          "name": "GET /console/{name}",
+          "description": "관제 화면 JS · CSS (허용 목록 3개, 정적)",
+          "endpoints": [
+            "/console/%7Bname%7D"
+          ],
+          "authenticated": false,
+          "x-trust-boundary": true,
+          "data": [
+            {
+              "flow": "bi-directional",
+              "classification": "public"
+            }
+          ],
+          "properties": [
+            {
+              "name": "rtu:method",
+              "value": "GET"
+            },
+            {
+              "name": "rtu:path",
+              "value": "/console/{name}"
+            },
+            {
+              "name": "rtu:auth",
+              "value": "none"
+            },
+            {
+              "name": "rtu:caller",
+              "value": "anyone"
+            },
+            {
+              "name": "rtu:site-scoped",
+              "value": "false"
+            }
+          ]
+        },
+        {
+          "bom-ref": "api:GET /healthz",
+          "name": "GET /healthz",
+          "description": "살아 있는지",
+          "endpoints": [
+            "/healthz"
+          ],
+          "authenticated": false,
+          "x-trust-boundary": true,
+          "data": [
+            {
+              "flow": "bi-directional",
+              "classification": "public"
+            }
+          ],
+          "properties": [
+            {
+              "name": "rtu:method",
+              "value": "GET"
+            },
+            {
+              "name": "rtu:path",
+              "value": "/healthz"
+            },
+            {
+              "name": "rtu:auth",
+              "value": "none"
+            },
+            {
+              "name": "rtu:caller",
+              "value": "anyone"
+            },
+            {
+              "name": "rtu:site-scoped",
+              "value": "false"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

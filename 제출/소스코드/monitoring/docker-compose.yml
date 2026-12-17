@@ -1,0 +1,33 @@
+# Prometheus + Grafana (코드로 프로비저닝). 모두 이 PC 안에서만 (127.0.0.1).
+#   docker compose -f monitoring/docker-compose.yml up -d
+#   Grafana: http://127.0.0.1:3000  (처음 로그인 admin / 환경변수 GRAFANA_PASSWORD, 기본값은 시험용이니 바꿀 것)
+# 지표 출처: 정수장 에뮬레이터 (--metrics-port 9103), 사이드카/게이트웨이 (--metrics-port 9102), 필드버스 관제 화면 (fieldbus/live/server.py --metrics-port 9106). 시뮬레이션 값이다.
+# 이미지는 태그로 고정했고 다이제스트로는 아직 고정하지 않았다 (supply-chain/ 의 방식으로 하려면 다이제스트를 확인해 바꿀 것).
+name: rtu-monitoring
+services:
+  prometheus:
+    image: prom/prometheus:v2.55.1@sha256:2659f4c2ebb718e7695cb9b25ffa7d6be64db013daba13e05c875451cf51b0d3
+    volumes: ["./prometheus.yml:/etc/prometheus/prometheus.yml:ro", "./rules.yml:/etc/prometheus/rules.yml:ro"]
+    ports: ["127.0.0.1:9090:9090"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    restart: unless-stopped
+  grafana:
+    image: grafana/grafana-oss:11.3.1@sha256:147620479985b5780600dea24223c71eb8525e01727cce7fcd4bba8896d66d60
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-change-me-lab-only}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/rtu-plant.json   # 로그인하면 바로 이 대시보드가 첫 화면이다
+      # 관제 앱(http://127.0.0.1:8090/console/) 안에 iframe 으로 띄울 수 있게 (기본은 X-Frame-Options: deny).
+      # 익명 접근은 켜지 않는다 - 앱 안에서도 Grafana 로그인을 한 번 한다(같은 사이트라 쿠키가 iframe 에서도 붙는다).
+      GF_SECURITY_ALLOW_EMBEDDING: "true"
+      # 임베딩을 켜면 X-Frame-Options 가 빠져 아무 사이트나 Grafana 를 끼워 넣을 수 있다 → CSP frame-ancestors 로 관제 앱 주소만 허용
+      # (8090 compose · 18090 kind 포트포워드 · 18777 실습용 uvicorn)
+      GF_SECURITY_CONTENT_SECURITY_POLICY: "true"
+      GF_SECURITY_CONTENT_SECURITY_POLICY_TEMPLATE: "frame-ancestors 'self' http://127.0.0.1:8090 http://localhost:8090 http://127.0.0.1:18090 http://127.0.0.1:18777"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [prometheus]
+    restart: unless-stopped

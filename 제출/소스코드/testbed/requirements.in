@@ -1,0 +1,4 @@
+# 이 폴더의 Dockerfile - 테스트베드 공용 이미지 (라우터 · RTU 에뮬레이터 · 원격 I/O · SCADA · 공격자)
+pymodbus==3.7.4
+paho-mqtt==2.2.0   # 데모의 MQTT 브리지 · 구독자 (smartgrid/plant_bridge.py · mqtt_exporter.py), requirements-dev 와 같은 판
+numpy==2.5.5       # 데모 정수장 관계 모니터 (plant/monitor.py · detect.py), requirements-dev 와 같은 판
