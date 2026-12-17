@@ -32,7 +32,7 @@ text{fill:currentColor;font-family:"Noto Sans KR","Malgun Gothic","Apple SD Goth
         <rect x="16" y="318" width="184" height="456" class="box-thick"/>
         <text x="28" y="342" class="t-zone">GitHub</text>
         <rect x="28" y="356" width="160" height="228" class="node"/>
-        <text x="40" y="378">reservoir-rtu-lab</text>
+        <text x="40" y="378">코드 저장소</text>
         <text x="40" y="396" class="t-sm">공개 · 코드 · 문서</text>
         <text x="40" y="420" class="t-sm">CI (GitHub 러너)</text>
         <text x="40" y="440" class="t-sm">tests 702</text>
@@ -44,7 +44,7 @@ text{fill:currentColor;font-family:"Noto Sans KR","Malgun Gothic","Apple SD Goth
         <text x="40" y="548" class="t-sm">daily-report (규칙)</text>
         <text x="40" y="566" class="t-sm">Dependabot 주 1회</text>
         <rect x="28" y="610" width="160" height="80" class="node"/>
-        <text x="40" y="634">rtu-reports</text>
+        <text x="40" y="634">보고서 저장소</text>
         <text x="40" y="652" class="t-sm">공개 · 보고서 이력</text>
         <text x="40" y="670" class="t-sm">실행마다 커밋 하나</text>
 
