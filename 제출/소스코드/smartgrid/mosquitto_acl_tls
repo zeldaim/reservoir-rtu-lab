@@ -1,7 +1,0 @@
-# TLS 포트(8883): 사용자별 최소 권한
-user rtu_bridge
-topic write plant/#
-
-user grid_viewer
-topic read plant/#
-topic read grid/data

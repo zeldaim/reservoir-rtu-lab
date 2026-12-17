@@ -3,6 +3,7 @@ import hashlib
 import hmac as std_hmac
 import json
 import time
+from pathlib import Path
 
 import pytest
 
@@ -26,6 +27,8 @@ def test_build_body_converts_event_time_to_unix_seconds():
     assert d["events"][1]["t"] == 1_800_000_000 - 1            # (15000-13500)//1000 = 1
 
 
+@pytest.mark.skipif(not (Path(__file__).resolve().parents[3] / "server" / "app" / "security.py").is_file(),
+                    reason="서버 코드 없음 (제출용 묶음은 임베디드만) - 저장소 CI 에서 대조")
 def test_server_verify_accepts_device_signature():
     """이 장치 코드가 만든 요청을 서버의 진짜 verify() 가 통과시키는지 (장치-서버 계약 시험)."""
     from app.security import AuthError, Device, verify

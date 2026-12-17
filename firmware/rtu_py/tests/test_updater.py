@@ -1,6 +1,7 @@
 """펌웨어 서명 검증 · 업데이트 적용 시험 (3.23). 서명은 PC 의 cryptography 로 만들고, 검증은 장치용 순수 파이썬 코드(ecdsa_p256 · updater)가 한다."""
 import hashlib
 import json
+from pathlib import Path
 
 import pytest
 from cryptography.hazmat.primitives import hashes
@@ -48,6 +49,8 @@ def test_many_random_signatures_match_cryptography():
         assert ecdsa_p256.verify(PUB, m, sign(KEY, m))
 
 
+@pytest.mark.skipif(not (Path(__file__).resolve().parents[3] / "supply-chain" / "firmware").is_dir(),
+                    reason="서명된 릴리스 supply-chain/firmware 없음 (제출용 묶음은 임베디드만) - 저장소 CI 에서 대조")
 def test_committed_release_signature_verifies_with_device_verifier_and_committed_key():
     """레포에 커밋된 실제 릴리스(supply-chain/firmware)를 장치 검증기 + 장치에 들어가는 공개키로 확인한다."""
     from pathlib import Path

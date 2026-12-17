@@ -20,13 +20,19 @@ sys.path.insert(0, str(ROOT))
 import ecu_safety  # noqa: E402
 import ecu_secoc  # noqa: E402
 import ecu_selftest  # noqa: E402
-from fieldbus._ref import safety_cpython_ref as ref_safety  # noqa: E402
-from fieldbus._ref import secoc_cpython_ref as ref_secoc  # noqa: E402
+# 독립 기준 구현(fieldbus/_ref)은 저장소에만 있다. 제출용 소스코드 묶음(임베디드만)에는 없어서 그 대조만 건너뛴다.
+# 폴더가 있으면 그대로 불러온다 - 저장소에서 import 가 깨지면 건너뛰지 않고 실패한다.
+HAS_REF = (ROOT / "fieldbus" / "_ref").is_dir()
+if HAS_REF:
+    from fieldbus._ref import safety_cpython_ref as ref_safety  # noqa: E402
+    from fieldbus._ref import secoc_cpython_ref as ref_secoc  # noqa: E402
+needs_ref = pytest.mark.skipif(not HAS_REF, reason="기준 구현 fieldbus/_ref 없음 (제출용 묶음) - 저장소 CI 에서 대조")
 
 SHARED = ["ecu_secoc.py", "ecu_safety.py", "ecu_selftest.py"]
 
 
 # ── ① 독립 기준 구현과 같은 답 ──
+@needs_ref
 def test_secoc_frames_equal_the_cpython_reference_for_random_inputs():
     rng = random.Random(1)
     for _ in range(300):
@@ -36,6 +42,7 @@ def test_secoc_frames_equal_the_cpython_reference_for_random_inputs():
         assert ecu_secoc.sign(key, cid, payload, ctr) == ref_secoc.sign(key, cid, payload, ctr)
 
 
+@needs_ref
 def test_secoc_receiver_sequences_match_the_reference():
     rng = random.Random(2)
     key = b"k" * 16
@@ -52,6 +59,7 @@ def test_secoc_receiver_sequences_match_the_reference():
             assert a_rx.verify(0x100, f) == r_rx.verify(0x100, f)
 
 
+@needs_ref
 def test_safety_logic_equals_the_dataclass_reference_on_random_sensor_streams():
     rng = random.Random(3)
     for _ in range(60):
@@ -79,6 +87,7 @@ def test_safety_logic_equals_the_dataclass_reference_on_random_sensor_streams():
         assert ev_a == ev_r and a.trips == r.trips and a.latched == r.latched
 
 
+@needs_ref
 def test_fieldbus_modules_are_thin_wrappers_around_the_shared_files():
     import fieldbus.safety as fs
     import fieldbus.secoc as fc
