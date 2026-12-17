@@ -1,0 +1,2 @@
+# .github/workflows/deps-lock.yml (tools/relock.py). 7.5.x 는 잠금에 들어가는 pip 26 과 안 맞는다 (allow_all_prereleases 오류)
+pip-tools==7.7.0

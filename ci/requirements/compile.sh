@@ -3,7 +3,7 @@
 set -e
 pip install -q pip-tools==7.5.2
 cd ci/requirements
-for n in hw socketcan cyclonedx zizmor; do
+for n in hw socketcan cyclonedx zizmor piptools; do
   pip-compile -q --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url --pip-args "--only-binary=:all:" -o "$n.lock" "$n.in"
 done
 cd ../../testbed

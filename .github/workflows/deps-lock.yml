@@ -1,0 +1,51 @@
+# Dependabot 갱신 PR 의 잠금 파일(*.lock)을 자동으로 맞춘다 (2026-12-18).
+# Dependabot 은 requirements.txt 만 고치므로, 이 워크플로가 tools/relock.py 로 어긋난 패키지만 다시 잠가 같은 PR 에 커밋한다.
+# GITHUB_TOKEN 으로 한 push 는 새 워크플로를 시작하지 않으므로, 끝에 tests 워크플로를 그 브랜치로 직접 실행한다(workflow_dispatch 는 예외로 시작된다).
+# tests(ci.yml)는 Dependabot 의 push · pull_request 에서는 돌지 않고 이 dispatch 로만 돈다 - 잠그기 전 상태로 한 번 실패하는 것을 막는다.
+# 주의: 이 커밋이 들어간 PR 은 Dependabot 이 스스로 rebase 하지 않는다 (필요하면 PR 에 "@dependabot recreate").
+name: deps-lock
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  relock:
+    # Dependabot 이 만든 PR 에서만 (쓰기 권한이 있으므로 다른 사람 PR 에서는 돌지 않는다)
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write     # 잠금 파일 커밋을 PR 브랜치에
+      actions: write      # tests 워크플로 실행
+    env:
+      BRANCH: ${{ github.head_ref }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.head_ref }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: 'pip install --require-hashes --only-binary=:all: -r ci/requirements/piptools.lock'
+      - name: 어긋난 패키지만 다시 잠금
+        run: python tools/relock.py
+      - name: 바뀌었으면 같은 PR 에 커밋
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- server/requirements.lock requirements-dev.lock; then
+            echo "잠금 파일 변경 없음"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add server/requirements.lock requirements-dev.lock
+          git commit -m "deps: 잠금 파일을 requirements 에 맞춤 (tools/relock.py)"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${BRANCH}"
+      - name: tests 워크플로를 이 브랜치로 실행
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ci.yml --repo "${GITHUB_REPOSITORY}" --ref "${BRANCH}"

@@ -24,3 +24,19 @@ def test_bumped_requirement_without_relock_fails(tmp_path):
 
 def test_repository_locks_match_now():
     assert c.check() == []
+
+
+# ── tools/relock.py: 어긋난 패키지 이름만 골라 다시 잠근다 (deps-lock.yml) ──
+import relock as r  # noqa: E402
+
+
+def test_relock_picks_only_mismatched_packages(tmp_path, monkeypatch):
+    (tmp_path / "a.txt").write_text("fastapi==0.168.0\nuvicorn==0.56.0\nhttpx==0.29.0\n", encoding="utf-8")
+    (tmp_path / "a.lock").write_text("fastapi==0.165.1 \\\nhttpx==0.29.0 \\\nuvicorn==0.56.0 \\\n", encoding="utf-8")
+    (tmp_path / "b.lock").write_text("fastapi==0.168.0 \\\nhttpx==0.29.0 \\\nuvicorn==0.55.0 \\\n", encoding="utf-8")
+    monkeypatch.setattr(r, "PAIRS", [("a.txt", "a.lock"), ("a.txt", "b.lock")])
+    assert r.stale_packages(tmp_path) == ["fastapi", "uvicorn"]
+
+
+def test_relock_has_nothing_to_do_on_the_repository_now():
+    assert r.stale_packages() == []

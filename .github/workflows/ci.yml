@@ -3,12 +3,16 @@ name: tests
 on:
   push:
   pull_request:
+  workflow_dispatch:      # deps-lock.yml 이 Dependabot PR 의 잠금 파일을 맞춘 뒤 이걸로 실행한다
 
 permissions:
   contents: read
 
 jobs:
   all-tests:
+    # Dependabot 의 push · pull_request 에서는 돌지 않는다: 잠금 파일이 맞춰지기 전이라 check_locks 에서 반드시 실패한다.
+    # 대신 deps-lock.yml 이 잠금 파일을 맞춘 커밋에서 workflow_dispatch 로 실행한다 (check_locks 는 그때 그대로 검사).
+    if: github.actor != 'dependabot[bot]' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     # 서버 시험(공유 상태 · 저장소 · 메시지 버스)은 진짜 Redis · PostgreSQL 이 있어야 돌아간다. 이미지는 다이제스트로 고정.
     services:
