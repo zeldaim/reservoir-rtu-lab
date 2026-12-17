@@ -36,7 +36,6 @@ hw/can_ids/results.xml
 # 최종 제출 문서는 저장소에 올린다 (2026-12-14)
 !제출/*.pdf
 !제출/*.pptx
-!제출/*.docx
 !제출/*.mp4
 
 # 관제 앱 보고서 폴더 기본 마운트 (docker compose 가 만든다, 비어 있음)
@@ -45,3 +44,6 @@ server/.reports/
 # 실제 연결 1단계 어댑터의 이어 보내기 상태 (현장마다 다름)
 adapter_state.json
 adapter_state.tmp
+
+# 제출 소스코드 묶음은 firmware/ 의 사본이라 올리지 않는다 - tools/collect_submission_code.py 로 만들고, 제출본은 릴리스 submission-2026-12-18 (rtu-source-code.zip)
+제출/소스코드/
