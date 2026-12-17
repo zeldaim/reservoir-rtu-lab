@@ -150,3 +150,80 @@ def test_otp_claim_is_atomic():
 def test_require_totp_drops_accounts_without_2fa(monkeypatch):
     monkeypatch.setenv("REQUIRE_TOTP", "1")
     assert set(accounts.load(list(ACCTS.values()))) == {"kim"}
+
+
+# ── 첫 로그인 인증 앱 등록 (관제 앱 QR, 12-17) ──
+ENROLL_SECRET = accounts.new_totp_secret()
+
+
+@pytest.fixture
+def web_enroll(tmp_path):
+    accts = dict(ACCTS)
+    accts["park"] = {"name": "박신규", "user": "park", "role": "operator", "sites": ["site-a"], "enroll": True,
+                     "password_hash": accounts.hash_password("pw-park"), "totp_secret": ENROLL_SECRET}
+    return TestClient(create_app(store=Store(tmp_path / "e.db"), devices={d.token: d for d in DEVS}, operators={},
+                                 user_accounts=accts), base_url="https://testserver")
+
+
+def test_enroll_shows_qr_only_with_right_password(web_enroll):
+    from app import qr
+    r = login(web_enroll, user="park", password="pw-park", otp="")
+    assert r.status_code == 401 and r.json()["detail"] == "enroll" and r.headers["cache-control"] == "no-store"
+    body = r.json()
+    assert body["secret"] == ENROLL_SECRET and body["otpauth"].startswith("otpauth://totp/") and body["qr"] == qr.encode(body["otpauth"])
+    bad = login(web_enroll, user="park", password="wrong", otp="")
+    assert bad.status_code == 401 and bad.json() == {"detail": "unauthorized"}          # 비밀번호가 틀리면 QR 없음
+    assert login(web_enroll, user="kim", password="pw-kim", otp="").json() == {"detail": "unauthorized"}   # enroll 없는 계정은 QR 없음
+
+
+def test_enroll_closes_after_first_code_login(web_enroll):
+    assert login(web_enroll, user="park", password="pw-park", otp="").json()["detail"] == "enroll"
+    ok = login(web_enroll, user="park", password="pw-park", otp=now_code(ENROLL_SECRET))
+    assert ok.status_code == 200 and ok.json()["operator"] == "박신규"
+    again = login(web_enroll, user="park", password="pw-park", otp="")
+    assert again.status_code == 401 and again.json() == {"detail": "unauthorized"}      # 등록 뒤로는 QR 을 다시 주지 않는다
+
+
+def test_enroll_offer_is_not_counted_as_failure(web_enroll):
+    for _ in range(accounts.LOCK_FAILS + 2):
+        assert login(web_enroll, user="park", password="pw-park", otp="").json()["detail"] == "enroll"
+    assert login(web_enroll, user="park", password="pw-park", otp=now_code(ENROLL_SECRET)).status_code == 200
+
+
+def test_cli_new_account_has_enroll(capsys):
+    assert accounts.main(["new", "choi", "viewer", "site-a"]) == 0
+    import json
+    entry = json.loads(capsys.readouterr().out.strip())
+    assert entry["enroll"] is True and entry["role"] == "viewer" and "password" not in entry
+    assert 0 < entry["enroll_until"] - time.time() <= accounts.ENROLL_WINDOW_S
+
+
+def test_enroll_window_expires():
+    from app.shared_state import MemoryState
+    acct = {"user": "u", "password_hash": accounts.hash_password("p"), "totp_secret": ENROLL_SECRET,
+            "enroll": True, "enroll_until": 1000}
+    shared = MemoryState()
+    with pytest.raises(accounts.EnrollNeeded):
+        accounts.login({"u": acct}, shared, "u", "p", "", now=999)
+    assert accounts.login({"u": acct}, shared, "u", "p", "", now=1001) is None      # 창이 닫히면 QR 없이 실패
+
+
+def test_enroll_again_after_secret_change():
+    from app.shared_state import MemoryState
+    shared = MemoryState()
+    acct = {"user": "u", "password_hash": accounts.hash_password("p"), "totp_secret": ENROLL_SECRET, "enroll": True}
+    assert accounts.login({"u": acct}, shared, "u", "p", now_code(ENROLL_SECRET)) is acct
+    assert accounts.login({"u": acct}, shared, "u", "p", "") is None                # 등록됨
+    new = dict(acct, totp_secret=accounts.new_totp_secret())
+    with pytest.raises(accounts.EnrollNeeded):                                     # 비밀을 바꾸면 다시 등록
+        accounts.login({"u": new}, shared, "u", "p", "")
+
+
+def test_enroll_long_name_gives_key_without_qr(tmp_path):
+    long_user = "u" * 150
+    accts = {long_user: {"name": "긴이름", "user": long_user, "sites": ["site-a"], "enroll": True,
+                         "password_hash": accounts.hash_password("p"), "totp_secret": ENROLL_SECRET}}
+    web = TestClient(create_app(store=Store(tmp_path / "l.db"), devices={d.token: d for d in DEVS}, operators={},
+                                user_accounts=accts), base_url="https://testserver")
+    r = login(web, user=long_user, password="p", otp="")
+    assert r.status_code == 401 and r.json()["detail"] == "enroll" and r.json()["qr"] is None and r.json()["secret"] == ENROLL_SECRET

@@ -9,6 +9,12 @@
              REQUIRE_TOTP=1 이면 totp_secret 이 없는 계정은 아예 싣지 않는다 (운영 설정).
   잠금: 계정마다 비밀번호 · 코드 실패가 15분에 5번이면 15분 동안 맞아도 거부 (출발지 IP 한도와 별개 - IP 를 바꿔 가며 맞히기 차단).
   세션 지문: 이름 + 비밀번호 해시 + TOTP 비밀 → 비밀번호를 바꾸면 기존 세션이 모두 끊긴다.
+  첫 등록: "enroll": true 인 계정은 비밀번호만 맞고 코드가 비었을 때 관제 앱이 인증 앱 등록 QR 을 보여 준다 (EnrollNeeded).
+         처음 코드로 로그인하면 공유 상태에 '등록됨'(계정 + TOTP 비밀 기준)을 남겨 그 뒤로는 QR 을 다시 보여 주지 않는다.
+         "enroll_until"(유닉스 시각)이 지나면 등록 창이 닫힌다 - 계정 만들기 CLI 는 24시간으로 넣는다.
+         한계(12-17 보안 검토): 등록 창이 열린 동안은 비밀번호만 아는 사람도 TOTP 비밀을 볼 수 있고, 그 답이 '비밀번호는 맞음'을 알려 준다.
+         그래서 창을 짧게 두고, 본인 등록이 끝나면 관리자가 "enroll" 을 지운다. 비밀을 바꾸면 '등록됨'이 풀려 다시 등록한다.
+         공유 상태가 메모리(데모 기본)면 서버를 다시 켤 때 '등록됨'이 지워진다 (운영은 Redis + "enroll" 지우기).
   역할: viewer(조회만) · operator(사건 처리 · 보고서 · 차단 해제). 정하지 않으면 operator (기존 토큰 항목과 같은 권한).
 
 계정 만들기:  python -m server.app.accounts new <이름>   → OPERATORS 에 넣을 JSON 한 줄 + 인증 앱 등록 주소(otpauth://) 출력
@@ -31,6 +37,8 @@ READ_METHODS = ("GET", "HEAD")
 SCRYPT = {"n": 2 ** 14, "r": 8, "p": 1, "dklen": 32}
 STEP_S, DIGITS, SKEW = 30, 6, 1
 LOCK_FAILS, LOCK_S = 5, 15 * 60
+ENROLLED_S = 10 * 365 * 24 * 3600                    # '등록됨' 표시를 남기는 시간 (사실상 영구)
+ENROLL_WINDOW_S = 24 * 3600                          # 계정을 만든 뒤 첫 등록 QR 을 보여 주는 기간
 # 계정이 없을 때도 같은 일을 해서 응답 시간으로 계정 유무를 알 수 없게 하는 가짜 해시
 _DUMMY = "scrypt:" + "00" * 16 + ":" + "00" * 32
 
@@ -88,8 +96,30 @@ def otpauth_uri(user: str, secret: str, issuer: str = "RTU-Console") -> str:
     return f"otpauth://totp/{label}?secret={secret}&issuer={urllib.parse.quote(issuer)}&digits={DIGITS}&period={STEP_S}"
 
 
+class EnrollNeeded(Exception):
+    """비밀번호는 맞고 코드가 비었는데, 아직 인증 앱을 등록하지 않은 계정 - 부른 쪽이 등록 QR 을 보여 준다."""
+
+    def __init__(self, user: str, secret: str):
+        super().__init__("enroll")
+        self.user, self.secret, self.uri = user, secret, otpauth_uri(user, secret)
+
+
+def _enrolled_key(user: str, secret: str) -> str:
+    # 비밀까지 넣는다 - 관리자가 비밀을 바꾸면 다시 등록 QR 을 보여 줄 수 있게
+    return "enrolled:" + hashlib.sha256(f"{user}\x00{secret}".encode()).hexdigest()
+
+
+def enroll_open(acct: dict, now: float) -> bool:
+    if not acct.get("enroll"):
+        return False
+    until = acct.get("enroll_until")
+    return until is None or now < float(until)
+
+
 def login(accounts: dict[str, dict], shared, user: str, password: str, otp: str, now: float | None = None) -> dict | None:
-    """계정 로그인. 성공하면 운전원 항목, 실패하면 None (이유는 부른 쪽 로그에만 - 응답은 하나로)."""
+    """계정 로그인. 성공하면 운전원 항목, 실패하면 None (이유는 부른 쪽 로그에만 - 응답은 하나로).
+    예외: 등록 창이 열린 계정에 비밀번호가 맞고 코드가 비었으면 EnrollNeeded (부른 쪽이 등록 QR 을 보여 준다)."""
+    now = time.time() if now is None else now
     fail_key = "fail:" + hashlib.sha256(user.encode()).hexdigest()
     if int(shared.session_get(fail_key) or 0) >= LOCK_FAILS:
         check_password(None, password)               # 잠긴 계정도 같은 시간이 걸리게
@@ -103,6 +133,8 @@ def login(accounts: dict[str, dict], shared, user: str, password: str, otp: str,
         fail()
         return None
     sec = acct.get("totp_secret")
+    if sec and not otp and enroll_open(acct, now) and not shared.session_get(_enrolled_key(user, sec)):
+        raise EnrollNeeded(user, sec)                # 실패로 세지 않는다 (비밀번호가 맞았으므로)
     if sec:
         step = totp_step(sec, otp, now)
         if step is None:
@@ -112,6 +144,8 @@ def login(accounts: dict[str, dict], shared, user: str, password: str, otp: str,
         if not shared.session_claim(used, STEP_S * (2 * SKEW + 1)):
             fail()
             return None                              # 이미 쓴 코드
+        if acct.get("enroll"):
+            shared.session_put(_enrolled_key(user, sec), "1", ENROLLED_S)   # 등록 끝 - 다음부터 QR 을 보여 주지 않는다
     shared.session_del(fail_key)
     return acct
 
@@ -146,13 +180,14 @@ def main(argv: list[str]) -> int:
     sites = argv[3].split(",") if len(argv) > 3 else []
     pw = secrets.token_urlsafe(12)
     sec = new_totp_secret()
-    entry = {"name": user, "user": user, "role": role, "sites": sites, "password_hash": hash_password(pw), "totp_secret": sec}
+    entry = {"name": user, "user": user, "role": role, "sites": sites, "password_hash": hash_password(pw), "totp_secret": sec,
+             "enroll": True, "enroll_until": int(time.time()) + ENROLL_WINDOW_S}   # 24시간 안 첫 로그인 때 등록 QR
     line = json.dumps(entry, ensure_ascii=False)
     print(line)
     # 데모 compose 용: OPERATORS 목록 끝에 붙는다 (앞의 쉼표까지 그대로)
     print(f"# demo/.env 에: DEMO_ACCOUNTS=',{line}'", file=sys.stderr)
     print(f"# 처음 비밀번호: {pw}   (본인에게만 전달, 이 화면 밖에 남기지 말 것)", file=sys.stderr)
-    print(f"# 인증 앱 등록: {otpauth_uri(user, sec)}", file=sys.stderr)
+    print(f"# 인증 앱 등록: 첫 로그인 때 관제 앱에 QR 이 뜬다 (직접 넣으려면 {otpauth_uri(user, sec)})", file=sys.stderr)
     return 0
 
 

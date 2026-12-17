@@ -25,6 +25,9 @@ select, input, textarea { background: var(--card); border: 1px solid var(--line)
 
 .login { max-width: 360px; margin: 12vh auto; display: flex; flex-direction: column; gap: 10px; }
 .login h1 { margin-bottom: 8px; }
+.enroll { border: 1px solid #c9d3df; border-radius: 6px; padding: 10px; background: #fff; color: #111; }
+.enroll canvas { display: block; margin: 8px auto; image-rendering: pixelated; }
+.enroll code { word-break: break-all; }
 
 .top { display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--card); position: sticky; top: 0; z-index: 2; flex-wrap: wrap; }
 main { padding: 16px 20px; min-width: 0; }

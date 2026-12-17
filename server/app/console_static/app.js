@@ -55,7 +55,7 @@ const show = (v) => (v == null || v === "" ? "-" : String(v));
 // replaceChildren 는 배열을 펴지 않는다 - 섹션 함수가 [제목, 목록] 배열을 돌려주므로 펴고 빈 칸은 뺀 뒤 넣는다
 const fill = (node, ...parts) => node.replaceChildren(...parts.flat(2).filter((x) => x != null));
 
-class ApiError extends Error { constructor(status, detail) { super(detail || String(status)); this.status = status; } }
+class ApiError extends Error { constructor(status, detail, data) { super(detail || String(status)); this.status = status; this.data = data; } }
 
 async function api(method, path, body) {
   const opt = { method, credentials: "same-origin", headers: { "X-RTU-Console": "1" } };
@@ -65,7 +65,7 @@ async function api(method, path, body) {
   try { data = await r.json(); } catch (_) { /* 본문 없음 */ }
   if (r.status === 401 && path !== "/api/v1/console/login") { showLogin(); throw new ApiError(401, "로그인이 필요합니다"); }
   if (r.status === 403 && data && data.detail === "role") throw new ApiError(403, "조회 전용 계정이라 바꿀 수 없습니다");
-  if (!r.ok) throw new ApiError(r.status, (data && (data.detail || data.error)) || `HTTP ${r.status}`);
+  if (!r.ok) throw new ApiError(r.status, (data && (data.detail || data.error)) || `HTTP ${r.status}`, data);
   return data;
 }
 
@@ -75,17 +75,45 @@ function showLogin(msg) {
   $("app").hidden = true; $("login").hidden = false; $("panel").hidden = true;
   $("plugin-frames").replaceChildren();                 // 로그아웃하면 띄워 둔 대시보드도 닫는다
   $("login-err").textContent = msg || "";
+  hideEnroll();
   $("token").focus();
+}
+
+// 첫 로그인 인증 앱 등록: 서버가 준 QR 행("1" = 검은 칸)을 캔버스에 그린다 (외부 그림 · 스크립트 없이 - CSP 그대로)
+function drawQr(rows) {
+  const cv = $("enroll-qr"), n = rows.length, quiet = 4, px = Math.max(4, Math.floor(220 / (n + quiet * 2)));
+  cv.width = cv.height = (n + quiet * 2) * px;
+  const g = cv.getContext("2d");
+  g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height);
+  g.fillStyle = "#000";
+  rows.forEach((row, y) => [...row].forEach((c, x) => { if (c === "1") g.fillRect((x + quiet) * px, (y + quiet) * px, px, px); }));
+}
+function hideEnroll() {
+  $("enroll").hidden = true; $("enroll-key").textContent = "";
+  const cv = $("enroll-qr"); cv.width = cv.height = 1;          // 비밀이 담긴 그림을 화면에 남기지 않는다
 }
 
 $("login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const user = $("user").value.trim(), tok = $("token").value, otp = $("otp").value.trim();
-  $("token").value = ""; $("otp").value = "";
+  $("otp").value = "";
   try {
     await api("POST", "/api/v1/console/login", user ? { user, password: tok, otp } : { token: tok });
+    $("token").value = "";
+    hideEnroll();
     await start();
   } catch (err) {
+    if (err.status === 401 && err.data && err.data.detail === "enroll") {
+      hideEnroll();
+      if (Array.isArray(err.data.qr)) drawQr(err.data.qr);       // 비밀번호는 칸에 남겨 둔다 - 6자리만 넣고 다시 로그인
+      $("enroll-key").textContent = err.data.secret || "";
+      $("enroll").hidden = false;
+      $("login-err").textContent = "인증 앱을 등록한 뒤 6자리를 넣고 다시 로그인하세요.";
+      $("otp").focus();
+      return;
+    }
+    $("token").value = "";
+    hideEnroll();                                                 // 실패하면 등록 QR · 키도 화면에서 지운다
     $("login-err").textContent = err.status === 429 ? "시도가 너무 많습니다. 잠시 뒤 다시."
       : (user ? "계정 · 비밀번호 · 인증 코드 중 맞지 않는 것이 있습니다." : "토큰이 맞지 않습니다.");
   }

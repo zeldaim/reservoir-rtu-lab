@@ -28,7 +28,7 @@ from fastapi.routing import APIRoute
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import accounts, agent_tempo, cases, console, hub, pipeline, respond
+from . import accounts, agent_tempo, cases, console, hub, pipeline, qr, respond
 from . import mtls
 from .pipeline import clean
 from .bus import RedisBus
@@ -195,7 +195,16 @@ def create_app(store: StoreAPI | None = None, devices: dict | None = None, opera
         except Exception:
             raise HTTPException(400, "bad body")
         if "user" in body:
-            op = accounts.login(app.state.accounts, app.state.shared, user, pw, otp)
+            try:
+                op = accounts.login(app.state.accounts, app.state.shared, user, pw, otp)
+            except accounts.EnrollNeeded as e:                    # 첫 로그인: 인증 앱 등록 QR (비밀번호가 맞을 때만)
+                log.info("console enroll shown user=%s ip=%s", clean(user), clean(ip))
+                try:
+                    rows = qr.encode(e.uri)
+                except ValueError:                                 # 너무 긴 계정 이름 - QR 없이 설정 키만
+                    rows = None
+                return JSONResponse({"detail": "enroll", "otpauth": e.uri, "secret": e.secret, "qr": rows},
+                                    status_code=401, headers={"Cache-Control": "no-store"})
             fp = accounts.fingerprint(user, op) if op else None
         else:
             hit = next(((t, o) for t, o in app.state.operators.items() if hmac.compare_digest(t.encode(), token.encode())), None)

@@ -17,6 +17,12 @@
     <input id="token" type="password" autocomplete="current-password" required>
     <label for="otp">인증 앱 6자리 (2단계 인증을 켠 계정)</label>
     <input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+    <div id="enroll" class="enroll" hidden>
+      <p><b>처음 로그인 - 인증 앱 등록</b></p>
+      <p class="muted">휴대폰 Google Authenticator → + → QR 코드 스캔으로 아래를 찍고, 앱에 나온 6자리를 위 칸에 넣어 다시 로그인하세요.</p>
+      <canvas id="enroll-qr" width="1" height="1" aria-label="인증 앱 등록 QR 코드"></canvas>
+      <p class="muted">QR 이 안 되면 '설정 키 입력' (시간 기준): <code id="enroll-key"></code></p>
+    </div>
     <button type="submit">로그인</button>
     <p id="login-err" class="err" role="alert"></p>
     <p class="muted">비밀번호 · 토큰은 로그인에만 쓰고 저장하지 않습니다. 세션은 8시간 뒤 끝납니다.</p>
