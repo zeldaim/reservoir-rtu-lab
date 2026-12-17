@@ -227,3 +227,20 @@ def test_enroll_long_name_gives_key_without_qr(tmp_path):
                                 user_accounts=accts), base_url="https://testserver")
     r = login(web, user=long_user, password="p", otp="")
     assert r.status_code == 401 and r.json()["detail"] == "enroll" and r.json()["qr"] is None and r.json()["secret"] == ENROLL_SECRET
+
+
+def test_demo_env_file(tmp_path, capsys):
+    import json
+    p = tmp_path / "accounts.env"
+    assert accounts.main(["demo-env", str(p)]) == 0
+    lines = dict(l.split("=", 1) for l in p.read_text(encoding="utf-8").splitlines() if "=" in l and not l.startswith("#"))
+    assert lines["SHADOW_MODE"] == "1"
+    raw = lines["DEMO_ACCOUNTS"]
+    assert raw.startswith("',") and raw.endswith("'") and "$" not in raw          # compose 가 변수로 읽지 않게
+    accts = json.loads("[" + raw[2:-1] + "]")
+    assert [(a["user"], a["role"], a["enroll"]) for a in accts] == [("kim", "operator", True), ("lee", "viewer", True)]
+    out = capsys.readouterr().out
+    login = (tmp_path / "accounts-login.txt").read_text(encoding="utf-8")
+    pw_kim = login.split("비밀번호 ")[1].split()[0]
+    assert pw_kim in out and accounts.check_password(accts[0]["password_hash"], pw_kim)
+    assert pw_kim not in raw                                                         # 원문은 env 에 없다

@@ -14,6 +14,7 @@
 | | Windows | 그 밖 |
 |---|---|---|
 | 켜기 | `start.cmd` 더블클릭 | `cd demo && docker compose up -d --build` |
+| 켜기 - 개인 계정 · 섀도 모드까지 (1.1.1) | `start_accounts.cmd` 더블클릭 | 아래 3-1 |
 | 끄기 | `stop.cmd` | `docker compose down` |
 | 데이터까지 지우기 | `stop.cmd all` | `docker compose down -v` |
 
@@ -57,7 +58,13 @@
 ## 3-1. 실제 연결 준비 기능 (1.1.0 · 등록 QR 1.1.1)
 실제 관제에 붙이는 단계와 측정은 `docs/실제연결_단계.md`. 데모에서 켜 보는 법:
 
-**개인 계정 · 2단계 인증 · 역할** (기본은 꺼짐 - 토큰 로그인만)
+**가장 쉬운 길: `start_accounts.cmd` 더블클릭** (Windows)
+- 처음 한 번 이 PC 에서 계정 `kim`(운전원) · `lee`(조회 전용)를 새로 만들어 비밀번호를 화면과 `accounts-login.txt` 에 보여 주고, 섀도 모드를 켠 채 시작한다
+- 로그인 화면에 계정 · 비밀번호만 넣고 6자리 칸은 비운 채 로그인 → **인증 앱 등록 QR** → Google Authenticator 로 찍고 6자리를 넣어 다시 로그인
+- 그 밖의 OS: `docker compose build api && docker run --rm --user "$(id -u)" -v "$PWD:/out" rtu-api:demo python -m app.accounts demo-env /out/accounts.env && docker compose --env-file accounts.env up -d`
+- 계정은 그 PC 데모 전용이다. 새로 만들려면 `accounts.env` 를 지우고 다시 실행
+
+**직접 만들기 · 개인 계정 · 2단계 인증 · 역할** (`start.cmd` 는 기본으로 토큰 로그인만)
 1. 계정 만들기: `cd server && python -m app.accounts new kim operator site-t` (조회 전용은 `viewer`)
    → 처음 비밀번호 · 인증 앱 등록 주소(otpauth://) · `DEMO_ACCOUNTS=...` 한 줄이 나온다
 2. 그 한 줄을 `demo/.env` 에 넣고 `docker compose up -d api` → 로그인 화면에 계정 · 비밀번호만 넣고 로그인 → **인증 앱 등록 QR** 이 뜬다 (1.1.1)

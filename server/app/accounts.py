@@ -171,17 +171,44 @@ def fingerprint(user: str, acct: dict) -> str:
     return hashlib.sha256(b"rtu-account\x00" + material.encode()).hexdigest()[:32]
 
 
+def new_entry(user: str, role: str, sites: list[str]) -> tuple[dict, str]:
+    """새 계정 항목과 처음 비밀번호 (비밀번호 원문은 돌려주기만 하고 저장하지 않는다)."""
+    pw = secrets.token_urlsafe(12)
+    entry = {"name": user, "user": user, "role": role, "sites": sites, "password_hash": hash_password(pw),
+             "totp_secret": new_totp_secret(),
+             "enroll": True, "enroll_until": int(time.time()) + ENROLL_WINDOW_S}   # 24시간 안 첫 로그인 때 등록 QR
+    return entry, pw
+
+
+def demo_env(path: str) -> int:
+    """데모용: 운전원 kim · 조회 전용 lee 를 만들어 compose --env-file 파일로 쓴다 (섀도 모드도 켠다).
+    demo/start_accounts.cmd 가 처음 한 번 부른다. 비밀번호는 화면과 같은 폴더의 accounts-login.txt 에만 (이 PC 데모 전용)."""
+    made = [new_entry("kim", "operator", ["site-t"]), new_entry("lee", "viewer", ["site-t"])]
+    accts = ",".join(json.dumps(e, ensure_ascii=False) for e, _ in made)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("# 통합 관제 앱 데모 - 개인 계정 · 섀도 모드 (start_accounts.cmd 가 만듦). 비밀번호는 해시만 들어 있다\n")
+        f.write("SHADOW_MODE=1\n")
+        f.write(f"DEMO_ACCOUNTS=',{accts}'\n")
+    login = [f"계정 {e['user']:<4} ({'운전원' if e['role'] == 'operator' else '조회 전용'})  비밀번호 {pw}" for e, pw in made]
+    note = ["이 PC 데모 전용 계정입니다. 처음 로그인할 때 6자리 칸을 비우면 인증 앱 등록 QR 이 뜹니다 (24시간 안).",
+            "비밀번호를 잃으면 accounts.env 를 지우고 start_accounts.cmd 를 다시 실행하세요."]
+    with open(os.path.join(os.path.dirname(path) or ".", "accounts-login.txt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(login + [""] + note) + "\n")
+    print("\n".join(["", *("  " + x for x in login), "", *("  " + x for x in note), ""]))
+    return 0
+
+
 def main(argv: list[str]) -> int:
+    if len(argv) == 2 and argv[0] == "demo-env":
+        return demo_env(argv[1])
     if len(argv) < 2 or argv[0] != "new":
-        print("사용: python -m server.app.accounts new <이름> [viewer|operator] [사이트,...]", file=sys.stderr)
+        print("사용: python -m server.app.accounts new <이름> [viewer|operator] [사이트,...]  |  demo-env <파일>", file=sys.stderr)
         return 2
     user = argv[1]
     role = argv[2] if len(argv) > 2 else "operator"
     sites = argv[3].split(",") if len(argv) > 3 else []
-    pw = secrets.token_urlsafe(12)
-    sec = new_totp_secret()
-    entry = {"name": user, "user": user, "role": role, "sites": sites, "password_hash": hash_password(pw), "totp_secret": sec,
-             "enroll": True, "enroll_until": int(time.time()) + ENROLL_WINDOW_S}   # 24시간 안 첫 로그인 때 등록 QR
+    entry, pw = new_entry(user, role, sites)
+    sec = entry["totp_secret"]
     line = json.dumps(entry, ensure_ascii=False)
     print(line)
     # 데모 compose 용: OPERATORS 목록 끝에 붙는다 (앞의 쉼표까지 그대로)
