@@ -104,16 +104,20 @@ for name, target in SUITES:
 sys.exit(1 if bad else 0)
 ''' % (SUITES,)
 (OUT / "run_tests.py").write_text(RUNNER, encoding="utf-8")
+# 코드 설명서 (PDF) - 원본은 제출/펌웨어_코드설명서.md, PDF 는 tools/md_to_pdf.py 로 만든다
+GUIDE = ROOT / "제출" / "펌웨어_코드설명서.pdf"
+shutil.copy2(GUIDE, OUT / GUIDE.name)
 
 total = len(picked_all) + 1
 top = ["# 소스코드 모음 (임베디드)\n",
        "무인 배수지 원격감시 장치(RTU)의 장치 펌웨어만 모았다. 설명은 구현 설명서 부록 C.",
-       "관제 서버 · 테스트베드 · 대시보드 코드는 부가 제출물(통합 관제 앱 패키지)에 들어 있다.\n"]
+       "관제 서버 · 테스트베드 · 대시보드 코드는 부가 제출물(통합 관제 앱 패키지)에 들어 있다.\n",
+       "**코드 설명서: `펌웨어_코드설명서.pdf`** - 파일별 역할 · 작업 구성 · 핵심 흐름(수위 제어 · 위조 의심 래치 · PIN 해제 · 전송 · 업데이트) · 시리얼 출력 읽는 법 · 실행 방법.\n"]
 for g, dirs in GROUPS.items():
     top += [f"## {g}\n", "| 폴더 | 내용 | 파일 수 |", "|---|---|---|"]
     top += [f"| `{d}/` | {desc} | {counts[d]} |" for d, desc in dirs.items()]
     top.append("")
-top += [f"합계 {total}개 파일 (이 README 제외, 시험 실행기 `run_tests.py` 포함).\n",
+top += [f"합계 {total}개 파일 (이 README · 코드 설명서 제외, 시험 실행기 `run_tests.py` 포함).\n",
         "## 시험 돌리기\n",
         "```",
         "pip install pytest cryptography mpy-cross",
