@@ -26,8 +26,3 @@
 
 촬영 완료 (2026-12-10). 사용자 원본 화면 녹화(수백 MB ~ 1.6GB)는 저장소에 넣지 않았다 - 이 PC `C:\Users\zeldaim\Videos\화면 녹화\`. 편집 스크립트의 원본 경로도 이 PC 기준이다.
 진행 스크립트는 레포 밖 `D:\practice\영상녹화\` (`cdp_rec.py` 녹화기 · `demo_*.py` · `stills.py`).
-
-## 7b 편집 다시 만들기
-`edit/build.py` (ffmpeg concat: 제목 4초 + 원본 0-31 · 31-51 · 51-105초 + 하단 자막 `l*.txt` + 명령 캡처 `cmd_S*.png` 8초씩 + 자막 `c*.txt`).
-글꼴 `font.ttf` 는 맑은 고딕 굵게 복사본이라 저장소에 넣지 않았다 - `C:\Windows\Fonts\malgunbd.ttf` 를 같은 폴더에 `font.ttf` 로 복사해서 쓴다.
-원본 녹화(3:08, 2558x1460, 371MB)는 저장소 한도를 넘어 넣지 않았다 - 이 PC `C:\Users\zeldaim\Videos\RTU_7b_원본녹화_20261208-1145.mp4`.
