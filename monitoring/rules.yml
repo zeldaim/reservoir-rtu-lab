@@ -56,3 +56,35 @@ groups:
         labels: {severity: warning}
         annotations:
           summary: "사이드카 지표가 안 들어옴 (사이드카 중단 또는 수위를 못 읽음)"
+  - name: rtu-server
+    rules:
+      - alert: RtuLevelReportStale
+        expr: time() - rtu_level_reported_at > 120
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "마지막 수위 보고가 120초 넘게 오래됨 (장치 끊김 · 센서 정지 · 값 재전송 의심)"
+      - alert: RtuDeviceSilent
+        expr: time() - rtu_device_last_event_time > 300
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "장치 사건이 300초 넘게 없음 (장치 · 통신 중단)"
+      - alert: RtuServerUnreadable
+        expr: rtu_exporter_ok == 0
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "관제 서버를 못 읽는 중 (서버 중단 또는 운전원 토큰 문제 - 서버 지표가 낡았다)"
+      - alert: RtuInterlockForcedOff
+        expr: rtu_interlock == 1
+        for: 0m
+        labels: {severity: warning}
+        annotations:
+          summary: "인터록이 작동해 강제로 꺼진 상태 (마지막 INTERLOCK 사건 기준)"
+      - alert: RtuNewDetection
+        expr: time() - max(rtu_detection_recent) < 300
+        for: 0m
+        labels: {severity: warning}
+        annotations:
+          summary: "서버 탐지가 최근 300초 안에 새로 생김 (종류는 rtu_detection_recent 표 확인)"

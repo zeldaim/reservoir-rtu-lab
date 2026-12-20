@@ -41,3 +41,59 @@ tests:
       - eval_time: 105s
         alertname: RtuLevelDryRisk
         exp_alerts: []
+  # 서버 쪽 룰(rtu-server 그룹): 끊김 · 서버 못 읽음 · 인터록 · 새 탐지. time() 은 평가 시각(초)이다.
+  - interval: 15s
+    input_series:
+      - series: 'rtu_level_reported_at'
+        values: '10+0x30'                                 # 10초에 마지막으로 받은 뒤 갱신 없음
+      - series: 'rtu_device_last_event_time'
+        values: '10+0x30'
+      - series: 'rtu_exporter_ok'
+        values: '1 1 1 1 0+0x26'                          # 60초부터 서버를 못 읽음
+      - series: 'rtu_interlock'
+        values: '0 0 0 0 1+0x26'
+      - series: 'rtu_detection_recent{kind="PLANT_SENSOR_TAMPER",detail="x"}'
+        values: '200+0x30'                                # 200초에 만들어진 탐지 1건
+    alert_rule_test:
+      - eval_time: 60s                                    # 수위 보고 후 50초: 아직 조용
+        alertname: RtuLevelReportStale
+        exp_alerts: []
+      - eval_time: 210s                                   # 120초 초과(130초~) 상태가 1분 유지됨
+        alertname: RtuLevelReportStale
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "마지막 수위 보고가 120초 넘게 오래됨 (장치 끊김 · 센서 정지 · 값 재전송 의심)"}
+      - eval_time: 210s                                   # 사건 없음 200초 < 300초: 장치 침묵 경보는 아직 아님
+        alertname: RtuDeviceSilent
+        exp_alerts: []
+      - eval_time: 400s                                   # 300초 초과(310초~) 가 1분 유지됨
+        alertname: RtuDeviceSilent
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "장치 사건이 300초 넘게 없음 (장치 · 통신 중단)"}
+      - eval_time: 90s                                    # 서버를 못 읽은 지 30초: 1분 유지 전이라 조용
+        alertname: RtuServerUnreadable
+        exp_alerts: []
+      - eval_time: 150s                                   # 90초 동안 유지됨
+        alertname: RtuServerUnreadable
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "관제 서버를 못 읽는 중 (서버 중단 또는 운전원 토큰 문제 - 서버 지표가 낡았다)"}
+      - eval_time: 30s                                    # 인터록 값이 아직 0: 조용
+        alertname: RtuInterlockForcedOff
+        exp_alerts: []
+      - eval_time: 90s
+        alertname: RtuInterlockForcedOff
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "인터록이 작동해 강제로 꺼진 상태 (마지막 INTERLOCK 사건 기준)"}
+      - eval_time: 240s                                   # 탐지 후 40초: 새 탐지
+        alertname: RtuNewDetection
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "서버 탐지가 최근 300초 안에 새로 생김 (종류는 rtu_detection_recent 표 확인)"}
+      - eval_time: 390s                                   # 탐지 후 190초이지만 300초 창 안: 아직 켜져 있음
+        alertname: RtuNewDetection
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "서버 탐지가 최근 300초 안에 새로 생김 (종류는 rtu_detection_recent 표 확인)"}
