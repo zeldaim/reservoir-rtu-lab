@@ -1,197 +1,227 @@
 zabbix_export:
   version: '7.0'
   template_groups:
-    - uuid: 35855dec4147490a98fc8912a9a771ed
-      name: Templates/Applications
+  - uuid: 35855dec4147490a98fc8912a9a771ed
+    name: Templates/Applications
   templates:
-    - uuid: 4faaa67d29ff483f9540bdca2ce2649c
-      template: 'RTU Sidecar by HTTP'
-      name: 'RTU Sidecar by HTTP'
-      description: |
-        RTU 사이드카(modbus/sidecar_proxy.py, 포트 9102)의 Prometheus 지표를 Zabbix 가 HTTP 로 읽어 항목 · 경보로 만든다.
-        monitoring/rules.yml 의 사이드카 경보를 같은 임계값으로 옮겼다 (수위 · 안전 모드 · 차단 · 거부 · 지표 끊김).
-        Zabbix 7.0 에서 확인. 요청 폭주(RtuRequestSpike)와 요청 합계는 옮기지 못했다: 함수 코드(fc)별 시계열이 여러 개라서 Zabbix 의 Prometheus 패턴이 합산하지 못한다.
-      groups:
-        - name: Templates/Applications
-      items:
-        - uuid: 5220f8bc0ef94ccd98209519fdb74226
-          name: 'RTU: Get metrics'
-          type: HTTP_AGENT
-          key: rtu.metrics.get
-          delay: 30s
-          history: 1h
-          trends: '0'
-          value_type: TEXT
-          url: 'http://{$RTU.METRICS.HOST}:{$RTU.METRICS.PORT}/metrics'
-          timeout: 5s
-          description: 'Prometheus 형식 지표 원문 (modbus/sidecar_proxy.py --metrics-port). 아래 항목이 이 값에서 뽑아낸다.'
-          tags:
-            - tag: component
-              value: rtu-sidecar
-          triggers:
-            - uuid: 06a65f2ea6084a52bf51d27d0aaea845
-              expression: 'nodata(/RTU Sidecar by HTTP/rtu.metrics.get,2m)=1'
-              name: 'RTU: sidecar metrics missing (no data for 2m)'
-              priority: AVERAGE
-              description: 'Prometheus RtuMetricsMissing 과 같은 뜻. 사이드카 중단 또는 연결 불가.'
-        - uuid: e62ca4b5762243aabbce209eea9e4916
-          name: 'RTU: Water level'
-          type: DEPENDENT
-          key: rtu.level_cm
-          delay: '0'
-          value_type: FLOAT
-          units: cm
-          description: '수위(cm). 읽지 못하면 NaN 이라 항목이 지원 안 됨 상태가 될 수 있다.'
-          preprocessing:
-            - type: PROMETHEUS_PATTERN
-              parameters:
-                - 'rtu_level_cm'
-                - value
-                - ''
-          master_item:
-            key: rtu.metrics.get
-          tags:
-            - tag: component
-              value: rtu-sidecar
-          triggers:
-            - uuid: f340a6cf1a844ca397feeba500aaf10b
-              expression: 'last(/RTU Sidecar by HTTP/rtu.level_cm)>={$RTU.LEVEL.HH}'
-              name: 'RTU: water level overflow risk (>= {$RTU.LEVEL.HH} cm)'
-              priority: HIGH
-              description: 'Prometheus RtuLevelOverflowRisk (190cm)'
-            - uuid: 4a7b262c62554bcb9561029d5ac465fc
-              expression: 'last(/RTU Sidecar by HTTP/rtu.level_cm)<={$RTU.LEVEL.LL}'
-              name: 'RTU: water level dry risk (<= {$RTU.LEVEL.LL} cm)'
-              priority: HIGH
-              description: 'Prometheus RtuLevelDryRisk (20cm)'
-        - uuid: 5ae10223aa724e9e9fab94635e352159
-          name: 'RTU: Safe mode'
-          type: DEPENDENT
-          key: rtu.safe_mode
-          delay: '0'
-          value_type: UNSIGNED
-          description: '1 이면 모든 쓰기 거부 중'
-          preprocessing:
-            - type: PROMETHEUS_PATTERN
-              parameters:
-                - 'rtu_safe_mode'
-                - value
-                - ''
-          master_item:
-            key: rtu.metrics.get
-          tags:
-            - tag: component
-              value: rtu-sidecar
-          triggers:
-            - uuid: 376b902cb82a4ed1834119a343ece456
-              expression: 'last(/RTU Sidecar by HTTP/rtu.safe_mode)=1'
-              name: 'RTU: safe mode is on (all writes denied)'
-              priority: AVERAGE
-              description: 'Prometheus RtuSafeModeOn'
-        - uuid: cbd4a2398747487fa9ad4b7eccbf8b44
-          name: 'RTU: Blocked sources'
-          type: DEPENDENT
-          key: rtu.blocked_sources
-          delay: '0'
-          value_type: UNSIGNED
-          description: '차단된 출발지 수'
-          preprocessing:
-            - type: PROMETHEUS_PATTERN
-              parameters:
-                - 'rtu_blocked_sources'
-                - value
-                - ''
-          master_item:
-            key: rtu.metrics.get
-          tags:
-            - tag: component
-              value: rtu-sidecar
-          triggers:
-            - uuid: 4ccfa4a2973b42748dbd5a1732d72162
-              expression: 'last(/RTU Sidecar by HTTP/rtu.blocked_sources)>0'
-              name: 'RTU: blocked sources present'
-              priority: AVERAGE
-              description: 'Prometheus RtuSourcesBlocked'
-        - uuid: c08d6ef3ed664be6a075849804a324cf
-          name: 'RTU: Denied writes (unsafe command)'
-          type: DEPENDENT
-          key: rtu.denied.unsafe
-          delay: '0'
-          value_type: UNSIGNED
-          description: '공정 안전 범위를 벗어난 명령이 거부된 누적 횟수'
-          preprocessing:
-            - type: PROMETHEUS_PATTERN
-              parameters:
-                - 'rtu_modbus_denied_total{reason=~"unsafe:.*"}'
-                - value
-                - ''
-          master_item:
-            key: rtu.metrics.get
-          tags:
-            - tag: component
-              value: rtu-sidecar
-          triggers:
-            - uuid: 29f4a9649ae241b087046bc21ab46012
-              expression: 'last(/RTU Sidecar by HTTP/rtu.denied.unsafe)-min(/RTU Sidecar by HTTP/rtu.denied.unsafe,5m)>0'
-              name: 'RTU: unsafe command denied (last 5m)'
-              priority: AVERAGE
-              description: 'Prometheus RtuUnsafeCommandDenied. 누적값이 5분 안에 늘면 켜진다.'
-        - uuid: d3220713ed05410985078c67ee852a6d
-          name: 'RTU: Denied writes (rate limit)'
-          type: DEPENDENT
-          key: rtu.denied.rate
-          delay: '0'
-          value_type: UNSIGNED
-          description: '분당 쓰기 제한에 걸린 누적 횟수'
-          preprocessing:
-            - type: PROMETHEUS_PATTERN
-              parameters:
-                - 'rtu_modbus_denied_total{reason="rate"}'
-                - value
-                - ''
-          master_item:
-            key: rtu.metrics.get
-          tags:
-            - tag: component
-              value: rtu-sidecar
-          triggers:
-            - uuid: c51af16492c34d38bf6f63d1c4aa5d47
-              expression: 'last(/RTU Sidecar by HTTP/rtu.denied.rate)-min(/RTU Sidecar by HTTP/rtu.denied.rate,5m)>0'
-              name: 'RTU: write rate limited (last 5m)'
-              priority: AVERAGE
-              description: 'Prometheus RtuWriteRateLimited'
-        - uuid: 36c4daee01d34df2a1b6457e05bb5fc0
-          name: 'RTU: Denied writes (unauthorized)'
-          type: DEPENDENT
-          key: rtu.denied.unauthorized
-          delay: '0'
-          value_type: UNSIGNED
-          description: '역할 · 함수 · 주소 위반으로 거부된 누적 횟수'
-          preprocessing:
-            - type: PROMETHEUS_PATTERN
-              parameters:
-                - 'rtu_modbus_denied_total{reason=~"no_role|fc|addr"}'
-                - value
-                - ''
-          master_item:
-            key: rtu.metrics.get
-          tags:
-            - tag: component
-              value: rtu-sidecar
-          triggers:
-            - uuid: 23225b5af66c4819bbe86d79484d3f67
-              expression: 'last(/RTU Sidecar by HTTP/rtu.denied.unauthorized)-min(/RTU Sidecar by HTTP/rtu.denied.unauthorized,5m)>0'
-              name: 'RTU: unauthorized write attempt (last 5m)'
-              priority: HIGH
-              description: 'Prometheus RtuUnauthorizedWriteAttempt'
-      macros:
-        - macro: '{$RTU.METRICS.HOST}'
-          value: host.docker.internal
-          description: '사이드카 지표를 내보내는 주소'
-        - macro: '{$RTU.METRICS.PORT}'
-          value: '9102'
-        - macro: '{$RTU.LEVEL.HH}'
-          value: '190'
-          description: 'tools/gen_prom_rules.py 의 envelope HH 와 맞춘다'
-        - macro: '{$RTU.LEVEL.LL}'
-          value: '20'
+  - uuid: 4faaa67d29ff483f9540bdca2ce2649c
+    template: RTU Sidecar by HTTP
+    name: RTU Sidecar by HTTP
+    description: 'RTU 사이드카(modbus/sidecar_proxy.py, 포트 9102)의 Prometheus 지표를 Zabbix 가 HTTP 로 읽어 항목 · 경보로 만든다.
+
+      monitoring/rules.yml 의 사이드카 경보를 같은 임계값으로 옮겼다 (수위 · 안전 모드 · 차단 · 거부 · 지표 끊김).
+
+      Zabbix 7.0 에서 확인. 여러 시계열의 합산(거부 사유별 · 함수 코드별)은 Zabbix 의 Prometheus 패턴이 못 해서 JavaScript 전처리로 한다.
+
+      '
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 5220f8bc0ef94ccd98209519fdb74226
+      name: 'RTU: Get metrics'
+      type: HTTP_AGENT
+      key: rtu.metrics.get
+      delay: 30s
+      history: 1h
+      trends: '0'
+      value_type: TEXT
+      url: http://{$RTU.METRICS.HOST}:{$RTU.METRICS.PORT}/metrics
+      timeout: 5s
+      description: Prometheus 형식 지표 원문 (modbus/sidecar_proxy.py --metrics-port). 아래 항목이 이 값에서 뽑아낸다.
+      tags:
+      - tag: component
+        value: rtu-sidecar
+      triggers:
+      - uuid: 06a65f2ea6084a52bf51d27d0aaea845
+        expression: nodata(/RTU Sidecar by HTTP/rtu.metrics.get,2m)=1
+        name: 'RTU: sidecar metrics missing (no data for 2m)'
+        priority: AVERAGE
+        description: Prometheus RtuMetricsMissing 과 같은 뜻. 사이드카 중단 또는 연결 불가.
+    - uuid: e62ca4b5762243aabbce209eea9e4916
+      name: 'RTU: Water level'
+      type: DEPENDENT
+      key: rtu.level_cm
+      delay: '0'
+      value_type: FLOAT
+      units: cm
+      description: 수위(cm). 읽지 못하면 NaN 이라 항목이 지원 안 됨 상태가 될 수 있다.
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - rtu_level_cm
+        - value
+        - ''
+      master_item:
+        key: rtu.metrics.get
+      tags:
+      - tag: component
+        value: rtu-sidecar
+      triggers:
+      - uuid: f340a6cf1a844ca397feeba500aaf10b
+        expression: last(/RTU Sidecar by HTTP/rtu.level_cm)>={$RTU.LEVEL.HH}
+        name: 'RTU: water level overflow risk (>= {$RTU.LEVEL.HH} cm)'
+        priority: HIGH
+        description: Prometheus RtuLevelOverflowRisk (190cm)
+      - uuid: 4a7b262c62554bcb9561029d5ac465fc
+        expression: last(/RTU Sidecar by HTTP/rtu.level_cm)<={$RTU.LEVEL.LL}
+        name: 'RTU: water level dry risk (<= {$RTU.LEVEL.LL} cm)'
+        priority: HIGH
+        description: Prometheus RtuLevelDryRisk (20cm)
+    - uuid: 5ae10223aa724e9e9fab94635e352159
+      name: 'RTU: Safe mode'
+      type: DEPENDENT
+      key: rtu.safe_mode
+      delay: '0'
+      value_type: UNSIGNED
+      description: 1 이면 모든 쓰기 거부 중
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - rtu_safe_mode
+        - value
+        - ''
+      master_item:
+        key: rtu.metrics.get
+      tags:
+      - tag: component
+        value: rtu-sidecar
+      triggers:
+      - uuid: 376b902cb82a4ed1834119a343ece456
+        expression: last(/RTU Sidecar by HTTP/rtu.safe_mode)=1
+        name: 'RTU: safe mode is on (all writes denied)'
+        priority: AVERAGE
+        description: Prometheus RtuSafeModeOn
+    - uuid: cbd4a2398747487fa9ad4b7eccbf8b44
+      name: 'RTU: Blocked sources'
+      type: DEPENDENT
+      key: rtu.blocked_sources
+      delay: '0'
+      value_type: UNSIGNED
+      description: 차단된 출발지 수
+      preprocessing:
+      - type: PROMETHEUS_PATTERN
+        parameters:
+        - rtu_blocked_sources
+        - value
+        - ''
+      master_item:
+        key: rtu.metrics.get
+      tags:
+      - tag: component
+        value: rtu-sidecar
+      triggers:
+      - uuid: 4ccfa4a2973b42748dbd5a1732d72162
+        expression: last(/RTU Sidecar by HTTP/rtu.blocked_sources)>0
+        name: 'RTU: blocked sources present'
+        priority: AVERAGE
+        description: Prometheus RtuSourcesBlocked
+    - uuid: c08d6ef3ed664be6a075849804a324cf
+      name: 'RTU: Denied writes (unsafe command)'
+      type: DEPENDENT
+      key: rtu.denied.unsafe
+      delay: '0'
+      value_type: UNSIGNED
+      description: 공정 안전 범위를 벗어난 명령이 거부된 누적 횟수 (시계열이 여러 개여도 합산한다. 거부가 아직 없으면 0)
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - "var s = 0;\nvalue.split(/\\r?\\n/).forEach(function (l) {\n  var m = l.match(/^rtu_modbus_denied_total\\{reason=\"unsafe:[^\"]*\"\\}\\s+([0-9.eE+-]+)\\s*$/);\n  if (m) { s += parseFloat(m[1]);\
+          \ }\n});\nreturn s;"
+      master_item:
+        key: rtu.metrics.get
+      tags:
+      - tag: component
+        value: rtu-sidecar
+      triggers:
+      - uuid: 29f4a9649ae241b087046bc21ab46012
+        expression: last(/RTU Sidecar by HTTP/rtu.denied.unsafe)-min(/RTU Sidecar by HTTP/rtu.denied.unsafe,5m)>0
+        name: 'RTU: unsafe command denied (last 5m)'
+        priority: AVERAGE
+        description: Prometheus RtuUnsafeCommandDenied. 누적값이 5분 안에 늘면 켜진다.
+    - uuid: d3220713ed05410985078c67ee852a6d
+      name: 'RTU: Denied writes (rate limit)'
+      type: DEPENDENT
+      key: rtu.denied.rate
+      delay: '0'
+      value_type: UNSIGNED
+      description: 분당 쓰기 제한에 걸린 누적 횟수 (시계열이 여러 개여도 합산한다. 거부가 아직 없으면 0)
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - "var s = 0;\nvalue.split(/\\r?\\n/).forEach(function (l) {\n  var m = l.match(/^rtu_modbus_denied_total\\{reason=\"rate\"\\}\\s+([0-9.eE+-]+)\\s*$/);\n  if (m) { s += parseFloat(m[1]); }\n});\n\
+          return s;"
+      master_item:
+        key: rtu.metrics.get
+      tags:
+      - tag: component
+        value: rtu-sidecar
+      triggers:
+      - uuid: c51af16492c34d38bf6f63d1c4aa5d47
+        expression: last(/RTU Sidecar by HTTP/rtu.denied.rate)-min(/RTU Sidecar by HTTP/rtu.denied.rate,5m)>0
+        name: 'RTU: write rate limited (last 5m)'
+        priority: AVERAGE
+        description: Prometheus RtuWriteRateLimited
+    - uuid: 36c4daee01d34df2a1b6457e05bb5fc0
+      name: 'RTU: Denied writes (unauthorized)'
+      type: DEPENDENT
+      key: rtu.denied.unauthorized
+      delay: '0'
+      value_type: UNSIGNED
+      description: 역할 · 함수 · 주소 위반으로 거부된 누적 횟수 (시계열이 여러 개여도 합산한다. 거부가 아직 없으면 0)
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - "var s = 0;\nvalue.split(/\\r?\\n/).forEach(function (l) {\n  var m = l.match(/^rtu_modbus_denied_total\\{reason=\"(?:no_role|fc|addr)\"\\}\\s+([0-9.eE+-]+)\\s*$/);\n  if (m) { s += parseFloat(m[1]);\
+          \ }\n});\nreturn s;"
+      master_item:
+        key: rtu.metrics.get
+      tags:
+      - tag: component
+        value: rtu-sidecar
+      triggers:
+      - uuid: 23225b5af66c4819bbe86d79484d3f67
+        expression: last(/RTU Sidecar by HTTP/rtu.denied.unauthorized)-min(/RTU Sidecar by HTTP/rtu.denied.unauthorized,5m)>0
+        name: 'RTU: unauthorized write attempt (last 5m)'
+        priority: HIGH
+        description: Prometheus RtuUnauthorizedWriteAttempt
+    - uuid: e680ba0037714bc1872c4fe6347fd4d1
+      name: 'RTU: Modbus requests per second'
+      type: DEPENDENT
+      key: rtu.requests.rate
+      delay: '0'
+      value_type: FLOAT
+      description: Modbus 요청 속도 (함수 코드별 누적 카운터를 합산한 뒤 초당 변화량)
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - "var s = 0;\nvalue.split(/\\r?\\n/).forEach(function (l) {\n  var m = l.match(/^rtu_modbus_requests_total\\{fc=\"[0-9]+\"\\}\\s+([0-9.eE+-]+)\\s*$/);\n  if (m) { s += parseFloat(m[1]); }\n});\n\
+          return s;"
+      - type: CHANGE_PER_SECOND
+        parameters:
+        - ''
+      master_item:
+        key: rtu.metrics.get
+      tags:
+      - tag: component
+        value: rtu-sidecar
+      triggers:
+      - uuid: e330e03c63d94b3c95fe59f77f0954d1
+        expression: avg(/RTU Sidecar by HTTP/rtu.requests.rate,2m)*60>{$RTU.REQ.PER.MIN}
+        name: 'RTU: request spike (> {$RTU.REQ.PER.MIN} per min)'
+        priority: AVERAGE
+        description: Prometheus RtuRequestSpike 와 같은 뜻 (분당 300건)
+      units: req/s
+    macros:
+    - macro: '{$RTU.METRICS.HOST}'
+      value: host.docker.internal
+      description: 사이드카 지표를 내보내는 주소
+    - macro: '{$RTU.METRICS.PORT}'
+      value: '9102'
+    - macro: '{$RTU.LEVEL.HH}'
+      value: '190'
+      description: tools/gen_prom_rules.py 의 envelope HH 와 맞춘다
+    - macro: '{$RTU.LEVEL.LL}'
+      value: '20'
+    - macro: '{$RTU.REQ.PER.MIN}'
+      value: '300'
+      description: tools/gen_prom_rules.py 의 RATE_PER_MIN 과 맞춘다

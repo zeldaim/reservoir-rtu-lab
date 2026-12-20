@@ -7,9 +7,9 @@ RTU 사이드카(`modbus/sidecar_proxy.py --metrics-port 9102`)의 Prometheus �
 1. Data collection → Templates → Import → `rtu-sidecar-by-http.yaml`
 2. 호스트를 만들고 템플릿 `RTU Sidecar by HTTP` 를 연결한 뒤 매크로를 맞춘다.
    - `{$RTU.METRICS.HOST}` 사이드카 주소 (기본 `host.docker.internal`), `{$RTU.METRICS.PORT}` 기본 9102
-   - `{$RTU.LEVEL.HH}` 190 · `{$RTU.LEVEL.LL}` 20 (`tools/gen_prom_rules.py` 의 envelope 와 같은 값)
+   - `{$RTU.LEVEL.HH}` 190 · `{$RTU.LEVEL.LL}` 20 · `{$RTU.REQ.PER.MIN}` 300 (`tools/gen_prom_rules.py` 의 envelope · RATE_PER_MIN 과 같은 값)
 
-## 항목 (7개) 과 경보 (8개)
+## 항목 (8개) 과 경보 (9개)
 | 항목 | 경보 | Prometheus 룰 대응 |
 |---|---|---|
 | `rtu.metrics.get` (HTTP, 30초) | 2분간 데이터 없음 | RtuMetricsMissing |
@@ -18,16 +18,28 @@ RTU 사이드카(`modbus/sidecar_proxy.py --metrics-port 9102`)의 Prometheus �
 | `rtu.blocked_sources` | > 0 (Average) | RtuSourcesBlocked |
 | `rtu.denied.unsafe` | 최근 5분 증가 (Average) | RtuUnsafeCommandDenied |
 | `rtu.denied.rate` | 최근 5분 증가 (Average) | RtuWriteRateLimited |
-| `rtu.denied.unauthorized` | 최근 5분 증가 (High) | RtuUnauthorizedWriteAttempt |
+| `rtu.denied.unauthorized` (no_role + fc + addr 합산) | 최근 5분 증가 (High) | RtuUnauthorizedWriteAttempt |
+| `rtu.requests.rate` (함수 코드별 합산 후 초당 변화량) | 분당 > 매크로 (Average) | RtuRequestSpike |
 
 ## 검증 (2026-12-20, 홈랩 Zabbix 7.0.32)
-- 사이드카와 같은 형식의 지표를 내주는 모사 서버(nginx)로 시험했다. **실제 사이드카에는 연결해 보지 않았다.**
-- 정상 값 → 항목 7개 모두 올바른 값 수집, 문제 0건.
-- 장애 값(수위 195cm · 안전 모드 · 차단 2 · 거부 카운터 증가) → 경보 6개 발화(수위 넘침 · 안전 모드 · 차단 · 안전 위반 거부 · 쓰기 제한 · 권한 위반). 정상 값으로 되돌리면 모두 해소.
-- 모사 서버를 멈추면 "2분간 데이터 없음" 발화.
-- **시험하지 못한 것:** 수위 고갈(≤ LL) 경보, 지표가 `NaN` 일 때의 동작.
+**실제 `modbus/sidecar_proxy.py`** 를 Docker 컨테이너에서 돌리고, 그 뒤에 RTU 대역(수위를 돌려주는 Modbus 스텁)을 두고, 트래픽 생성기가 요청을 보냈다 (`home-soc-lab/homelab-zabbix-wazuh/rtu-real/`). 지표는 사이드카 코드가 만든 것이다. **실제 RTU 장치(ESP32)에는 연결하지 않았다.**
 
-## 알아 둘 점
-- Zabbix 의 Prometheus 패턴은 `sum()` 집계를 받지 않고, 여러 시계열이 매칭되면 값을 못 뽑는다. 그래서 함수 코드(fc)별 시계열을 합쳐야 하는 `RtuRequestSpike`(요청 폭주)는 옮기지 못했다.
+| 상황 | 결과 |
+|---|---|
+| 정상 (수위 120cm, 읽기만) | 항목 8개 정상 수집, 경보 0 |
+| 장애 (수위 195cm + 위험한 쓰기) | 수위 넘침 · 안전 위반 거부 · 쓰기 제한 · 권한 위반 경보 발화 (거부 사유 `addr` 15 + `fc` 15 가 `rtu.denied.unauthorized` 에 합산됨) |
+| 수위 15cm | 수위 고갈 경보 발화 |
+| 호스트 매크로 `{$RTU.REQ.PER.MIN}` 을 50 으로 낮춤 | 요청 폭주 경보 발화 (초당 1.9건 ≈ 분당 116건) |
+| 정상으로 복귀 | 경보 전부 해소 |
+| 지표 서버 중지 (모사 서버로 시험) | "2분간 데이터 없음" 발화 |
+
+**시험하지 못한 것**
+- `safe_mode` · `blocked_sources` 경보: 프록시 모드는 서버가 내리는 안전 모드 · 차단을 받지 않아(코드 주석) 항상 0 이다. 게이트웨이(`gateway.py`) 앞에서 시험해야 한다.
+- 지표가 `NaN`(수위를 못 읽음)일 때의 동작.
+- 실제 장치 · 실제 트래픽 규모.
+
+## 알아 둘 점 (시험하며 고친 것)
+- Zabbix 의 Prometheus 패턴은 `sum()` 을 받지 않고, 시계열이 여러 개 매칭되면 값을 못 뽑는다. 거부 사유별 · 함수 코드별 카운터는 JavaScript 전처리로 합산한다.
+- 실제 사이드카는 거부가 처음 일어나기 전에는 `rtu_modbus_denied_total` 시계열 자체를 내보내지 않는다. JavaScript 합산은 이때 0 을 돌려주므로, 첫 거부가 0 → N 증가로 잡힌다. (초기 버전은 Prometheus 패턴이라 이 구간에서 항목이 '지원 안 됨'이 돼 첫 거부를 놓쳤다.)
 - 마스터 항목은 이력 보관을 1시간으로 둔다. `history: 0` 이면 `nodata()` 경보가 켜지지 않는 것을 실측으로 확인했다.
 - 거부 카운터 경보는 "최근 5분 안에 값이 늘었는가"(`last - min(5m) > 0`)로 만들었다. Prometheus 의 `increase(...[5m])` 와 비슷하지만 같지는 않다.
