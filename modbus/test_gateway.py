@@ -276,3 +276,13 @@ def test_post_with_retry_retries_rate_limit_and_gives_up_on_real_rejection():
         calls.append(1)
         raise OSError("연결 실패")
     assert post_with_retry(down, {}, tries=3, sleep=lambda s: None) is False and len(calls) == 3
+
+
+def test_unknown_level_is_published_as_unknown_not_zero(gw):
+    """서버에 수위 사건이 없으면 지표는 NaN(모름)이어야 한다 - 0.0 이면 '수위 고갈' 경보와 구분되지 않는다."""
+    g, c, seen = gw
+    g.publish(derive_state([]))
+    assert g.level is None and g.metrics.level is None
+    assert "rtu_level_cm NaN" in g.metrics.render()
+    g.publish(derive_state(EV))                                     # 수위를 알게 되면 다시 숫자로 돌아온다
+    assert g.level == 172.0 and "rtu_level_cm 172.0" in g.metrics.render()

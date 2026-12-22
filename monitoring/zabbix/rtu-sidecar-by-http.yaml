@@ -44,13 +44,18 @@ zabbix_export:
       delay: '0'
       value_type: FLOAT
       units: cm
-      description: 수위(cm). 읽지 못하면 NaN 이라 항목이 지원 안 됨 상태가 될 수 있다.
+      description: '수위(cm). 수위를 모르면 사이드카·게이트웨이가 NaN 을 내보내는데, 그 값은 버린다(항목은 지원 상태로 남고 값만 안 들어온다). 값이 {$RTU.LEVEL.NODATA} 동안 없으면 "수위 미확인" 경보가 켜지고, 오래된 값으로 넘침 · 고갈 경보가 계속 켜져 있지는 않는다.'
       preprocessing:
       - type: PROMETHEUS_PATTERN
         parameters:
         - rtu_level_cm
         - value
         - ''
+      - type: REGEX
+        parameters:
+        - ^(-?[0-9]+(\.[0-9]+)?)$
+        - \1
+        error_handler: DISCARD_VALUE
       master_item:
         key: rtu.metrics.get
       tags:
@@ -58,15 +63,20 @@ zabbix_export:
         value: rtu-sidecar
       triggers:
       - uuid: f340a6cf1a844ca397feeba500aaf10b
-        expression: last(/RTU Sidecar by HTTP/rtu.level_cm)>={$RTU.LEVEL.HH}
+        expression: last(/RTU Sidecar by HTTP/rtu.level_cm)>={$RTU.LEVEL.HH} and nodata(/RTU Sidecar by HTTP/rtu.level_cm,{$RTU.LEVEL.NODATA})=0
         name: 'RTU: water level overflow risk (>= {$RTU.LEVEL.HH} cm)'
         priority: HIGH
         description: Prometheus RtuLevelOverflowRisk (190cm)
       - uuid: 4a7b262c62554bcb9561029d5ac465fc
-        expression: last(/RTU Sidecar by HTTP/rtu.level_cm)<={$RTU.LEVEL.LL}
+        expression: last(/RTU Sidecar by HTTP/rtu.level_cm)<={$RTU.LEVEL.LL} and nodata(/RTU Sidecar by HTTP/rtu.level_cm,{$RTU.LEVEL.NODATA})=0
         name: 'RTU: water level dry risk (<= {$RTU.LEVEL.LL} cm)'
         priority: HIGH
         description: Prometheus RtuLevelDryRisk (20cm)
+      - uuid: 9b1d6f3c2e7a4d58a0c4f1e2b7d93a61
+        expression: nodata(/RTU Sidecar by HTTP/rtu.level_cm,{$RTU.LEVEL.NODATA})=1 and nodata(/RTU Sidecar by HTTP/rtu.metrics.get,2m)=0
+        name: 'RTU: water level unknown (no level for {$RTU.LEVEL.NODATA})'
+        priority: WARNING
+        description: 지표는 오는데 수위 값이 없다(NaN). 실제 고갈과 구분하려고 따로 둔 경보. 수위 미확인 = 0.0 으로 보이던 오경보를 대체한다.
     - uuid: 5ae10223aa724e9e9fab94635e352159
       name: 'RTU: Safe mode'
       type: DEPENDENT
@@ -222,6 +232,9 @@ zabbix_export:
       description: tools/gen_prom_rules.py 의 envelope HH 와 맞춘다
     - macro: '{$RTU.LEVEL.LL}'
       value: '20'
+    - macro: '{$RTU.LEVEL.NODATA}'
+      value: 5m
+      description: 이 시간 동안 수위 값이 없으면 "수위 미확인"
     - macro: '{$RTU.REQ.PER.MIN}'
       value: '300'
       description: tools/gen_prom_rules.py 의 RATE_PER_MIN 과 맞춘다

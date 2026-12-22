@@ -7,13 +7,13 @@ RTU 사이드카(`modbus/sidecar_proxy.py --metrics-port 9102`)의 Prometheus �
 1. Data collection → Templates → Import → `rtu-sidecar-by-http.yaml`
 2. 호스트를 만들고 템플릿 `RTU Sidecar by HTTP` 를 연결한 뒤 매크로를 맞춘다.
    - `{$RTU.METRICS.HOST}` 사이드카 주소 (기본 `host.docker.internal`), `{$RTU.METRICS.PORT}` 기본 9102
-   - `{$RTU.LEVEL.HH}` 190 · `{$RTU.LEVEL.LL}` 20 · `{$RTU.REQ.PER.MIN}` 300 (`tools/gen_prom_rules.py` 의 envelope · RATE_PER_MIN 과 같은 값)
+   - `{$RTU.LEVEL.NODATA}` 5m (이 시간 동안 수위 값이 없으면 "수위 미확인") · `{$RTU.LEVEL.HH}` 190 · `{$RTU.LEVEL.LL}` 20 · `{$RTU.REQ.PER.MIN}` 300 (`tools/gen_prom_rules.py` 의 envelope · RATE_PER_MIN 과 같은 값)
 
-## 항목 (8개) 과 경보 (9개)
+## 항목 (8개) 과 경보 (10개)
 | 항목 | 경보 | Prometheus 룰 대응 |
 |---|---|---|
 | `rtu.metrics.get` (HTTP, 30초) | 2분간 데이터 없음 | RtuMetricsMissing |
-| `rtu.level_cm` | ≥ HH (High) · ≤ LL (High) | RtuLevelOverflowRisk · RtuLevelDryRisk |
+| `rtu.level_cm` | ≥ HH (High) · ≤ LL (High) · **수위 미확인 (Warning, `{$RTU.LEVEL.NODATA}` 동안 값 없음)** | RtuLevelOverflowRisk · RtuLevelDryRisk (미확인 경보는 Zabbix 에만 있음) |
 | `rtu.safe_mode` | = 1 (Average) | RtuSafeModeOn |
 | `rtu.blocked_sources` | > 0 (Average) | RtuSourcesBlocked |
 | `rtu.denied.unsafe` | 최근 5분 증가 (Average) | RtuUnsafeCommandDenied |
@@ -43,11 +43,12 @@ RTU 사이드카(`modbus/sidecar_proxy.py --metrics-port 9102`)의 Prometheus �
 | 정상으로 복귀 | 해소 |
 
 **시험하지 못한 것**
-- 지표가 `NaN`(수위를 못 읽음)일 때의 동작.
 - 실제 RTU 장치(ESP32) · 실제 관제 서버 · 실제 트래픽 규모.
 
 ## 알아 둘 점 (시험하며 고친 것)
-- **수위를 모를 때 게이트웨이는 `rtu_level_cm` 을 0.0 으로 내보낸다** (서버에 수위 사건이 없을 때). 그러면 "수위 고갈(≤ LL)" 경보가 켜진다. 실제 고갈과 "수위 미확인"이 구분되지 않아 오경보가 될 수 있다. 템플릿에서는 아직 거르지 않았다.
+- **수위를 모를 때 (2026-12-22 수정·검증):** 예전에는 게이트웨이가 수위를 모를 때(서버에 수위 사건이 없을 때) `rtu_level_cm` 을 **0.0** 으로 내보내 "수위 고갈(≤ LL)" 경보가 오경보로 켜졌다. 이제 `modbus/gateway.py` 의 `publish()` 가 서버 상태의 `known` 이 False 이면 수위를 0 이 아닌 **모름(NaN)** 으로 내보낸다 (`test_gateway.py` 에 시험 추가, 40개 통과).
+  템플릿은 NaN 을 버리고(정규식 전처리 + `DISCARD_VALUE`), 넘침 · 고갈 경보에 `nodata(...)=0` 조건을 붙였다. 수위 값이 `{$RTU.LEVEL.NODATA}` 동안 없으면 **"수위 미확인" 경보(Warning)** 가 켜진다. 홈랩 게이트웨이(수위 사건 없음)로 확인: 고갈 경보 해소, "수위 미확인" 경보 발화.
+  **남은 점:** 값이 계속 버려지는 동안 Zabbix 화면에서 항목이 "지원 안 됨 (Preprocessing failed … NaN)" 으로 보인다. 경보 평가에는 영향이 없었지만(고갈·넘침 경보 정상, 미확인 경보 발화) 화면 표시는 거슬린다. 값이 다시 들어올 때(수위 복구) 정상 복귀하는지는 홈랩에서 아직 확인하지 못했다.
 - Zabbix 의 Prometheus 패턴은 `sum()` 을 받지 않고, 시계열이 여러 개 매칭되면 값을 못 뽑는다. 거부 사유별 · 함수 코드별 카운터는 JavaScript 전처리로 합산한다.
 - 실제 사이드카는 거부가 처음 일어나기 전에는 `rtu_modbus_denied_total` 시계열 자체를 내보내지 않는다. JavaScript 합산은 이때 0 을 돌려주므로, 첫 거부가 0 → N 증가로 잡힌다. (초기 버전은 Prometheus 패턴이라 이 구간에서 항목이 '지원 안 됨'이 돼 첫 거부를 놓쳤다.)
 - 마스터 항목은 이력 보관을 1시간으로 둔다. `history: 0` 이면 `nodata()` 경보가 켜지지 않는 것을 실측으로 확인했다.

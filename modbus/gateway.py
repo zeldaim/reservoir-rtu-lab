@@ -267,7 +267,9 @@ class Gateway:
     def publish(self, st: dict) -> None:
         """서버에서 읽은 상태를 레지스터에 반영 (SCADA 가 읽는 값)."""
         slave = self.context[0]
-        self.level = float(st["level"])
+        # 서버가 수위를 모르면(known=False) 0 이 아니라 '모름'(None)으로 둔다 - 지표는 NaN, 공정 안전 범위 검사는 건너뛴다.
+        # (0.0 으로 내보내면 '수위 고갈' 경보와 실제 고갈이 구분되지 않는다.)
+        self.level = float(st["level"]) if st.get("known", True) else None
         self.metrics.level = self.level
         slave.setValues(4, 0, [int(st["level"]), int(round(st["gen"] * 10)), int(round(st["pump_kw"] * 10))])
         slave.setValues(1, 0, [int(st["valve"]), int(st["pump"])])
