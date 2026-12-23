@@ -1,0 +1,16 @@
+04:01:14 macro {$RTU.LEVEL.NODATA}=1m set; baseline trigger=0 item=('120', 16, '0')
+04:01:18 RTU stub killed
+04:01:18 outage t+0s trigger=0 item=('120', 20, '0')
+04:01:26 outage t+7s trigger=0 item=('120', 28, '0')
+04:01:33 outage t+15s trigger=0 item=('120', 35, '0')
+04:01:41 outage t+23s trigger=0 item=('120', 43, '0')
+04:01:49 outage t+31s trigger=0 item=('120', 51, '0')
+04:01:57 outage t+39s trigger=0 item=('120', 59, '0')
+04:02:00 RTU stub restarted
+04:02:00 recovery t+0s trigger=1 item=('120', 62, '0')
+04:02:08 recovery t+8s trigger=1 item=('120', 70, '0')
+04:02:16 recovery t+16s trigger=1 item=('120', 78, '0')
+04:02:24 recovery t+24s trigger=1 item=('120', 86, '0')
+04:02:33 recovery t+32s trigger=0 item=('120', 5, '0')
+04:02:36 RESULT fired_after=39s cleared_after=32s
+04:02:36 macro removed
